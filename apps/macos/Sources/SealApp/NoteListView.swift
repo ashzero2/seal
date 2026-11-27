@@ -1,0 +1,237 @@
+import SealStore
+import SwiftUI
+
+/// The middle column: a header (title menu, new note, search), an optional search field, and the
+/// notes. Rows are custom (not a system `List`) for the neutral selection and the Bear-style
+/// anatomy: bold title, two lines of preview, a quiet date.
+struct NoteListView: View {
+    @Environment(AppModel.self) private var model
+    @FocusState private var listFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NoteListHeader()
+            if model.isSearching { NoteSearchField() }
+            list
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBanner() }
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                // Re-render once a minute so "5 minutes ago" does not go stale.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(model.notes.enumerated()), id: \.element.id) { index, note in
+                            let selected = note.id == model.selectedNoteID
+                            let nextSelected = index + 1 < model.notes.count && model.notes[index + 1].id == model.selectedNoteID
+                            NoteRowView(
+                                note: note, selected: selected, now: context.date,
+                                showsSeparator: index + 1 < model.notes.count && !selected && !nextSelected)
+                                .id(note.id)
+                                .onTapGesture {
+                                    listFocused = true
+                                    model.selectedNoteID = note.id
+                                }
+                                .contextMenu { NoteContextMenu(note: note) }
+                        }
+                    }
+                    .padding(.horizontal, Space.s)
+                    .padding(.bottom, Space.l)
+                }
+            }
+            .onChange(of: model.selectedNoteID) { _, id in
+                if let id { proxy.scrollTo(id) }  // minimal scroll: only if it is off screen
+            }
+        }
+        .overlay { if model.notes.isEmpty { EmptyListState() } }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($listFocused)
+        .onKeyPress(.upArrow) { model.selectAdjacentNote(-1); return .handled }
+        .onKeyPress(.downArrow) { model.selectAdjacentNote(1); return .handled }
+        .onKeyPress(.return) {
+            guard let id = model.selectedNoteID else { return .ignored }
+            model.focusRequest = id  // Return moves into the note
+            return .handled
+        }
+        .accessibilityLabel("Notes")
+    }
+}
+
+// MARK: Header
+
+struct NoteListHeader: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Menu {
+                Picker("Sort By", selection: Binding(get: { model.sort }, set: { model.setSort($0) })) {
+                    Text("Date Modified").tag(NoteSort.updatedDescending)
+                    Text("Date Created").tag(NoteSort.createdDescending)
+                    Text("Title").tag(NoteSort.titleAscending)
+                }
+                .pickerStyle(.inline)
+                if model.isTrash {
+                    Divider()
+                    Button("Empty Trash…", role: .destructive) { model.emptyTrash() }
+                        .disabled(model.notes.isEmpty)
+                }
+            } label: {
+                // Only the title goes in the label: a Menu flattens its label to image + title, so
+                // a trailing chevron drawn here would end up on the wrong side. The system
+                // indicator supplies the "⌄".
+                Text(model.title)
+                    .font(.system(size: 17, weight: .bold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 170, alignment: .leading)  // long tag paths truncate instead of pushing the buttons out
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.visible)
+            .fixedSize()  // hug the title so the "⌄" sits next to it, not at the far edge
+            .help("Sort and view options")
+
+            Spacer(minLength: Space.s)
+
+            GlassIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)") { model.newNote() }
+            GlassIconButton(systemName: "magnifyingglass", help: "Search (⇧⌘F)") {
+                if model.isSearching { model.closeSearch() } else { model.openSearch() }
+            }
+        }
+        // With the sidebar hidden this is the leftmost column, so it makes room for the window buttons.
+        .padding(.leading, model.sidebarCollapsed ? Chrome.trafficLightsWidth : Space.m)
+        .padding(.trailing, Space.m)
+        .frame(height: Chrome.headerHeight)
+        .background(WindowDragArea())
+        .animation(.snappy(duration: 0.2), value: model.sidebarCollapsed)
+    }
+}
+
+struct NoteSearchField: View {
+    @Environment(AppModel.self) private var model
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: Binding(get: { model.search }, set: { model.setSearch($0) }))
+                .textFieldStyle(.plain)
+                .focused($focused)
+                .onExitCommand { model.closeSearch() }   // Esc
+                .onSubmit { if let id = model.selectedNoteID { model.focusRequest = id } }
+            if !model.search.isEmpty {
+                Button { model.setSearch("") } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: Radius.field))
+        .padding(.horizontal, Space.m)
+        .padding(.bottom, Space.s)
+        .onAppear { focused = true }
+    }
+}
+
+// MARK: Rows
+
+struct NoteRowView: View {
+    let note: Note
+    let selected: Bool
+    let now: Date
+    let showsSeparator: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(note.title.isEmpty ? "Untitled" : note.title)
+                .font(.system(size: 13.5, weight: .semibold))
+                .lineLimit(1)
+            // Always two lines tall, so every row is the same height and the list does not jump.
+            Text(note.preview.isEmpty ? " " : note.preview)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+            HStack(spacing: 4) {
+                Text(RelativeDate.string(for: note.updatedAt, now: now))
+                if note.pinned { Image(systemName: "pin.fill").imageScale(.small) }
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(.tertiary)
+            .padding(.top, 1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, 10)
+        .background(selected ? Color.selectionFill : .clear, in: RoundedRectangle(cornerRadius: Radius.row + 2))
+        .overlay(alignment: .bottom) {
+            if showsSeparator {
+                Rectangle().fill(Color.hairline).frame(height: 1).padding(.horizontal, Space.m)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(note.title.isEmpty ? "Untitled" : note.title). \(note.preview). \(RelativeDate.string(for: note.updatedAt, now: now))\(note.pinned ? ". Pinned" : "")")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+struct NoteContextMenu: View {
+    @Environment(AppModel.self) private var model
+    let note: Note
+
+    var body: some View {
+        if note.trashed {
+            Button("Restore") { model.restore(note.id) }
+            Button("Delete Permanently", role: .destructive) { model.deleteForever(note.id) }
+        } else {
+            Button(note.pinned ? "Unpin" : "Pin") { model.togglePin(note.id) }
+            Divider()
+            Button("Move to Trash", role: .destructive) { model.trash(note.id) }
+        }
+    }
+}
+
+struct EmptyListState: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            Image(systemName: model.search.isEmpty ? "note.text" : "magnifyingglass")
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(.tertiary)
+                .padding(.bottom, Space.xs)
+            Text(headline).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+            if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(.tertiary) }
+        }
+        .multilineTextAlignment(.center)
+        .padding(Space.xl)
+        .allowsHitTesting(false)
+    }
+
+    private var headline: String {
+        if !model.search.isEmpty { return "No results for “\(model.search)”" }
+        switch model.sidebar {
+        case .trash?: return "Trash is empty"
+        case .todo?: return "Nothing to do"
+        case .pinned?: return "No pinned notes"
+        case .today?: return "Nothing today"
+        default: return "No notes"
+        }
+    }
+
+    private var detail: String? {
+        guard model.search.isEmpty else { return "Try a different word, or check the spelling." }
+        switch model.sidebar {
+        case .todo?: return "Unchecked tasks (- [ ]) show up here."
+        case .pinned?: return "Right-click a note and choose Pin."
+        case .trash?: return nil
+        default: return "Press ⌘N to write one."
+        }
+    }
+}

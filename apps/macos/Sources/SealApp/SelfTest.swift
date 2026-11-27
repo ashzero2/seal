@@ -86,6 +86,11 @@ enum SelfTest {
         expect(model.sidebar == .all, "new note from Trash switches to Notes")
         expect(model.selectedNoteID != nil && model.notes.contains { $0.id == model.selectedNoteID }, "new note selected and visible")
 
+        await windowShell(model)
+        relativeDates()
+        noteStats()
+        editorFormatting()
+        await sidebarAndNavigation(model)
         editorAdoption()
         normalizedURLs()
         keychainRoundTrip()

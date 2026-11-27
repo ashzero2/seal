@@ -26,6 +26,12 @@ struct NoteEditorView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let c = context.coordinator
+        // The text starts below the top row (the capsule lives there) and scrolls up under it.
+        c.controller.textView.textContainerInset = NSSize(width: 0, height: Chrome.headerHeight + 12)
+        // Deferred: focus changes can arrive in the middle of a SwiftUI update.
+        c.controller.onFocusChange = { [weak c] focused in
+            DispatchQueue.main.async { c?.model?.setEditorFocused(focused) }
+        }
         c.controller.onTextChange = { [weak c] text in
             guard let c, let id = c.loadedID, let model = c.model else { return }
             switch model.commitEdit(id, base: c.knownBody, text: text) {
@@ -44,6 +50,7 @@ struct NoteEditorView: NSViewRepresentable {
     func updateNSView(_ view: NSScrollView, context: Context) {
         let c = context.coordinator
         c.model = model
+        model.activeEditor = c.controller
         let id = model.selectedNoteID
         _ = model.notes  // subscribe: the list re-delivers whenever a sync changes a note
 

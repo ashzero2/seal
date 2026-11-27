@@ -1,6 +1,9 @@
+import AppKit
 import Foundation
 import GRDB
 import Observation
+import SealCore
+import SealEditor
 import SealStore
 
 /// A row in the sidebar. Tags are identified by their lower-cased path (`TagNode.id`).
@@ -50,6 +53,22 @@ extension TagNode {
     var optionalChildren: [TagNode]? { children.isEmpty ? nil : children }
 }
 
+/// One visible row of the sidebar, already flattened from the Notes group and the tag tree.
+struct SidebarRow: Identifiable, Equatable {
+    /// Stable across refreshes; also the key for expand/collapse state.
+    let id: String
+    let item: SidebarItem
+    let title: String
+    let symbol: String
+    let depth: Int
+    let hasChildren: Bool
+    let isExpanded: Bool
+    /// Shown only when the user turns on counts.
+    let count: Int?
+    /// First row of the Tags section: drawn with extra space above it.
+    var startsSection = false
+}
+
 /// App state: sidebar selection, search, the visible notes, and the selected note. Lists are driven
 /// by GRDB observations, so every write (including from sync later) updates the UI.
 @MainActor @Observable
@@ -67,6 +86,23 @@ final class AppModel {
     var selectedNoteID: String?
     /// Set when a note was just created so the editor takes keyboard focus once.
     var focusRequest: String?
+
+    /// The editor that formatting commands go to (set by the editor view).
+    @ObservationIgnored weak var activeEditor: EditorController?
+    /// True while the editor has keyboard focus; the format bar is shown only then.
+    private(set) var editorFocused = false
+    /// The note-info popover is open.
+    var showingInfo = false
+    /// Mirrors the window's sidebar split item. When it is hidden the note list becomes the
+    /// leftmost column and its header makes room for the window buttons.
+    var sidebarCollapsed = false
+
+    /// The note list's search field is open.
+    var isSearching = false
+    /// Sidebar option: show note counts next to each row.
+    var showCounts = false
+    /// Expand/collapse choices by row id. Absent = the default (Notes and top-level tags open).
+    private(set) var toggledGroups: [String: Bool] = [:]
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var sideTasks: [Task<Void, Never>] = []
@@ -89,6 +125,89 @@ final class AppModel {
     var selectedNote: Note? {
         guard let id = selectedNoteID else { return nil }
         return notes.first { $0.id == id }
+    }
+
+    // MARK: Sidebar rows
+
+    private func isExpanded(_ id: String, default value: Bool) -> Bool { toggledGroups[id] ?? value }
+
+    /// The sidebar, flattened: Notes (with its smart views), Trash, then the tag tree. Collapsed
+    /// groups contribute no children.
+    var sidebarRows: [SidebarRow] {
+        func count(_ n: Int) -> Int? { showCounts ? n : nil }
+        var rows: [SidebarRow] = []
+
+        let notesOpen = isExpanded("notes", default: true)
+        rows.append(SidebarRow(id: "notes", item: .all, title: "Notes", symbol: "doc.text", depth: 0,
+                               hasChildren: true, isExpanded: notesOpen, count: count(counts.all)))
+        if notesOpen {
+            for (item, n) in [(SidebarItem.untagged, counts.untagged), (.todo, counts.todo), (.today, counts.today), (.pinned, counts.pinned)] {
+                rows.append(SidebarRow(id: item.title, item: item, title: item.title, symbol: item.symbol, depth: 1,
+                                       hasChildren: false, isExpanded: false, count: count(n)))
+            }
+        }
+        rows.append(SidebarRow(id: "trash", item: .trash, title: "Trash", symbol: "trash", depth: 0,
+                               hasChildren: false, isExpanded: false, count: count(counts.trash)))
+
+        var first = true
+        func walk(_ nodes: [TagNode], depth: Int) {
+            for node in nodes {
+                let id = "tag:" + node.id
+                let open = isExpanded(id, default: depth == 0)
+                rows.append(SidebarRow(id: id, item: .tag(node.id), title: node.name, symbol: "number", depth: depth,
+                                       hasChildren: !node.children.isEmpty, isExpanded: open, count: count(node.count),
+                                       startsSection: first))
+                first = false
+                if open { walk(node.children, depth: depth + 1) }
+            }
+        }
+        walk(tagTree, depth: 0)
+        return rows
+    }
+
+    func toggleGroup(_ row: SidebarRow) {
+        toggledGroups[row.id] = !row.isExpanded
+    }
+
+    func collapseAllTags() {
+        func mark(_ nodes: [TagNode]) {
+            for n in nodes { toggledGroups["tag:" + n.id] = false; mark(n.children) }
+        }
+        mark(tagTree)
+    }
+
+    func expandAllTags() {
+        func mark(_ nodes: [TagNode]) {
+            for n in nodes { toggledGroups["tag:" + n.id] = true; mark(n.children) }
+        }
+        mark(tagTree)
+    }
+
+    // MARK: Keyboard navigation
+
+    /// Moves the note selection by `offset` rows (clamped). Returns the newly selected id.
+    @discardableResult
+    func selectAdjacentNote(_ offset: Int) -> String? {
+        guard !notes.isEmpty else { return nil }
+        let current = notes.firstIndex { $0.id == selectedNoteID } ?? (offset > 0 ? -1 : notes.count)
+        let next = min(max(current + offset, 0), notes.count - 1)
+        selectedNoteID = notes[next].id
+        return selectedNoteID
+    }
+
+    /// Moves the sidebar selection through the *visible* rows.
+    func selectAdjacentSidebarRow(_ offset: Int) {
+        let rows = sidebarRows
+        guard !rows.isEmpty else { return }
+        let current = rows.firstIndex { $0.item == sidebar } ?? (offset > 0 ? -1 : rows.count)
+        selectSidebar(rows[min(max(current + offset, 0), rows.count - 1)].item)
+    }
+
+    func openSearch() { isSearching = true }
+
+    func closeSearch() {
+        isSearching = false
+        setSearch("")
     }
 
     // MARK: Navigation
@@ -163,6 +282,21 @@ final class AppModel {
     func restore(_ id: String) { try? store.restore(id: id); sync.noteChanged() }
     func deleteForever(_ id: String) { try? store.deleteForever(id: id); sync.noteChanged() }
     func emptyTrash() { try? store.emptyTrash(); sync.noteChanged() }
+
+    // MARK: Editor commands
+
+    func setEditorFocused(_ focused: Bool) {
+        if editorFocused != focused { editorFocused = focused }
+    }
+
+    /// Applies a formatting command (bold, list, heading...) in the editor.
+    func format(_ command: FormatCommand) { activeEditor?.apply(command) }
+
+    func copyMarkdown(_ id: String) {
+        guard let body = note(id)?.body else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(body, forType: .string)
+    }
 
     /// Shows the conflicted copies: switches to Notes and searches for them.
     func showConflictedCopies() {
