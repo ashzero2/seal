@@ -1,0 +1,9 @@
+extends:
+  - recommended
+rules:
+  info-license-strict: off       # license undecided, see docs/adr/ADR-003-licensing.md
+  no-server-example.com: off
+  operation-4xx-response: off    # /healthz has no 4xx
+apis:
+  seal:
+    root: spec/openapi.yaml

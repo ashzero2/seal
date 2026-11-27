@@ -1,0 +1,79 @@
+# Seal text rules (v0)
+
+Normative definitions for tag parsing, title extraction and preview generation. Swift and TypeScript
+implementations must agree with these rules and pass every case in `spec/fixtures/`.
+
+> These rules are *Seal's* definition, inspired by Bear's syntax. Where Bear's exact behaviour is
+> unverified it is listed under [Open questions](#open-questions) rather than assumed.
+
+## 1. Tags
+
+A note's tags are derived from its body; they are never stored as separate truth.
+
+### Scanning
+
+1. Split the body into lines on `\n` or `\r\n`. Skip lines inside **fenced code blocks** (a line that, after leading
+   whitespace, starts with ```` ``` ```` or `~~~` toggles the fence; the fence lines themselves are skipped too).
+2. Within remaining lines, blank out **inline code spans** (a backtick run plus the next run of the
+   same length on the same line, with at least one character between them) before looking for tags.
+3. Scan each line left to right for an **opening `#`**. A `#` opens a tag only if:
+   - it is at the start of the line, or the previous character is whitespace; **and**
+   - the next character exists and is neither whitespace nor `#`.
+4. From an opening `#`, try in order:
+   1. **Multi-word tag** — find the nearest following `#` on the same line such that the character
+      before it is not whitespace and the character after it is end-of-line, whitespace, or
+      punctuation (`.,;:!?)]}'"`). The tag text is everything between the two `#`s and must not
+      itself contain `#`. It must contain at least one space (otherwise it is a plain tag, case 2).
+   2. **Plain tag** — read until the next whitespace or `#`. Then strip trailing punctuation
+      (`.,;:!?)]}'"` and `/`) repeatedly.
+5. Scanning resumes after the consumed text.
+
+### Validity
+
+A candidate is discarded (not a tag) if after the steps above:
+
+- it is empty, or
+- any `/`-separated segment is empty (`#a//b`, `#/a`), or
+- it consists only of ASCII digits `0-9` (`#123` — treated as an issue/number reference).
+
+### Output
+
+- A tag **path** is the text without the leading `#` / closing `#`, e.g. `nested/tag`,
+  `multi word tag`.
+- Results are in order of first appearance, de-duplicated **case-insensitively**, keeping the first
+  spelling seen.
+- A tag implies its ancestors for navigation (`a/b/c` shows under `a` and `a/b`), but ancestors are
+  **not** emitted unless they appear in the body on their own.
+
+## 2. Title
+
+1. Take the first line of the body that is not blank.
+2. Strip a leading ATX heading marker (`#`–`######` followed by a space) and surrounding whitespace.
+3. If nothing is left, the title is the empty string (UI shows "Untitled").
+
+The title is the raw line text after step 2 — inline markdown (`**bold**`, tags) is **not** removed.
+
+## 3. Preview
+
+The preview is the note text *after* the title line, flattened for list rows.
+
+1. Take all lines after the title line.
+2. Skip blank lines, and lines inside fenced code blocks (fence markers included).
+3. For each remaining line, trim leading whitespace, then strip in this order: heading marker
+   (`#{1,6} `), blockquote marker (`> `), list marker (`- `, `* `, `+ `, `1. `), checkbox marker
+   (`[ ] `, `[x] `, `[X] `), and finally tags (using the scanning rules in section 1).
+4. Remove inline emphasis markers (`**`, `__`, `*`, `_`, `~~`, `==`) and backticks; replace
+   `[text](url)` with `text`.
+5. Join the lines with a single space, collapse whitespace runs to one space, trim.
+6. Truncate to **140 Unicode scalar values** (no ellipsis; the UI adds one if wanted).
+
+## Open questions
+
+- Bear compatibility check for: numeric-only tags, tags directly after `(`/`>`, trailing
+  punctuation, and multi-word tag termination. Verify against real Bear before v0.1.
+- `#tag and C#` parses as the multi-word tag `tag and C` under rule 4.1. Probably want a word limit
+  or to require the closing `#` to be followed by whitespace/EOL only.
+- Preview emphasis stripping removes every `_` and `*`, so `snake_case` becomes `snakecase`. Needs
+  word-boundary-aware stripping before v0.1.
+- Case-insensitive de-duplication keeps the first spelling; decide whether the tag tree should
+  merge `Work` / `work` in the UI.

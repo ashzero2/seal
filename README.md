@@ -1,0 +1,29 @@
+# Seal
+
+Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on macOS and Android, with your own sync server.
+
+> Status: **Phase 0 — Foundations.** Nothing is runnable yet. See [docs/PLAN.md](docs/PLAN.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `docs/` | Plan, design notes, ADRs (`docs/adr/`) |
+| `spec/openapi.yaml` | Sync protocol — the contract for all clients |
+| `spec/fixtures/` | Shared test fixtures every client implementation must pass |
+| `server/` | Go sync server (Phase 3) |
+| `apps/macos/` | SwiftUI + AppKit app (Phases 1–2) |
+| `apps/mobile/` | Expo app, Android first (Phase 4) |
+| `scripts/` | Repo tooling (fixture validation, etc.) |
+
+## Contributing to the spec
+
+Tag parsing, title and preview rules are defined in [`spec/RULES.md`](spec/RULES.md) and pinned by
+the fixtures in `spec/fixtures/`. If you change a rule, change the fixtures in the same PR.
+
+Validate locally:
+
+```sh
+python3 scripts/validate_fixtures.py
+npx @redocly/cli@1 lint spec/openapi.yaml
+```

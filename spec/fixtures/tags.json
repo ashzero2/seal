@@ -1,0 +1,226 @@
+{
+  "$comment": "Rules: spec/RULES.md",
+  "version": 0,
+  "name": "tags",
+  "cases": [
+    {
+      "name": "simple",
+      "input": "Hello #tag",
+      "tags": [
+        "tag"
+      ]
+    },
+    {
+      "name": "empty body",
+      "input": "",
+      "tags": []
+    },
+    {
+      "name": "nested",
+      "input": "#work/projects/seal",
+      "tags": [
+        "work/projects/seal"
+      ]
+    },
+    {
+      "name": "multi-word",
+      "input": "#multi word tag# rest of line",
+      "tags": [
+        "multi word tag"
+      ]
+    },
+    {
+      "name": "multi-word followed by punctuation",
+      "input": "Tagged #big idea#.",
+      "tags": [
+        "big idea"
+      ]
+    },
+    {
+      "name": "multi-word with nested path",
+      "input": "#my area/sub topic#",
+      "tags": [
+        "my area/sub topic"
+      ]
+    },
+    {
+      "name": "multi-word closer must not be followed by a letter",
+      "input": "#a b#c",
+      "tags": [
+        "a"
+      ]
+    },
+    {
+      "name": "hash-tag-hash without space is a plain tag",
+      "input": "#tag#",
+      "tags": [
+        "tag"
+      ]
+    },
+    {
+      "name": "two adjacent plain tags",
+      "input": "#a #b",
+      "tags": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "ATX headings are not tags",
+      "input": "# Heading\n## Sub heading",
+      "tags": []
+    },
+    {
+      "name": "hash followed by space",
+      "input": "a # b",
+      "tags": []
+    },
+    {
+      "name": "lone hash",
+      "input": "#",
+      "tags": []
+    },
+    {
+      "name": "double hash",
+      "input": "##tag",
+      "tags": []
+    },
+    {
+      "name": "hash inside word (C#)",
+      "input": "C# and F#",
+      "tags": []
+    },
+    {
+      "name": "URL fragment",
+      "input": "see https://example.com/page#section",
+      "tags": []
+    },
+    {
+      "name": "markdown link anchor",
+      "input": "[jump](#anchor)",
+      "tags": []
+    },
+    {
+      "name": "escaped hash",
+      "input": "\\#nope",
+      "tags": []
+    },
+    {
+      "name": "fenced code block",
+      "input": "```\n#notatag\n```\n#real",
+      "tags": [
+        "real"
+      ]
+    },
+    {
+      "name": "tilde fence",
+      "input": "~~~\n#notatag\n~~~\n#real",
+      "tags": [
+        "real"
+      ]
+    },
+    {
+      "name": "inline code span",
+      "input": "`#no` #yes",
+      "tags": [
+        "yes"
+      ]
+    },
+    {
+      "name": "trailing period",
+      "input": "Done with #work.",
+      "tags": [
+        "work"
+      ]
+    },
+    {
+      "name": "trailing punctuation in parens",
+      "input": "(see #a/b),",
+      "tags": [
+        "a/b"
+      ]
+    },
+    {
+      "name": "trailing slash",
+      "input": "#a/ b",
+      "tags": [
+        "a"
+      ]
+    },
+    {
+      "name": "punctuation only",
+      "input": "#!",
+      "tags": []
+    },
+    {
+      "name": "empty segment",
+      "input": "#a//b",
+      "tags": []
+    },
+    {
+      "name": "leading slash",
+      "input": "#/a",
+      "tags": []
+    },
+    {
+      "name": "numeric only is not a tag",
+      "input": "fixes #123",
+      "tags": []
+    },
+    {
+      "name": "digits with letters are tags",
+      "input": "#2024-plan",
+      "tags": [
+        "2024-plan"
+      ]
+    },
+    {
+      "name": "case-insensitive dedupe keeps first spelling",
+      "input": "#Work #work #WORK",
+      "tags": [
+        "Work"
+      ]
+    },
+    {
+      "name": "order of first appearance",
+      "input": "#b #a #b",
+      "tags": [
+        "b",
+        "a"
+      ]
+    },
+    {
+      "name": "unicode and emoji",
+      "input": "#café #日本語 #🚀",
+      "tags": [
+        "café",
+        "日本語",
+        "🚀"
+      ]
+    },
+    {
+      "name": "list, quote and checkbox lines",
+      "input": "- #a\n> #b\n- [ ] #c",
+      "tags": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "name": "CRLF line endings",
+      "input": "#a\r\n#b",
+      "tags": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "tag on later line",
+      "input": "Title\n\nsome text\n#later",
+      "tags": [
+        "later"
+      ]
+    }
+  ]
+}

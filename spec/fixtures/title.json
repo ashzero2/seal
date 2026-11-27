@@ -1,0 +1,127 @@
+{
+  "$comment": "Rules: spec/RULES.md",
+  "version": 0,
+  "name": "title",
+  "cases": [
+    {
+      "name": "empty",
+      "input": "",
+      "title": "",
+      "preview": ""
+    },
+    {
+      "name": "blank lines only",
+      "input": "\n \n\t\n",
+      "title": "",
+      "preview": ""
+    },
+    {
+      "name": "title only",
+      "input": "Just a title",
+      "title": "Just a title",
+      "preview": ""
+    },
+    {
+      "name": "title and body",
+      "input": "Hello\nbody",
+      "title": "Hello",
+      "preview": "body"
+    },
+    {
+      "name": "heading marker stripped",
+      "input": "# My Title\n\nBody text",
+      "title": "My Title",
+      "preview": "Body text"
+    },
+    {
+      "name": "h2 marker stripped",
+      "input": "## Heading two",
+      "title": "Heading two",
+      "preview": ""
+    },
+    {
+      "name": "seven hashes is not a heading",
+      "input": "####### seven",
+      "title": "####### seven",
+      "preview": ""
+    },
+    {
+      "name": "tag at start is not a heading",
+      "input": "#tag first line",
+      "title": "#tag first line",
+      "preview": ""
+    },
+    {
+      "name": "leading blank lines skipped",
+      "input": "\n\n  \nFirst\nSecond",
+      "title": "First",
+      "preview": "Second"
+    },
+    {
+      "name": "title keeps inline markdown",
+      "input": "**Bold** title",
+      "title": "**Bold** title",
+      "preview": ""
+    },
+    {
+      "name": "list and checkbox markers",
+      "input": "T\n- [ ] one\n- [x] two\n1. three",
+      "title": "T",
+      "preview": "one two three"
+    },
+    {
+      "name": "quote and heading markers",
+      "input": "T\n> quoted\n## Sub\ntext",
+      "title": "T",
+      "preview": "quoted Sub text"
+    },
+    {
+      "name": "emphasis and links stripped",
+      "input": "T\nThis is **bold**, *it*, ~~gone~~, ==hl== and [link](http://x.com) `code`",
+      "title": "T",
+      "preview": "This is bold, it, gone, hl and link code"
+    },
+    {
+      "name": "code fence skipped",
+      "input": "T\nbefore\n```\ncode\n```\nafter",
+      "title": "T",
+      "preview": "before after"
+    },
+    {
+      "name": "tags removed",
+      "input": "T\nSome #tag text #a/b",
+      "title": "T",
+      "preview": "Some text"
+    },
+    {
+      "name": "tag inside code span kept",
+      "input": "T\nuse `#no` here",
+      "title": "T",
+      "preview": "use #no here"
+    },
+    {
+      "name": "paragraphs joined",
+      "input": "T\npara one\n\npara two",
+      "title": "T",
+      "preview": "para one para two"
+    },
+    {
+      "name": "whitespace collapsed",
+      "input": "T\n  spaced   out\ttext  ",
+      "title": "T",
+      "preview": "spaced out text"
+    },
+    {
+      "name": "truncate at 140 chars",
+      "input": "T\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "T",
+      "preview": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "truncate counts scalars not UTF-16 units",
+      "input": "T\n🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀",
+      "title": "T",
+      "preview": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+    }
+  ]
+}

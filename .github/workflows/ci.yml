@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  spec:
+    name: Spec and fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate fixtures
+        run: python3 scripts/validate_fixtures.py
+      - name: Lint OpenAPI
+        run: npx --yes @redocly/cli@1 lint
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for server module
+        id: has
+        run: |
+          if [ -f server/go.mod ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-go@v5
+        if: steps.has.outputs.present == 'true'
+        with:
+          go-version-file: server/go.mod
+      - name: go test
+        if: steps.has.outputs.present == 'true'
+        working-directory: server
+        run: go test ./...
+
+  macos-core:
+    name: macOS SealCore fixtures
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run shared fixtures
+        working-directory: apps/macos
+        run: swift run SealFixtureCheck
+
+  # Phase 4: mobile (jest, runs spec/fixtures).

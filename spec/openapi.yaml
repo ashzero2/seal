@@ -1,0 +1,294 @@
+openapi: 3.0.3
+info:
+  title: Seal sync protocol
+  version: 0.0.1
+  description: |
+    Draft v0 of the Seal sync protocol. This file is the contract for the server and all clients.
+
+    **Model.** Revision-based and server-authoritative. Every note has a server-assigned integer
+    `rev` that increases by one on each accepted write. Clients pull changes with a cursor and push
+    with the `base_rev` their edit was made against. A stale `base_rev` yields `409` with the server's
+    copy; the client then merges (3-way, with the old base it kept locally) and retries, or keeps the
+    server version and creates a "Conflicted copy" note. Writes are never silently dropped.
+
+    **Derived data is not on the wire.** Title, tags and preview are derived from `body` on each
+    client (see `spec/RULES.md`). The server only stores `body` plus flags, so `body` can later hold
+    an encrypted blob (`body_format: e2ee-v1`) without a protocol change.
+
+    **Deletes** are tombstones: a note with `deleted: true` keeps its `id` and `rev` so the deletion
+    propagates to other devices.
+  license:
+    name: TBD (see docs/adr/ADR-003-licensing.md)
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+security:
+  - deviceToken: []
+tags:
+  - name: system
+    description: Health and metadata.
+  - name: auth
+    description: Accounts and per-device tokens.
+  - name: sync
+    description: Pulling changes and pushing note writes.
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: Liveness check
+      security: []
+      responses:
+        "200":
+          description: Server is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, protocol]
+                properties:
+                  status: { type: string, example: ok }
+                  protocol:
+                    type: integer
+                    description: Protocol major version the server speaks.
+                    example: 1
+
+  /v1/auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Create the first (or an additional) account
+      description: |
+        Self-hosted servers decide whether registration is open (config). When closed the server
+        answers `403 registration_closed`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "201":
+          description: Account created; a device token for this device is returned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /v1/auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Exchange username/password for a long-lived device token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "200":
+          description: Logged in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Revoke the calling device's token
+      responses:
+        "204": { description: Token revoked. }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/changes:
+    get:
+      operationId: listChanges
+      tags: [sync]
+      summary: Pull notes changed since a cursor
+      description: |
+        Returns notes (including tombstones) whose server state changed after `since`, oldest first.
+        Omit `since` for a full initial sync. Repeat with the returned `cursor` while `has_more` is
+        true. Persist `cursor` only after the page has been applied locally.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: Opaque cursor from a previous response.
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: A page of changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangesPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/notes/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getNote
+      tags: [sync]
+      summary: Fetch one note
+      responses:
+        "200":
+          description: The note (possibly a tombstone).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putNote
+      tags: [sync]
+      summary: Create or update a note
+      description: |
+        Clients choose the note `id` (UUID). Use `base_rev: 0` to create. On success the server
+        increments `rev` and returns the stored note. If `base_rev` is not the server's current
+        `rev` the write is rejected with `409` and the current server note, and nothing is changed.
+        To delete, send `deleted: true` (a tombstone).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteWrite" }
+      responses:
+        "200":
+          description: Write accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409":
+          description: |
+            `base_rev` is stale (or `0` for a note that already exists). Merge against `server_note`
+            and retry with `base_rev = server_note.rev`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conflict" }
+
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: Long-lived per-device token from `/v1/auth/login` or `/v1/auth/register`.
+
+  responses:
+    Error:
+      description: Error.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Credentials:
+      type: object
+      required: [username, password, device_name]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 8, maxLength: 1024, format: password }
+        device_name:
+          type: string
+          maxLength: 128
+          description: Human-readable label shown in the device list, e.g. "Rahul's MacBook".
+
+    Session:
+      type: object
+      required: [token, device_id, user_id]
+      properties:
+        token: { type: string, description: Bearer token. Shown once; store in the OS keychain. }
+        device_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+
+    NoteBodyFormat:
+      type: string
+      enum: [markdown, e2ee-v1]
+      description: |
+        `markdown` — `body` is plain markdown. `e2ee-v1` — reserved; `body` is an opaque
+        base64 blob. The server never inspects `body`.
+
+    NoteFields:
+      type: object
+      required: [body, body_format, created_at, updated_at]
+      properties:
+        body: { type: string }
+        body_format: { $ref: "#/components/schemas/NoteBodyFormat" }
+        pinned: { type: boolean, default: false }
+        archived: { type: boolean, default: false }
+        trashed: { type: boolean, default: false }
+        deleted: { type: boolean, default: false, description: Tombstone. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        trashed_at: { type: string, format: date-time, nullable: true }
+
+    NoteWrite:
+      allOf:
+        - $ref: "#/components/schemas/NoteFields"
+        - type: object
+          required: [base_rev]
+          properties:
+            base_rev:
+              type: integer
+              minimum: 0
+              description: The server `rev` this edit is based on; `0` to create.
+
+    Note:
+      allOf:
+        - $ref: "#/components/schemas/NoteFields"
+        - type: object
+          required: [id, rev]
+          properties:
+            id: { type: string, format: uuid }
+            rev:
+              type: integer
+              minimum: 1
+              description: Server-assigned revision.
+
+    ChangesPage:
+      type: object
+      required: [notes, cursor, has_more]
+      properties:
+        notes:
+          type: array
+          items: { $ref: "#/components/schemas/Note" }
+        cursor:
+          type: string
+          description: Opaque. Pass as `since` for the next page / next sync.
+        has_more: { type: boolean }
+
+    Conflict:
+      type: object
+      required: [error, server_note]
+      properties:
+        error: { $ref: "#/components/schemas/ErrorBody" }
+        server_note: { $ref: "#/components/schemas/Note" }
+
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable code, e.g. `invalid_credentials`, `rev_conflict`.
+        message: { type: string }
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: "#/components/schemas/ErrorBody" }
