@@ -56,6 +56,10 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
 
+        textView.onFocusChange = { [weak self] focused in
+            self?.scheduleRevealUpdate()
+            self?.onFocusChange?(focused)
+        }
         textView.textContentStorage?.delegate = self
         textView.textLayoutManager?.delegate = self
 
@@ -142,9 +146,81 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
     }
 
     /// Called when the editor gains (true) or loses (false) keyboard focus.
-    public var onFocusChange: ((Bool) -> Void)? {
-        get { textView.onFocusChange }
-        set { textView.onFocusChange = newValue }
+    public var onFocusChange: ((Bool) -> Void)?
+
+    /// The current editor settings (font, size, line width), shared by every editor.
+    public static var settings: EditorSettings { Theme.settings }
+
+    /// Changes font, size or line width and restyles the whole note in place.
+    public func apply(settings: EditorSettings) {
+        guard settings != Theme.settings || textView.font != Theme.font() else { return }
+        Theme.settings = settings
+        styleCache.removeAll()
+        textView.font = Theme.font()
+        textView.typingAttributes = Theme.baseAttributes()
+        textView.setFrameSize(textView.frame.size)  // re-centre the column for the new width
+        guard let storage = textView.textStorage, storage.length > 0 else { return }
+        storage.beginEditing()
+        storage.edited(.editedAttributes, range: NSRange(location: 0, length: storage.length), changeInLength: 0)
+        storage.endEditing()
+    }
+
+    // MARK: Marker reveal
+
+    /// Markdown markers show only around the selection, and only while the editor has focus.
+    /// This is the paragraph (and the paragraph-local selection) last styled with markers showing;
+    /// when the selection moves, that paragraph and the new one are restyled.
+    private var revealed: (paragraph: NSRange, local: NSRange)?
+    private var revealUpdatePending = false
+
+    private var isFocused: Bool { textView.window?.firstResponder === textView }
+
+    /// The selection relative to `paragraph` if it touches it (and the editor has focus).
+    private func revealRange(for paragraph: NSRange, in ns: NSString) -> NSRange? {
+        guard isFocused else { return nil }
+        let sel = textView.selectedRange()
+        // A paragraph owns its own line break, so a caret at `upperBound` belongs to the next one
+        // (except at the very end of the text).
+        let end = paragraph.upperBound == ns.length ? paragraph.upperBound : paragraph.upperBound - 1
+        guard sel.location <= end, sel.upperBound >= paragraph.location else { return nil }
+        let lo = max(sel.location, paragraph.location), hi = min(sel.upperBound, end)
+        return NSRange(location: lo - paragraph.location, length: max(0, hi - lo))
+    }
+
+    func scheduleRevealUpdate() {
+        guard !revealUpdatePending else { return }
+        revealUpdatePending = true
+        // After the current edit or event: never restyle inside processEditing.
+        DispatchQueue.main.async { [weak self] in self?.updateReveal() }
+    }
+
+    private func updateReveal() {
+        revealUpdatePending = false
+        guard let storage = textView.textStorage, !textView.hasMarkedText() else { return }
+        let ns = storage.string as NSString
+        let sel = textView.selectedRange()
+        let caretParagraph = ns.paragraphRange(for: NSRange(location: min(sel.location, ns.length), length: min(sel.length, ns.length - min(sel.location, ns.length))))
+        let next: (paragraph: NSRange, local: NSRange)? = revealRange(for: caretParagraph, in: ns).map { (caretParagraph, $0) }
+        if let a = revealed, let b = next, NSEqualRanges(a.paragraph, b.paragraph), NSEqualRanges(a.local, b.local) { return }
+        if revealed == nil && next == nil { return }
+
+        var dirty: [NSRange] = []
+        if let old = revealed?.paragraph, old.location < ns.length || ns.length == 0 {
+            // The old range may be stale after edits; restyle whatever paragraph is there now.
+            dirty.append(ns.paragraphRange(for: NSRange(location: min(old.location, ns.length), length: 0)))
+        }
+        if let new = next?.paragraph { dirty.append(new) }
+        revealed = next
+        guard !dirty.isEmpty else { return }
+        storage.beginEditing()
+        for r in dirty where r.upperBound <= storage.length {
+            storage.edited(.editedAttributes, range: r, changeInLength: 0)
+        }
+        storage.endEditing()
+    }
+
+    public func textViewDidChangeSelection(_ notification: Notification) {
+        scheduleRevealUpdate()
     }
 
     public func focus() {
@@ -247,6 +323,8 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let text: String
         let inFence: Bool
         let isTitle: Bool
+        /// Paragraph-local selection while markers are revealed here (location, length), else nil.
+        let reveal: [Int]?
     }
     /// TextKit re-requests every non-blank paragraph after an edit point (their offsets shifted),
     /// but their text is unchanged, so styled results are memoized by content.
@@ -276,9 +354,11 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         defer { Profile.styleNs += Profile.now() - t0; Profile.styleCalls += 1 }
 
         let text = (storage.string as NSString).substring(with: range)
-        let key = StyleKey(text: text, inFence: isInsideFence(at: range.location), isTitle: range.location == titleStart)
+        let reveal = revealRange(for: range, in: storage.string as NSString)
+        let key = StyleKey(text: text, inFence: isInsideFence(at: range.location), isTitle: range.location == titleStart,
+                           reveal: reveal.map { [$0.location, $0.length] })
         if let hit = styleCache[key] { return NSTextParagraph(attributedString: hit) }
-        let styled = MarkdownStyler.style(paragraph: key.text, inFence: key.inFence, isTitle: key.isTitle)
+        let styled = MarkdownStyler.style(paragraph: key.text, inFence: key.inFence, isTitle: key.isTitle, reveal: reveal)
         if styleCache.count > 4096 { styleCache.removeAll(keepingCapacity: true) }
         styleCache[key] = styled
         return NSTextParagraph(attributedString: styled)

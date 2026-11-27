@@ -20,6 +20,8 @@ struct NoteEditorView: NSViewRepresentable {
         var loadedID: String?
         var knownBody = ""
         weak var model: AppModel?
+        var scrollObserver: NSObjectProtocol?
+        deinit { if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) } }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -29,6 +31,21 @@ struct NoteEditorView: NSViewRepresentable {
         // The text starts below the top row (the capsule lives there) and scrolls up under it.
         c.controller.textView.textContainerInset = NSSize(width: 0, height: Chrome.headerHeight + 12)
         c.controller.textView.backgroundColor = .sealEditor
+        c.controller.apply(settings: model.editorSettings)
+
+        // Once the title line has scrolled up under the top row, the top row shows the title.
+        let clip = c.controller.scrollView.contentView
+        clip.postsBoundsChangedNotifications = true
+        c.scrollObserver = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
+        ) { [weak c, weak clip] _ in
+            MainActor.assumeIsolated {
+                guard let model = c?.model, let clip else { return }
+                // Text starts 12pt below the row; the title line is about 2.5x the body size tall.
+                let away = clip.bounds.origin.y > 12 + model.editorSettings.size * 2.5
+                if model.titleScrolledAway != away { model.titleScrolledAway = away }
+            }
+        }
         // Deferred: focus changes can arrive in the middle of a SwiftUI update.
         c.controller.onFocusChange = { [weak c] focused in
             DispatchQueue.main.async { c?.model?.setEditorFocused(focused) }

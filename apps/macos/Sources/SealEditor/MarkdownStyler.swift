@@ -27,7 +27,35 @@ public enum MarkdownStyler {
         return t.hasPrefix("```") || t.hasPrefix("~~~")
     }
 
-    public static func style(paragraph text: String, inFence: Bool, isTitle: Bool = false) -> NSAttributedString {
+    /// Invisible and zero-width: the characters stay in the text but take no space.
+    /// The negative kern goes on *each* character, cancelling that glyph's own advance (measured in
+    /// the font already applied there, so heading markers vanish too): the text system clamps a
+    /// glyph's advance at zero, so one big kern on the last character of a run would only cancel
+    /// that one glyph and leave the rest of the run's width behind.
+    static func hide(_ r: NSRange, in out: NSMutableAttributedString, extraKern: CGFloat = 0) {
+        guard r.length > 0 else { return }
+        let ns = out.string as NSString
+        out.addAttribute(.foregroundColor, value: NSColor.clear, range: r)
+        for i in r.location..<r.upperBound {
+            let one = NSRange(location: i, length: 1)
+            let font = out.attribute(.font, at: i, effectiveRange: nil) as? NSFont ?? Theme.font()
+            let w = (ns.substring(with: one) as NSString).size(withAttributes: [.font: font]).width
+            out.addAttribute(.kern, value: -w + (i == r.upperBound - 1 ? extraKern : 0), range: one)
+        }
+    }
+
+    /// Whether the selection (paragraph-local) touches `r`, its edges included: a caret right after
+    /// `**bold**` still counts, so the markers you just typed stay visible.
+    static func touches(_ reveal: NSRange?, _ r: NSRange) -> Bool {
+        guard let s = reveal else { return false }
+        return s.location <= r.upperBound && s.upperBound >= r.location
+    }
+
+    /// Styles one paragraph.
+    /// - Parameter reveal: the selection, relative to the paragraph, when the editor has focus and
+    ///   the selection touches this paragraph; nil otherwise. Markdown markers (`**`, `==`, heading
+    ///   `#`, link syntax...) are hidden except in the span (or, for headings, the line) it touches.
+    public static func style(paragraph text: String, inFence: Bool, isTitle: Bool = false, reveal: NSRange? = nil) -> NSAttributedString {
         let ns = text as NSString
         var lineLen = ns.length
         while lineLen > 0, [10, 13].contains(ns.character(at: lineLen - 1)) { lineLen -= 1 }
@@ -54,17 +82,7 @@ public enum MarkdownStyler {
         func width(_ r: NSRange, size: CGFloat = Theme.bodySize) -> CGFloat {
             (ns.substring(with: r) as NSString).size(withAttributes: [.font: Theme.font(size: size)]).width
         }
-        /// Invisible and zero-width: the characters stay in the text but take no space.
-        /// The negative kern goes on *each* character, cancelling that glyph's own advance: the
-        /// text system clamps a glyph's advance at zero, so one big kern on the last character of a
-        /// run would only cancel that one glyph and leave the rest of the run's width behind.
-        func hide(_ r: NSRange) {
-            guard r.length > 0 else { return }
-            out.addAttribute(.foregroundColor, value: NSColor.clear, range: r)
-            for i in r.location..<r.upperBound {
-                out.addAttribute(.kern, value: -width(NSRange(location: i, length: 1)), range: NSRange(location: i, length: 1))
-            }
-        }
+        func hide(_ r: NSRange) { MarkdownStyler.hide(r, in: out) }
         /// Pads the last character of `r` so that, together with everything before it from `from`,
         /// the run is exactly `Theme.listOffset` wide.
         func padToListOffset(_ r: NSRange, runStart from: Int) {
@@ -126,7 +144,11 @@ public enum MarkdownStyler {
                 .font: Theme.font(size: baseSize, bold: true),
                 .paragraphStyle: Theme.paragraphStyle(before: isTitle ? 0 : (level <= 2 ? 14 : 8), after: isTitle ? 12 : 4, lineSpacing: 3),
             ], range: lineRange)
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
+            if reveal != nil {
+                out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
+            } else {
+                hide(m.range)  // "## " and the space after it
+            }
         } else if isTitle {
             // The first line of every note is its title, with or without a "#".
             baseSize = Theme.titleSize
@@ -136,22 +158,34 @@ public enum MarkdownStyler {
             ], range: lineRange)
         }
 
-        applyInline(to: out, line: line, lineRange: lineRange, baseSize: baseSize)
+        applyInline(to: out, line: line, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
         return out
     }
 
     // MARK: Inline
 
-    private static func applyInline(to out: NSMutableAttributedString, line: String, lineRange: NSRange, baseSize: CGFloat) {
+    private static func applyInline(to out: NSMutableAttributedString, line: String, lineRange: NSRange, baseSize: CGFloat, reveal: NSRange?) {
         var protected: [NSRange] = []
+
+        /// The `n`-character markers at both ends of `m`: dimmed while the selection touches the
+        /// span, hidden otherwise.
+        func markers(_ span: NSRange, _ n: Int) {
+            let open = NSRange(location: span.location, length: n)
+            let close = NSRange(location: span.upperBound - n, length: n)
+            if touches(reveal, span) {
+                out.addAttribute(.foregroundColor, value: Theme.dim, range: open)
+                out.addAttribute(.foregroundColor, value: Theme.dim, range: close)
+            } else {
+                hide(open, in: out)
+                hide(close, in: out)
+            }
+        }
 
         // Code spans first; their contents are exempt from every other rule.
         codeSpan.enumerateMatches(in: line, range: lineRange) { m, _, _ in
             guard let m else { return }
-            let run = m.range(at: 1).length
             out.addAttributes([.font: Theme.font(size: baseSize, mono: true), .backgroundColor: Theme.capsuleFill], range: m.range)
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: NSRange(location: m.range.location, length: run))
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: NSRange(location: m.range.upperBound - run, length: run))
+            markers(m.range, m.range(at: 1).length)
             protected.append(m.range)
         }
 
@@ -161,11 +195,7 @@ public enum MarkdownStyler {
                 body(m)
             }
         }
-        func dimMarkers(_ m: NSTextCheckingResult) {
-            let n = m.range(at: 1).length
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: NSRange(location: m.range.location, length: n))
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: NSRange(location: m.range.upperBound - n, length: n))
-        }
+        func dimMarkers(_ m: NSTextCheckingResult) { markers(m.range, m.range(at: 1).length) }
 
         each(bold) { m in addTrait(out, .boldFontMask, in: m.range(at: 2)); dimMarkers(m) }
         each(italic) { m in addTrait(out, .italicFontMask, in: m.range(at: 2)); dimMarkers(m) }
@@ -178,11 +208,18 @@ public enum MarkdownStyler {
             dimMarkers(m)
         }
         each(link) { m in
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range)
+            let label = m.range(at: 1)
+            if touches(reveal, m.range) {
+                out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range)
+            } else {
+                // Only the label shows: hide "[" and "](url)".
+                hide(NSRange(location: m.range.location, length: 1), in: out)
+                hide(NSRange(location: label.upperBound, length: m.range.upperBound - label.upperBound), in: out)
+            }
             out.addAttributes([
                 .foregroundColor: NSColor.linkColor,
                 .underlineStyle: NSUnderlineStyle.single.rawValue,
-            ], range: m.range(at: 1))
+            ], range: label)
         }
 
         // Tags, via the shared SealCore scanner (scalar offsets -> UTF-16 offsets).
@@ -202,7 +239,15 @@ public enum MarkdownStyler {
             ], range: NSRange(location: lo, length: hi - lo))
             // The capsule is drawn `pad` outside the text on both sides. Reserve that room (extra
             // space after the tag, and before it) so neighbouring capsules never touch or overlap.
-            out.addAttribute(.kern, value: pad, range: NSRange(location: hi - 1, length: 1))
+            let last = NSRange(location: hi - 1, length: 1)
+            let ns = out.string as NSString
+            if hi - lo > 2, ns.character(at: hi - 1) == 0x23, !touches(reveal, NSRange(location: lo, length: hi - lo)) {
+                // A multi-word tag's closing "#" ("#getting started#"): syntax, not part of the
+                // name. Hidden like any other marker; its kern still carries the capsule padding.
+                hide(last, in: out, extraKern: pad)
+            } else {
+                out.addAttribute(.kern, value: pad, range: last)
+            }
             if lo > 0 {
                 out.addAttribute(.kern, value: pad, range: NSRange(location: lo - 1, length: 1))
             } else if let style = out.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,

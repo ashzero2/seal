@@ -117,8 +117,14 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             let x0 = line.locationForCharacter(at: part.location).x
             // The end location includes the spacing kern the styler adds after the tag; the capsule
             // should wrap the text plus its own padding only.
-            let x1 = line.locationForCharacter(at: part.location + part.length).x
-                - (part.upperBound == run.upperBound ? Self.capsulePadX : 0)
+            // A hidden closing "#" ends the visible tag at its *start*: measuring to its end relies
+            // on its negative kern, which TextKit drops on the last glyph of a line.
+            let lastHidden = part.upperBound == run.upperBound && part.length > 1
+                && (line.attributedString.attribute(.foregroundColor, at: part.upperBound - 1, effectiveRange: nil) as? NSColor) == .clear
+            let x1 = lastHidden
+                ? line.locationForCharacter(at: part.upperBound - 1).x
+                : line.locationForCharacter(at: part.location + part.length).x
+                    - (part.upperBound == run.upperBound ? Self.capsulePadX : 0)
             let b = line.typographicBounds
             let rect = CGRect(
                 x: point.x + b.minX + x0 - Self.capsulePadX, y: point.y + b.minY + 1,

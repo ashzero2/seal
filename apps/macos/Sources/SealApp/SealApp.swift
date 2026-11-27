@@ -91,9 +91,8 @@ struct SealApp: App {
 
     var body: some Scene {
         // The main window is AppKit (see MainWindow.swift); this scene only carries the menus.
-        // Phase 3 puts the editor preferences here.
         Settings {
-            Text("No settings yet.").padding(40)
+            SettingsView().environment(model)
         }
         .commands {
             CommandGroup(before: .sidebar) {
@@ -101,6 +100,8 @@ struct SealApp: App {
                     delegate.main?.columns.toggleSidebar(nil)
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
+                Button(model.showsFormatBar ? "Hide Format Bar" : "Show Format Bar") { model.showsFormatBar.toggle() }
+                    .keyboardShortcut("b", modifiers: [.command, .control])
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Note") { model.newNote() }

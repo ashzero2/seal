@@ -20,13 +20,37 @@ enum CodeBlockPosition: Int {
     case last = 3    // the closing ``` line
 }
 
+/// The editor's typeface choice (Settings › Editor).
+public enum EditorFont: Hashable, Sendable {
+    case system
+    case serif       // New York
+    case monospaced  // SF Mono
+    case family(String)
+}
+
+/// What the user can change about the editor. Apply with `EditorController.apply(settings:)`.
+public struct EditorSettings: Equatable, Sendable {
+    public var font: EditorFont = .system
+    public var size: CGFloat = 17
+    /// Width of the text column; wider windows centre it.
+    public var lineWidth: CGFloat = 720
+    public init() {}
+    public init(font: EditorFont, size: CGFloat, lineWidth: CGFloat) {
+        self.font = font; self.size = size; self.lineWidth = lineWidth
+    }
+}
+
 enum Theme {
-    // Type scale. Body is a notch larger than UI text: this is a reading and writing surface.
-    static let bodySize: CGFloat = 17
-    static let titleSize: CGFloat = 34
-    static let headingSizes: [CGFloat] = [30, 24, 20, 18, 17, 17]
+    /// Current settings. Main thread only (styling runs on the main thread with the text system).
+    nonisolated(unsafe) static var settings = EditorSettings()
+
+    // Type scale, derived from the body size so headings keep their proportions at any size.
+    // Body is a notch larger than UI text: this is a reading and writing surface.
+    static var bodySize: CGFloat { settings.size }
+    static var titleSize: CGFloat { (settings.size * 2).rounded() }
+    static var headingSizes: [CGFloat] { [30, 24, 20, 18, 17, 17].map { ($0 * settings.size / 17).rounded() } }
     static let lineSpacing: CGFloat = 6
-    static let columnWidth: CGFloat = 720
+    static var columnWidth: CGFloat { settings.lineWidth }
 
     // Lists: each nesting level indents by `listIndent`; item text starts `listOffset` after the
     // indent, so bullets, numbers and checkboxes all line their text up.
@@ -36,11 +60,35 @@ enum Theme {
     static let bulletSize: CGFloat = 6
 
     static func font(size: CGFloat = bodySize, bold: Bool = false, italic: Bool = false, mono: Bool = false) -> NSFont {
-        var f: NSFont = mono
-            ? .monospacedSystemFont(ofSize: size * 0.88, weight: bold ? .semibold : .regular)
-            : .systemFont(ofSize: size, weight: bold ? .bold : .regular)
+        var f: NSFont
+        if mono {
+            // Code is always SF Mono, a touch smaller so it sits level with the text around it.
+            f = .monospacedSystemFont(ofSize: size * 0.88, weight: bold ? .semibold : .regular)
+        } else {
+            f = textFont(size: size, bold: bold)
+        }
         if italic { f = NSFontManager.shared.convert(f, toHaveTrait: .italicFontMask) }
         return f
+    }
+
+    private static func textFont(size: CGFloat, bold: Bool) -> NSFont {
+        let weight: NSFont.Weight = bold ? .bold : .regular
+        switch settings.font {
+        case .system:
+            return .systemFont(ofSize: size, weight: weight)
+        case .serif:
+            let base = NSFont.systemFont(ofSize: size, weight: weight)
+            if let d = base.fontDescriptor.withDesign(.serif), let f = NSFont(descriptor: d, size: size) { return f }
+            return base
+        case .monospaced:
+            return .monospacedSystemFont(ofSize: size * 0.92, weight: bold ? .semibold : .regular)
+        case .family(let name):
+            let fm = NSFontManager.shared
+            guard let f = fm.font(withFamily: name, traits: [], weight: 5, size: size) else {
+                return .systemFont(ofSize: size, weight: weight)
+            }
+            return bold ? fm.convert(f, toHaveTrait: .boldFontMask) : f
+        }
     }
 
     static var dim: NSColor { .tertiaryLabelColor }

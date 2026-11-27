@@ -2,8 +2,9 @@ import SealCore
 import SealStore
 import SwiftUI
 
-// The controls around the editor. Kept deliberately small, as in Bear: a capsule at the top right
-// (format, info, more) and a bar that floats at the bottom only while you are writing.
+// The controls around the editor. Kept deliberately small, as in Bear: the top row holds the note's
+// title (once it has scrolled away) and a capsule (format bar toggle, info, more); the format bar
+// floats at the bottom while the BIU toggle is on.
 
 struct EditorChrome: View {
     @Environment(AppModel.self) private var model
@@ -11,11 +12,21 @@ struct EditorChrome: View {
     var body: some View {
         VStack(spacing: 0) {
             // The editor's share of the top row: level with the other column headers.
-            HStack {
-                Spacer()
+            HStack(spacing: Space.m) {
+                if model.selectedNoteID != nil, model.titleScrolledAway, let note = model.selectedNote {
+                    Text(note.title.isEmpty ? "Untitled" : note.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .allowsHitTesting(false)  // the row behind it still drags the window
+                        .transition(.opacity)
+                }
+                Spacer(minLength: 0)
                 if model.selectedNoteID != nil { TopCapsule() }
             }
+            .padding(.leading, Space.xl)
             .padding(.trailing, Space.m)
+            .animation(.easeOut(duration: 0.15), value: model.titleScrolledAway)
             .frame(height: Chrome.headerHeight)
             .background(WindowDragArea())
             // Text scrolls up under the row: a solid band with a short fade keeps it from
@@ -29,13 +40,13 @@ struct EditorChrome: View {
                 .allowsHitTesting(false)
             }
             Spacer()
-            if model.selectedNoteID != nil && model.editorFocused {
+            if model.selectedNoteID != nil && model.showsFormatBar {
                 FormatBar()
                     .padding(.bottom, Space.l)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .animation(.easeOut(duration: 0.16), value: model.editorFocused)
+        .animation(.easeOut(duration: 0.16), value: model.showsFormatBar)
     }
 }
 
@@ -46,16 +57,19 @@ private struct TopCapsule: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Menu {
-                FormatMenuItems()
-            } label: {
-                Image(systemName: "textformat").font(.system(size: 14))
+            // "BIU", as in Bear: shows or hides the floating format bar.
+            Button { model.showsFormatBar.toggle() } label: {
+                (Text("B").bold() + Text("I").italic() + Text("U").underline())
+                    .font(.system(size: 13, weight: .medium))
+                    .tracking(1.5)  // an italic I between B and U otherwise reads as a slash
+                    .foregroundStyle(model.showsFormatBar ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    .frame(width: 36, height: 32)
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .frame(width: 32, height: 32)
-            .help("Format")
-            .accessibilityLabel("Format")
+            .buttonStyle(.plain)
+            .help(model.showsFormatBar ? "Hide Format Bar" : "Show Format Bar")
+            .accessibilityLabel("Format bar")
+            .accessibilityValue(model.showsFormatBar ? "shown" : "hidden")
 
             Button { model.showingInfo.toggle() } label: {
                 Image(systemName: "info.circle").font(.system(size: 14)).frame(width: 32, height: 32).contentShape(Rectangle())

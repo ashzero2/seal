@@ -97,6 +97,53 @@ final class AppModel {
     /// leftmost column and its header makes room for the window buttons.
     var sidebarCollapsed = false
 
+    /// The floating format bar, shown and hidden with the capsule's BIU button. Remembered.
+    var showsFormatBar = UserDefaults.standard.bool(forKey: Keys.formatBar) {
+        didSet { UserDefaults.standard.set(showsFormatBar, forKey: Keys.formatBar) }
+    }
+    /// Editor font, size and line width (Settings › Editor). Remembered; applied live.
+    var editorSettings = AppModel.loadEditorSettings() {
+        didSet {
+            AppModel.save(editorSettings)
+            activeEditor?.apply(settings: editorSettings)
+        }
+    }
+    /// The note's first line has scrolled up out of view, so the top bar shows the title instead.
+    var titleScrolledAway = false
+
+    private enum Keys {
+        static let formatBar = "showsFormatBar"
+        static let font = "editorFont", size = "editorFontSize", width = "editorLineWidth"
+    }
+
+    private static func loadEditorSettings() -> EditorSettings {
+        let d = UserDefaults.standard
+        var s = EditorSettings()
+        switch d.string(forKey: Keys.font) ?? "system" {
+        case "serif": s.font = .serif
+        case "mono": s.font = .monospaced
+        case let v where v.hasPrefix("family:"): s.font = .family(String(v.dropFirst("family:".count)))
+        default: s.font = .system
+        }
+        if d.object(forKey: Keys.size) != nil { s.size = min(28, max(12, CGFloat(d.double(forKey: Keys.size)))) }
+        if d.object(forKey: Keys.width) != nil { s.lineWidth = min(1200, max(480, CGFloat(d.double(forKey: Keys.width)))) }
+        return s
+    }
+
+    private static func save(_ s: EditorSettings) {
+        let d = UserDefaults.standard
+        let font: String
+        switch s.font {
+        case .system: font = "system"
+        case .serif: font = "serif"
+        case .monospaced: font = "mono"
+        case .family(let name): font = "family:" + name
+        }
+        d.set(font, forKey: Keys.font)
+        d.set(Double(s.size), forKey: Keys.size)
+        d.set(Double(s.lineWidth), forKey: Keys.width)
+    }
+
     /// The note list's search field is open.
     var isSearching = false
     /// Sidebar option: show note counts next to each row.
