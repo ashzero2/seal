@@ -100,6 +100,10 @@ struct SealApp: App {
                     delegate.main?.columns.toggleSidebar(nil)
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
+                Button(model.isFocusMode ? "Exit Focus Mode" : "Focus Mode") {
+                    delegate.main?.columns.toggleFocusMode()
+                }
+                .keyboardShortcut("\\", modifiers: .command)
                 Button(model.showsFormatBar ? "Hide Format Bar" : "Show Format Bar") { model.showsFormatBar.toggle() }
                     .keyboardShortcut("b", modifiers: [.command, .control])
             }

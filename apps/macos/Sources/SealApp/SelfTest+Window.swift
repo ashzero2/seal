@@ -50,5 +50,32 @@ extension SelfTest {
         columns.toggleSidebar(nil)
         try? await Task.sleep(nanoseconds: 600_000_000)
         expect(!columns.sidebarItem.isCollapsed && !model.sidebarCollapsed, "and shows it again")
+
+        // Focus mode hides both columns; leaving restores the sidebar only if it was showing.
+        let pause = { try? await Task.sleep(nanoseconds: 600_000_000) }
+        expect(menuTitles.contains("Focus Mode"), "View menu has Focus Mode")
+        columns.toggleFocusMode()
+        await pause()
+        expect(model.isFocusMode && columns.listItem.isCollapsed && columns.sidebarItem.isCollapsed, "focus mode leaves only the editor")
+        columns.toggleFocusMode()
+        await pause()
+        expect(!model.listCollapsed && !model.sidebarCollapsed, "leaving focus mode brings both columns back")
+        columns.toggleSidebar(nil)
+        await pause()
+        columns.toggleFocusMode()
+        await pause()
+        columns.toggleFocusMode()
+        await pause()
+        expect(!model.listCollapsed && model.sidebarCollapsed, "a sidebar hidden before focus mode stays hidden after it")
+        columns.toggleSidebar(nil)
+        await pause()
+
+        // Note list display options are remembered.
+        let saved = (model.listPreviewLines, model.listShowsDate, model.listCompact)
+        model.listPreviewLines = 0; model.listShowsDate = false; model.listCompact = true
+        let d = UserDefaults.standard
+        expect(d.integer(forKey: "listPreviewLines") == 0 && !d.bool(forKey: "listShowsDate") && d.bool(forKey: "listCompact"),
+               "list display options are remembered")
+        (model.listPreviewLines, model.listShowsDate, model.listCompact) = saved
     }
 }

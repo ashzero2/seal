@@ -87,7 +87,9 @@ final class ColumnsController: NSSplitViewController {
     let sidebarItem: NSSplitViewItem
     let listItem: NSSplitViewItem
     let editorItem: NSSplitViewItem
-    private var collapseObservation: NSKeyValueObservation?
+    private var collapseObservations: [NSKeyValueObservation] = []
+    /// Whether the sidebar was hidden before focus mode, so leaving focus mode restores it.
+    private var sidebarCollapsedBeforeFocus = false
 
     init(model: AppModel) {
         self.model = model
@@ -106,7 +108,7 @@ final class ColumnsController: NSSplitViewController {
 
         listItem.minimumThickness = 270
         listItem.maximumThickness = 460
-        listItem.canCollapse = false
+        listItem.canCollapse = true  // focus mode hides it
         listItem.holdingPriority = .init(255)
 
         editorItem.minimumThickness = 360
@@ -137,10 +139,16 @@ final class ColumnsController: NSSplitViewController {
                 splitView.setPosition(220 + 1 + 320, ofDividerAt: 1)
             }
         }
-        collapseObservation = sidebarItem.observe(\.isCollapsed, options: [.initial, .new]) { [weak self] item, _ in
-            let collapsed = item.isCollapsed
-            MainActor.assumeIsolated { self?.model.sidebarCollapsed = collapsed }
-        }
+        collapseObservations = [
+            sidebarItem.observe(\.isCollapsed, options: [.initial, .new]) { [weak self] item, _ in
+                let collapsed = item.isCollapsed
+                MainActor.assumeIsolated { self?.model.sidebarCollapsed = collapsed }
+            },
+            listItem.observe(\.isCollapsed, options: [.initial, .new]) { [weak self] item, _ in
+                let collapsed = item.isCollapsed
+                MainActor.assumeIsolated { self?.model.listCollapsed = collapsed }
+            },
+        ]
     }
 
     private var hasSavedColumnWidths: Bool {
@@ -152,6 +160,19 @@ final class ColumnsController: NSSplitViewController {
             ctx.duration = 0.2
             ctx.allowsImplicitAnimation = true
             sidebarItem.animator().isCollapsed.toggle()
+        }
+    }
+
+    /// Focus mode: the editor alone. Hides the sidebar and the note list together; leaving it
+    /// brings the list back and the sidebar only if it was showing before.
+    func toggleFocusMode() {
+        let entering = !listItem.isCollapsed
+        if entering { sidebarCollapsedBeforeFocus = sidebarItem.isCollapsed }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.25
+            ctx.allowsImplicitAnimation = true
+            listItem.animator().isCollapsed = entering
+            sidebarItem.animator().isCollapsed = entering || sidebarCollapsedBeforeFocus
         }
     }
 }

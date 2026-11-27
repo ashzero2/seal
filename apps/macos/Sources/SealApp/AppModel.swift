@@ -96,6 +96,23 @@ final class AppModel {
     /// Mirrors the window's sidebar split item. When it is hidden the note list becomes the
     /// leftmost column and its header makes room for the window buttons.
     var sidebarCollapsed = false
+    /// Mirrors the note list's split item (hidden in focus mode).
+    var listCollapsed = false
+    /// Focus mode: only the editor shows, so its header makes room for the window buttons.
+    var isFocusMode: Bool { listCollapsed && sidebarCollapsed }
+
+    // Note list display options (the "Notes ⌄" menu). Remembered.
+    /// Lines of preview under each title: 0 (title only) to 3.
+    var listPreviewLines = UserDefaults.standard.object(forKey: "listPreviewLines") as? Int ?? 2 {
+        didSet { UserDefaults.standard.set(listPreviewLines, forKey: "listPreviewLines") }
+    }
+    var listShowsDate = UserDefaults.standard.object(forKey: "listShowsDate") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(listShowsDate, forKey: "listShowsDate") }
+    }
+    /// Tighter rows: less padding, for long lists.
+    var listCompact = UserDefaults.standard.bool(forKey: "listCompact") {
+        didSet { UserDefaults.standard.set(listCompact, forKey: "listCompact") }
+    }
 
     /// The floating format bar, shown and hidden with the capsule's BIU button. Remembered.
     var showsFormatBar = UserDefaults.standard.bool(forKey: Keys.formatBar) {

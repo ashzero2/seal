@@ -29,7 +29,8 @@ struct NoteListView: View {
                             let nextSelected = index + 1 < model.notes.count && model.notes[index + 1].id == model.selectedNoteID
                             NoteRowView(
                                 note: note, selected: selected, now: context.date,
-                                showsSeparator: index + 1 < model.notes.count && !selected && !nextSelected)
+                                showsSeparator: index + 1 < model.notes.count && !selected && !nextSelected,
+                                style: NoteRowStyle(previewLines: model.listPreviewLines, showsDate: model.listShowsDate, compact: model.listCompact))
                                 .id(note.id)
                                 .onTapGesture {
                                     listFocused = true
@@ -75,6 +76,15 @@ struct NoteListHeader: View {
                     Text("Title").tag(NoteSort.titleAscending)
                 }
                 .pickerStyle(.inline)
+                Divider()
+                Picker("Preview", selection: Binding(get: { model.listPreviewLines }, set: { model.listPreviewLines = $0 })) {
+                    Text("Title Only").tag(0)
+                    Text("1 Line").tag(1)
+                    Text("2 Lines").tag(2)
+                    Text("3 Lines").tag(3)
+                }
+                Toggle("Show Date", isOn: Binding(get: { model.listShowsDate }, set: { model.listShowsDate = $0 }))
+                Toggle("Compact Rows", isOn: Binding(get: { model.listCompact }, set: { model.listCompact = $0 }))
                 if model.isTrash {
                     Divider()
                     Button("Empty Trash…", role: .destructive) { model.emptyTrash() }
@@ -142,33 +152,50 @@ struct NoteSearchField: View {
 
 // MARK: Rows
 
+/// The note list's display options ("Notes ⌄" menu).
+struct NoteRowStyle: Equatable {
+    var previewLines = 2
+    var showsDate = true
+    var compact = false
+}
+
 struct NoteRowView: View {
     let note: Note
     let selected: Bool
     let now: Date
     let showsSeparator: Bool
+    var style = NoteRowStyle()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(note.title.isEmpty ? "Untitled" : note.title)
-                .font(.system(size: TypeScale.noteTitle, weight: .semibold))
-                .lineLimit(1)
-            // Always two lines tall, so every row is the same height and the list does not jump.
-            Text(note.preview.isEmpty ? " " : note.preview)
-                .font(.system(size: TypeScale.notePreview))
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
+        VStack(alignment: .leading, spacing: style.compact ? 2 : 4) {
             HStack(spacing: 4) {
-                Text(RelativeDate.string(for: note.updatedAt, now: now))
-                if note.pinned { Image(systemName: "pin.fill").imageScale(.small) }
+                Text(note.title.isEmpty ? "Untitled" : note.title)
+                    .font(.system(size: TypeScale.noteTitle, weight: .semibold))
+                    .lineLimit(1)
+                // With no date line, the pin moves up next to the title.
+                if note.pinned && !style.showsDate { pin }
             }
-            .font(.system(size: TypeScale.noteDate))
-            .foregroundStyle(.tertiary)
-            .padding(.top, 1)
+            if style.previewLines > 0 {
+                // Always the same number of lines, so every row is the same height and the list
+                // does not jump.
+                Text(note.preview.isEmpty ? " " : note.preview)
+                    .font(.system(size: TypeScale.notePreview))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(style.previewLines, reservesSpace: true)
+            }
+            if style.showsDate {
+                HStack(spacing: 4) {
+                    Text(RelativeDate.string(for: note.updatedAt, now: now))
+                    if note.pinned { pin }
+                }
+                .font(.system(size: TypeScale.noteDate))
+                .foregroundStyle(.tertiary)
+                .padding(.top, 1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.m)
-        .padding(.vertical, 12)
+        .padding(.vertical, style.compact ? 7 : 12)
         .background(selected ? Color.selectionFill : .clear, in: RoundedRectangle(cornerRadius: Radius.card))
         .overlay(alignment: .bottom) {
             if showsSeparator {
@@ -179,6 +206,10 @@ struct NoteRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(note.title.isEmpty ? "Untitled" : note.title). \(note.preview). \(RelativeDate.string(for: note.updatedAt, now: now))\(note.pinned ? ". Pinned" : "")")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var pin: some View {
+        Image(systemName: "pin.fill").imageScale(.small).foregroundStyle(.tertiary)
     }
 }
 
