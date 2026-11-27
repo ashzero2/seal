@@ -1,14 +1,19 @@
 import AppKit
 import SealCore
 
-/// Styles one paragraph (one source line) of markdown. Pure: takes the paragraph text and whether
-/// it starts inside a fenced code block, returns an attributed string with identical characters.
-/// Called lazily by NSTextContentStorage, so only paragraphs near the viewport are ever styled.
+/// Styles one paragraph (one source line) of markdown. Pure: takes the paragraph text, whether it
+/// starts inside a fenced code block, and whether it is the note's title line; returns an
+/// attributed string with identical characters. Called lazily by NSTextContentStorage, so only
+/// paragraphs near the viewport are ever styled.
+///
+/// The text itself is never altered. Where the design replaces markdown syntax with something
+/// nicer (a bullet dot instead of `-`, a rounded box instead of `[ ]`), the syntax characters are
+/// made invisible and zero-width and the layout fragment draws the replacement.
 public enum MarkdownStyler {
     private static func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
 
     private static let heading = re(#"^(#{1,6})[ \t]+"#)
-    private static let listPrefix = re(#"^([ \t]*)([-*+]|[0-9]+\.)[ \t]+(\[[ xX]\][ \t]+)?"#)
+    private static let listPrefix = re(#"^([ \t]*)([-*+]|[0-9]+\.)[ \t]+(\[[ xX]\][ \t]*)?"#)
     private static let quotePrefix = re(#"^[ \t]*>[ \t]?"#)
     private static let codeSpan = re(#"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)"#)
     private static let bold = re(#"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"#)
@@ -22,7 +27,7 @@ public enum MarkdownStyler {
         return t.hasPrefix("```") || t.hasPrefix("~~~")
     }
 
-    public static func style(paragraph text: String, inFence: Bool) -> NSAttributedString {
+    public static func style(paragraph text: String, inFence: Bool, isTitle: Bool = false) -> NSAttributedString {
         let ns = text as NSString
         var lineLen = ns.length
         while lineLen > 0, [10, 13].contains(ns.character(at: lineLen - 1)) { lineLen -= 1 }
@@ -31,49 +36,104 @@ public enum MarkdownStyler {
         guard lineLen > 0 else { return out }
         let line = ns.substring(with: lineRange)
 
-        // Fenced code: everything monospaced, no inline parsing.
+        // Fenced code: monospaced, no inline parsing; the block background is drawn by the layout
+        // fragment from `.sealCodeBlock`.
         let marker = isFenceMarker(line)
         if inFence || marker {
+            let position: CodeBlockPosition = marker ? (inFence ? .last : .first) : .middle
             out.addAttributes([
                 .font: Theme.font(mono: true),
-                .backgroundColor: Theme.codeBackground,
                 .foregroundColor: marker ? Theme.dim : NSColor.labelColor,
+                .sealCodeBlock: position.rawValue,
+                .paragraphStyle: Theme.paragraphStyle(
+                    first: 16, head: 16, before: position == .first ? 12 : 0, after: position == .last ? 12 : 0, lineSpacing: 4),
             ], range: lineRange)
             return out
         }
 
-        // Block level.
+        func width(_ r: NSRange, size: CGFloat = Theme.bodySize) -> CGFloat {
+            (ns.substring(with: r) as NSString).size(withAttributes: [.font: Theme.font(size: size)]).width
+        }
+        /// Invisible and zero-width: the characters stay in the text but take no space.
+        /// The negative kern goes on *each* character, cancelling that glyph's own advance: the
+        /// text system clamps a glyph's advance at zero, so one big kern on the last character of a
+        /// run would only cancel that one glyph and leave the rest of the run's width behind.
+        func hide(_ r: NSRange) {
+            guard r.length > 0 else { return }
+            out.addAttribute(.foregroundColor, value: NSColor.clear, range: r)
+            for i in r.location..<r.upperBound {
+                out.addAttribute(.kern, value: -width(NSRange(location: i, length: 1)), range: NSRange(location: i, length: 1))
+            }
+        }
+        /// Pads the last character of `r` so that, together with everything before it from `from`,
+        /// the run is exactly `Theme.listOffset` wide.
+        func padToListOffset(_ r: NSRange, runStart from: Int) {
+            guard r.length > 0 else { return }
+            let used = width(NSRange(location: from, length: r.upperBound - from))
+            out.addAttribute(.kern, value: max(0, Theme.listOffset - used), range: NSRange(location: r.upperBound - 1, length: 1))
+        }
+
         var baseSize = Theme.bodySize
-        if let m = heading.firstMatch(in: line, range: lineRange) {
-            let level = m.range(at: 1).length
-            baseSize = Theme.headingSizes[level - 1]
+
+        if let m = quotePrefix.firstMatch(in: line, range: lineRange) {
+            hide(m.range)
+            // No space after the paragraph, so consecutive quoted lines share one continuous bar.
+            let quoteStyle = Theme.paragraphStyle(first: 18, head: 18, after: 0)
             out.addAttributes([
-                .font: Theme.font(size: baseSize, bold: true),
-                .paragraphStyle: Theme.paragraphStyle(spacingBefore: level <= 2 ? 12 : 6),
-            ], range: lineRange)
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
+                .foregroundColor: NSColor.secondaryLabelColor,
+                .sealQuote: true,
+                .paragraphStyle: quoteStyle,
+            ], range: NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound))
+            out.addAttributes([.sealQuote: true, .paragraphStyle: quoteStyle], range: m.range)
         } else if let m = listPrefix.firstMatch(in: line, range: lineRange) {
-            let prefix = ns.substring(with: m.range)
-            let indent = (prefix as NSString).size(withAttributes: [.font: Theme.font()]).width
-            out.addAttribute(.paragraphStyle, value: Theme.paragraphStyle(headIndent: indent), range: lineRange)
-            out.addAttributes([.foregroundColor: Theme.accent, .font: Theme.font(bold: true)], range: m.range(at: 2))
-            let box = m.range(at: 3)
+            let indent = m.range(at: 1), marker = m.range(at: 2), box = m.range(at: 3)
+            let columns = ns.substring(with: indent).reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }
+            let level = min(2, columns / 2)
+            let x = CGFloat(level) * Theme.listIndent
+            out.addAttribute(.paragraphStyle, value: Theme.paragraphStyle(first: x, head: x + Theme.listOffset), range: lineRange)
+            hide(indent)  // indentation is drawn by the paragraph style, not by the spaces
+
+            let markerText = ns.substring(with: marker)
+            let ordered = markerText.last == "."
+            let afterMarkerEnd = box.location != NSNotFound ? box.location : m.range.upperBound
+            let afterMarker = NSRange(location: marker.upperBound, length: afterMarkerEnd - marker.upperBound)
+
             if box.location != NSNotFound {
-                out.addAttribute(.foregroundColor, value: Theme.accent, range: box)
-                let checked = ns.substring(with: box).lowercased().contains("x")
+                // Task item: hide "- ", draw a box over "[ ]", and align the text.
+                hide(NSRange(location: marker.location, length: marker.length + afterMarker.length))
+                let boxChars = NSRange(location: box.location, length: 3)
+                let checked = ns.substring(with: boxChars).lowercased().contains("x")
+                out.addAttributes([.foregroundColor: NSColor.clear, .sealCheckbox: checked], range: boxChars)
+                padToListOffset(NSRange(location: box.location, length: box.length), runStart: box.location)
                 if checked {
                     let rest = NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound)
                     out.addAttributes([
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                        .foregroundColor: Theme.dim,
+                        .foregroundColor: NSColor.secondaryLabelColor,
                     ], range: rest)
                 }
+            } else if !ordered {
+                out.addAttributes([.foregroundColor: NSColor.clear, .sealBullet: level], range: marker)
+                padToListOffset(afterMarker, runStart: marker.location)
+            } else {
+                out.addAttributes([.foregroundColor: Theme.accent, .font: Theme.font(bold: true)], range: marker)
+                padToListOffset(afterMarker, runStart: marker.location)  // text lines up with bulleted items
             }
-        } else if let m = quotePrefix.firstMatch(in: line, range: lineRange) {
-            let indent = (ns.substring(with: m.range) as NSString).size(withAttributes: [.font: Theme.font()]).width
-            out.addAttribute(.paragraphStyle, value: Theme.paragraphStyle(headIndent: indent), range: lineRange)
-            out.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: lineRange)
-            out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range)
+        } else if let m = heading.firstMatch(in: line, range: lineRange) {
+            let level = m.range(at: 1).length
+            baseSize = isTitle ? Theme.titleSize : Theme.headingSizes[level - 1]
+            out.addAttributes([
+                .font: Theme.font(size: baseSize, bold: true),
+                .paragraphStyle: Theme.paragraphStyle(before: isTitle ? 0 : (level <= 2 ? 14 : 8), after: isTitle ? 12 : 4, lineSpacing: 3),
+            ], range: lineRange)
+            out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
+        } else if isTitle {
+            // The first line of every note is its title, with or without a "#".
+            baseSize = Theme.titleSize
+            out.addAttributes([
+                .font: Theme.font(size: baseSize, bold: true),
+                .paragraphStyle: Theme.paragraphStyle(after: 12, lineSpacing: 3),
+            ], range: lineRange)
         }
 
         applyInline(to: out, line: line, lineRange: lineRange, baseSize: baseSize)
@@ -89,7 +149,7 @@ public enum MarkdownStyler {
         codeSpan.enumerateMatches(in: line, range: lineRange) { m, _, _ in
             guard let m else { return }
             let run = m.range(at: 1).length
-            out.addAttributes([.font: Theme.font(size: baseSize, mono: true), .backgroundColor: Theme.codeBackground], range: m.range)
+            out.addAttributes([.font: Theme.font(size: baseSize, mono: true), .backgroundColor: Theme.capsuleFill], range: m.range)
             out.addAttribute(.foregroundColor, value: Theme.dim, range: NSRange(location: m.range.location, length: run))
             out.addAttribute(.foregroundColor, value: Theme.dim, range: NSRange(location: m.range.upperBound - run, length: run))
             protected.append(m.range)
@@ -132,13 +192,27 @@ public enum MarkdownStyler {
         var o = 0
         for s in scalars { offsets.append(o); o += s.utf16.count }
         offsets.append(o)
+        let pad = DecorationLayoutFragment.capsulePadX
         for tag in TextRules.scanTags(inLine: scalars) {
             let lo = offsets[tag.range.lowerBound], hi = offsets[tag.range.upperBound]
             out.addAttributes([
-                .foregroundColor: Theme.accent,
-                .font: NSFont.systemFont(ofSize: baseSize, weight: .medium),
+                .foregroundColor: NSColor.labelColor,
+                .font: NSFont.systemFont(ofSize: min(baseSize, Theme.bodySize), weight: .medium),
                 .sealTag: true,
             ], range: NSRange(location: lo, length: hi - lo))
+            // The capsule is drawn `pad` outside the text on both sides. Reserve that room (extra
+            // space after the tag, and before it) so neighbouring capsules never touch or overlap.
+            out.addAttribute(.kern, value: pad, range: NSRange(location: hi - 1, length: 1))
+            if lo > 0 {
+                out.addAttribute(.kern, value: pad, range: NSRange(location: lo - 1, length: 1))
+            } else if let style = out.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
+                      style.firstLineHeadIndent == 0, style.headIndent == 0 {
+                // A tag that starts the line: inset it so the capsule's edge, not its text, lines
+                // up with the text column.
+                let m = style.mutableCopy() as! NSMutableParagraphStyle
+                m.firstLineHeadIndent = pad
+                out.addAttribute(.paragraphStyle, value: m, range: NSRange(location: 0, length: out.length))
+            }
         }
     }
 

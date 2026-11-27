@@ -6,25 +6,36 @@ enum SampleNote {
     static let typingTargetMarker = "Typing target:"
 
     static let showcase = """
-    # Seal editor spike
+    Behaviour SDLC wiring
 
-    A **bold** claim, some *italic*, ~~strike~~, ==highlight== and `inline code`, tagged #spike/editor and #multi word tag# for good measure.
+    #desk/AI-SDLC/behaviour
 
-    ## Lists
-    - bullet one with #nested/tag
-    - bullet two is long enough to wrap onto a second line so we can check that the hanging indent lines up with the text and not the marker
-      - nested bullet
+    - usecase -> plan -> design
+    - For a new behaviour
+      - usecase
+      - plan
+      - design
+      - Implementation
+        - bc - properties, constants, events, ehandler
+      - verify
+        - lint rule - properties jsconschema, default value in propers not in code
+    - [ ] sss
+    - [x] sssss
+
+    ## Comments
+    - A class diagram for domain ?
+    - proper LLD and HLD for usecase, visual representation for all in design doc
+    - smaller chunks for proper implementation - for reveiw clarity, and long enough to wrap onto a second line so the hanging indent can be checked
     1. numbered
     2. numbered again
 
-    ## Checkboxes
-    - [ ] open task
-    - [x] finished task
+    A **bold** claim, some *italic*, ~~strike~~, ==highlight==, `inline code` and a [link](https://example.com), tagged #spike/editor and #multi word tag# for good measure.
 
-    > A quote with *emphasis* and a [link](https://example.com).
+    > Ship the smallest thing that feels great. A quote with *emphasis*.
 
     ```swift
     let x = 1 // #notatag
+    let y = x + 1
     ```
 
     \(typingTargetMarker) type here, ending the line with a #tag

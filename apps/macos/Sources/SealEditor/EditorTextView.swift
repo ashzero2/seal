@@ -23,6 +23,45 @@ public final class EditorTextView: NSTextView {
         }
     }
 
+    // MARK: Focus
+
+    /// Called when the editor gains or loses keyboard focus (the app shows its format bar only
+    /// while the editor has focus).
+    public var onFocusChange: ((Bool) -> Void)?
+
+    public override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok { onFocusChange?(true) }
+        return ok
+    }
+
+    public override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { onFocusChange?(false) }
+        return ok
+    }
+
+    // MARK: Tab / Shift-Tab
+
+    /// Tab in a list item nests it one level deeper; elsewhere it inserts a tab as usual.
+    public override func insertTab(_ sender: Any?) {
+        if currentLineIsListItem(), controller?.apply(.indent) == true { return }
+        super.insertTab(sender)
+    }
+
+    /// Shift-Tab takes a list item (or any indented line) out one level.
+    public override func insertBacktab(_ sender: Any?) {
+        if controller?.apply(.outdent) == true { return }
+        super.insertBacktab(sender)
+    }
+
+    private func currentLineIsListItem() -> Bool {
+        let ns = string as NSString
+        let para = ns.paragraphRange(for: NSRange(location: min(selectedRange().location, ns.length), length: 0))
+        let line = ns.substring(with: para)
+        return Self.listRegex.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)) != nil
+    }
+
     // MARK: Return key
 
     public override func insertNewline(_ sender: Any?) {
@@ -83,7 +122,9 @@ public final class EditorTextView: NSTextView {
         let line = ns.substring(with: NSRange(location: para.location, length: lineLen))
         guard let m = Self.checkboxRegex.firstMatch(in: line, range: NSRange(location: 0, length: lineLen)) else { return false }
         let box = NSRange(location: para.location + m.range(at: 1).location, length: 3)
-        guard index > box.location, index < box.location + 3 else { return false }  // inside "[ ]"
+        // The drawn box covers the three characters "[ ]", so a click anywhere across them,
+        // including either edge, toggles it. Clicks to the left or right place the caret.
+        guard index >= box.location, index <= box.location + 3 else { return false }
         let mark = NSRange(location: box.location + 1, length: 1)
         let replacement = ns.substring(with: mark) == " " ? "x" : " "
         if shouldChangeText(in: mark, replacementString: replacement) {

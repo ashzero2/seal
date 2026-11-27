@@ -7,6 +7,10 @@ import SealCore
 struct TagCase: Decodable { let name: String; let input: String; let tags: [String] }
 struct TitleCase: Decodable { let name: String; let input: String; let title: String; let preview: String }
 struct TodoCase: Decodable { let name: String; let input: String; let hasTodo: Bool }
+struct FormatCase: Decodable {
+    struct Result: Decodable { let text: String; let selection: [Int] }
+    let name: String; let text: String; let selection: [Int]; let command: String; let result: Result?
+}
 struct MergeCase: Decodable { let name: String; let base: String; let local: String; let remote: String; let merged: String? }
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
@@ -60,6 +64,41 @@ for c in load("todo.json", as: TodoCase.self) {
 
 for c in load("merge.json", as: MergeCase.self) {
     check("merge", c.name, got: TextMerge.merge(base: c.base, local: c.local, remote: c.remote), want: c.merged)
+}
+
+// MARK: Formatting commands
+
+func command(_ name: String) -> FormatCommand? {
+    if name.hasPrefix("heading:"), let n = Int(name.dropFirst(8)) { return .heading(n) }
+    switch name {
+    case "bold": return .bold
+    case "italic": return .italic
+    case "strikethrough": return .strikethrough
+    case "highlight": return .highlight
+    case "code": return .code
+    case "link": return .link
+    case "bullet": return .bulletList
+    case "numbered": return .numberedList
+    case "todo": return .todoList
+    case "quote": return .quote
+    case "indent": return .indent
+    case "outdent": return .outdent
+    default: return nil
+    }
+}
+
+for c in load("format.json", as: FormatCase.self) {
+    guard let cmd = command(c.command) else { check("format", c.name, got: "unknown command \(c.command)", want: ""); continue }
+    let sel = NSRange(location: c.selection[0], length: c.selection[1])
+    let edit = TextFormat.edit(for: cmd, in: c.text, selection: sel)
+    if let want = c.result {
+        guard let edit else { check("format", c.name, got: "nil", want: want.text); continue }
+        let got = (c.text as NSString).replacingCharacters(in: edit.range, with: edit.replacement)
+        check("format", c.name + " (text)", got: got, want: want.text)
+        check("format", c.name + " (selection)", got: [edit.selection.location, edit.selection.length], want: want.selection)
+    } else {
+        check("format", c.name, got: edit == nil, want: true)
+    }
 }
 
 // MARK: Merge properties (randomised): the guarantees the sync engine relies on.

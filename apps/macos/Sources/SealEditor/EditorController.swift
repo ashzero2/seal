@@ -1,4 +1,5 @@
 import AppKit
+import SealCore
 
 /// Owns the scroll view + text view and wires TextKit 2 delegates.
 ///
@@ -79,6 +80,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.scrollToBeginningOfDocument(nil)
         textView.undoManager?.removeAllActions()
         fenceStarts = Self.fenceLineStarts(in: textView.string as NSString, region: NSRange(location: 0, length: (textView.string as NSString).length))
+        titleStart = Self.firstNonBlankLineStart(in: textView.string as NSString)
     }
 
     /// Replaces the document with text that changed outside the editor (a sync merged a remote edit)
@@ -124,6 +126,27 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.undoManager?.removeAllActions()
     }
 
+    /// Applies a formatting command (bold, list, heading...) to the selection as an ordinary,
+    /// undoable edit. Returns false if there was nothing to do.
+    @discardableResult
+    public func apply(_ command: FormatCommand) -> Bool {
+        let tv = textView
+        guard tv.isEditable,
+              let edit = TextFormat.edit(for: command, in: tv.string, selection: tv.selectedRange())
+        else { return false }
+        guard tv.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return false }
+        tv.replaceCharacters(in: edit.range, with: edit.replacement)
+        tv.setSelectedRange(edit.selection)
+        tv.didChangeText()  // -> textDidChange -> onTextChange -> store
+        return true
+    }
+
+    /// Called when the editor gains (true) or loses (false) keyboard focus.
+    public var onFocusChange: ((Bool) -> Void)? {
+        get { textView.onFocusChange }
+        set { textView.onFocusChange = newValue }
+    }
+
     public func focus() {
         textView.window?.makeFirstResponder(textView)
     }
@@ -157,9 +180,15 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         updated.append(contentsOf: fenceStarts[hi...].map { $0 + delta })
         fenceStarts = updated
 
-        if (removedCount - added.count) % 2 != 0 {
-            // Styling of every later paragraph flips. Done after the edit completes (see
-            // flushFenceInvalidation), never inside processEditing.
+        // The title line can move (text typed above it, the first line deleted). Only an edit in
+        // the first few paragraphs can change it, so this is a short scan.
+        let newTitle = Self.firstNonBlankLineStart(in: ns)
+        let titleMoved = newTitle != titleStart
+        titleStart = newTitle
+
+        if (removedCount - added.count) % 2 != 0 || titleMoved {
+            // Styling of later paragraphs flips (a fence opened/closed) or the title changed.
+            // Done after the edit completes (see flushFenceInvalidation), never inside processEditing.
             fenceInvalidationPending = true
             DispatchQueue.main.async { [weak self] in self?.flushFenceInvalidation() }
         }
@@ -217,10 +246,28 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
     private struct StyleKey: Hashable {
         let text: String
         let inFence: Bool
+        let isTitle: Bool
     }
     /// TextKit re-requests every non-blank paragraph after an edit point (their offsets shifted),
     /// but their text is unchanged, so styled results are memoized by content.
     private var styleCache: [StyleKey: NSAttributedString] = [:]
+
+    /// UTF-16 offset of the first non-blank line: the note's title, styled large whatever it says.
+    private var titleStart: Int?
+
+    /// Start of the first line that has anything but whitespace on it.
+    private static func firstNonBlankLineStart(in ns: NSString) -> Int? {
+        var lineStart = 0
+        var i = 0
+        let n = ns.length
+        while i < n {
+            let c = ns.character(at: i)
+            if c == 0x0A { lineStart = i + 1 }
+            else if c != 0x20 && c != 0x09 && c != 0x0D { return lineStart }
+            i += 1
+        }
+        return nil
+    }
 
     public func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange) -> NSTextParagraph? {
         guard let storage = textContentStorage.textStorage else { return nil }
@@ -229,9 +276,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         defer { Profile.styleNs += Profile.now() - t0; Profile.styleCalls += 1 }
 
         let text = (storage.string as NSString).substring(with: range)
-        let key = StyleKey(text: text, inFence: isInsideFence(at: range.location))
+        let key = StyleKey(text: text, inFence: isInsideFence(at: range.location), isTitle: range.location == titleStart)
         if let hit = styleCache[key] { return NSTextParagraph(attributedString: hit) }
-        let styled = MarkdownStyler.style(paragraph: key.text, inFence: key.inFence)
+        let styled = MarkdownStyler.style(paragraph: key.text, inFence: key.inFence, isTitle: key.isTitle)
         if styleCache.count > 4096 { styleCache.removeAll(keepingCapacity: true) }
         styleCache[key] = styled
         return NSTextParagraph(attributedString: styled)
@@ -244,6 +291,6 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textLayoutFragmentFor location: NSTextLocation,
         in textElement: NSTextElement
     ) -> NSTextLayoutFragment {
-        TagPillLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        DecorationLayoutFragment(textElement: textElement, range: textElement.elementRange)
     }
 }

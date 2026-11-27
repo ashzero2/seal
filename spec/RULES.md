@@ -104,6 +104,41 @@ Shortcuts: `local == remote` gives `local`; `local == base` gives `remote`; `rem
 Because step 2 may pick any minimal diff, implementations can differ on inputs where several
 minimal diffs exist. `spec/fixtures/merge.json` only contains cases with one sensible answer.
 
+## 6. Formatting commands
+
+Editor commands are pure text edits: given the text and the selection (UTF-16 `[location, length]`),
+a command yields *replace this range with this text, then select this range*, or nothing.
+`spec/fixtures/format.json` pins them; the editor applies the edit through its ordinary
+text-change path (so undo and sync see a normal edit).
+
+**Inline: bold `**`, italic `*`, strikethrough `~~`, highlight `==`, code `` ` ``**
+
+- Empty selection inside or touching a word: act on that word (letters, digits, `_`). Elsewhere:
+  insert an empty pair with the caret between the markers.
+- Already wrapped, by markers just outside the selection or at the selection's own ends: unwrap
+  (toggle). Otherwise wrap.
+- Bold and italic share `*` and nest. Bold counts as present with >= 2 stars each side; italic with
+  an *odd* number (1 or 3). So `**x**` is bold only and italicising it gives `***x***`; removing
+  bold from `***x***` leaves `*x*`.
+
+**Link.** Selected text `t` becomes `[t](url)` with `url` selected. A selected URL becomes
+`[](URL)` with the caret in the label. Nothing selected: `[](url)` with the caret in the label.
+
+**Line commands** act on every line the selection touches; a selection that ends exactly at the
+start of a line does not include that line. Line endings (`\n`, `\r\n`) are preserved; blank lines
+are skipped when more than one line is selected.
+
+- **Heading n (1-6):** replaces any existing `#`-marker with `n` hashes plus a space. Applying the
+  level a block already has removes it. Level 0 removes the marker.
+- **Bullet `- `, numbered `1. ` (renumbered from 1), todo `- [ ] `:** converts the line, keeping its
+  indent. If every selected line already has that kind, the list syntax is removed instead.
+- **Quote `> `:** adds, or removes if every line is already quoted.
+- **Indent / outdent:** two spaces per level; outdent removes up to two leading spaces (or one tab)
+  and does nothing if there is nothing to remove.
+
+With an empty selection the caret stays on its line, shifted by the length change of the line's
+prefix. With a selection, the selection covers the changed lines (without their final newline).
+
 ## Open questions
 
 - Bear compatibility check for: numeric-only tags, tags directly after `(`/`>`, trailing

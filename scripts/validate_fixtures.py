@@ -11,6 +11,7 @@ SHAPES = {
     "title.json": {"name": str, "input": str, "title": str, "preview": str},
     "todo.json": {"name": str, "input": str, "hasTodo": bool},
     "merge.json": {"name": str, "base": str, "local": str, "remote": str},  # merged: str | null, checked below
+    "format.json": {"name": str, "text": str, "selection": list, "command": str},  # result: object | null
 }
 
 
