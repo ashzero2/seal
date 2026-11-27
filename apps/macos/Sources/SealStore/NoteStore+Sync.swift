@@ -55,6 +55,20 @@ public struct ApplyReport: Equatable, Sendable {
     public init() {}
 }
 
+/// Result of `NoteStore.commitEdit`.
+public enum EditOutcome: Equatable, Sendable {
+    /// Stored as typed.
+    case saved
+    /// The note changed underneath (sync); typed text and the change were merged. The editor must
+    /// adopt `body`.
+    case merged(body: String)
+    /// Overlapping edits: the stored text stands (the editor must adopt `body`) and the typed text
+    /// was saved as a new Conflicted copy.
+    case conflicted(body: String, copyID: String)
+    /// The note no longer exists (deleted by a sync).
+    case missing
+}
+
 extension NoteStore {
     // MARK: Sync state
 
@@ -216,6 +230,36 @@ extension NoteStore {
     /// in the body, so the copy is filed in the same places.
     static func conflictedCopyBody(title: String, body: String) -> String {
         "# Conflicted copy: \(title.isEmpty ? "Untitled" : title)\n\n" + body
+    }
+
+    // MARK: Editing while sync runs
+
+    /// Saves the text a user typed, **without clobbering anything sync changed underneath them**.
+    ///
+    /// `base` is the body the editor last agreed on with the store. If the stored body is still
+    /// `base`, this is a plain save. If it moved (a sync merged a remote edit while the user was
+    /// typing) the two are merged three ways, so neither the keystrokes nor the remote edit are lost.
+    public func commitEdit(id: String, base: String, text: String, now: Date = Date()) throws -> EditOutcome {
+        try dbWriter.write { db in
+            guard var n = try Note.fetchOne(db, key: id), !n.deleted else { return .missing }
+            if n.body == text { return .saved }
+            if n.body == base {
+                try Self.writeBody(db, &n, text, now: now)
+                return .saved
+            }
+            // The store changed since the editor last synced with it.
+            if let merged = TextMerge.merge(base: base, local: text, remote: n.body) {
+                if merged != n.body { try Self.writeBody(db, &n, merged, now: now) }
+                return .merged(body: merged)
+            }
+            // Overlapping edits: the stored text stands, and the typed text is kept as a copy.
+            var copy = Note(
+                body: Self.conflictedCopyBody(title: TextRules.title(of: text), body: text),
+                createdAt: n.createdAt, updatedAt: now)
+            copy.dirty = true
+            try Self.insert(db, copy)
+            return .conflicted(body: n.body, copyID: copy.id)
+        }
     }
 
     // MARK: Pushing

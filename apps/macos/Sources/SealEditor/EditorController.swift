@@ -81,6 +81,49 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         fenceStarts = Self.fenceLineStarts(in: textView.string as NSString, region: NSRange(location: 0, length: (textView.string as NSString).length))
     }
 
+    /// Replaces the document with text that changed outside the editor (a sync merged a remote edit)
+    /// while keeping the caret, selection and scroll position. Only the differing middle is
+    /// replaced, so anything the user is looking at stays put. Does not call `onTextChange`.
+    ///
+    /// The undo history is cleared: its recorded ranges refer to text that no longer exists.
+    public func adoptExternalText(_ text: String) {
+        guard let storage = textView.textStorage else { return }
+        let old = storage.string as NSString
+        let new = text as NSString
+        if old.isEqual(to: text) { return }
+
+        // Common prefix / suffix in UTF-16 units, never splitting a surrogate pair.
+        func isHigh(_ u: unichar) -> Bool { (0xD800...0xDBFF).contains(u) }
+        func isLow(_ u: unichar) -> Bool { (0xDC00...0xDFFF).contains(u) }
+        var prefix = 0
+        let limit = min(old.length, new.length)
+        while prefix < limit, old.character(at: prefix) == new.character(at: prefix) { prefix += 1 }
+        if prefix > 0, isHigh(old.character(at: prefix - 1)) { prefix -= 1 }
+        var suffix = 0
+        while suffix < limit - prefix, old.character(at: old.length - 1 - suffix) == new.character(at: new.length - 1 - suffix) { suffix += 1 }
+        if suffix > 0, isLow(old.character(at: old.length - suffix)) { suffix -= 1 }
+
+        let removed = NSRange(location: prefix, length: old.length - prefix - suffix)
+        let inserted = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
+        let insertedLength = (inserted as NSString).length
+
+        // Map the selection through the edit.
+        func mapped(_ location: Int) -> Int {
+            if location <= removed.location { return location }
+            if location >= removed.location + removed.length { return location + insertedLength - removed.length }
+            return removed.location + insertedLength  // inside the replaced text: end of the new text
+        }
+        let selection = textView.selectedRange()
+        let start = mapped(selection.location)
+        let end = mapped(selection.location + selection.length)
+
+        isLoading = true
+        defer { isLoading = false }
+        storage.replaceCharacters(in: removed, with: inserted)  // directly on storage: no undo entry
+        textView.setSelectedRange(NSRange(location: start, length: max(0, end - start)))
+        textView.undoManager?.removeAllActions()
+    }
+
     public func focus() {
         textView.window?.makeFirstResponder(textView)
     }

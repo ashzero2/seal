@@ -42,6 +42,7 @@ cd apps/macos
 swift run -c release SealApp --demo               # 3-column shell on in-memory demo notes
 swift run -c release SealApp                      # your notes (~/Library/Application Support/Seal/seal.db)
 swift run SealApp --demo --selftest               # drive the model through the main flows
+SEAL_SERVER_BIN=/path/to/seald swift run SealApp --demo --selftest   # ...including sign-in and sync
 swift run SealApp --demo --snapshot out.png       # render the window to a PNG
 ```
 
@@ -72,6 +73,12 @@ Sync is pull-then-push against the server in `server/`. The client never loses a
 
 The engine is `Sources/SealSync` (HTTP + orchestration); every decision lives in
 `SealStore/NoteStore+Sync.swift`, applied atomically per page of changes.
+
+In the app, click the cloud icon in the toolbar to sign in (or create the first account on your
+server). Your token is kept in the macOS Keychain. It syncs at launch, when you switch back to the
+app, every minute, and a couple of seconds after you stop editing. If a sync changes the note you
+are typing in, the editor takes the change in place (caret kept) and your keystrokes are merged,
+never overwritten.
 
 ## Contributing to the spec
 

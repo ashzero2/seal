@@ -72,8 +72,11 @@ final class AppModel {
     @ObservationIgnored private var sideTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var pendingSelectionID: String?
 
-    init(store: NoteStore) {
+    let sync: SyncController
+
+    init(store: NoteStore, credentials: CredentialStore) {
         self.store = store
+        self.sync = SyncController(store: store, credentialStore: credentials)
         startSidebarObservers()
         restartListObservation()
     }
@@ -129,21 +132,43 @@ final class AppModel {
         // that does not exist yet makes SwiftUI's NSTableView re-enter its delegate.
         pendingSelectionID = note.id
         focusRequest = note.id
+        sync.noteChanged()
     }
 
+    /// Saves what the user typed. `base` is the body the editor last agreed on with the store; if
+    /// a sync changed the note since, the store merges rather than overwrites (see
+    /// `NoteStore.commitEdit`), and the editor must adopt the returned text.
+    func commitEdit(_ id: String, base: String, text: String) -> EditOutcome {
+        let outcome = (try? store.commitEdit(id: id, base: base, text: text)) ?? .saved
+        if case .conflicted = outcome {
+            sync.post("A sync changed this note while you were typing. Your text was saved as a “Conflicted copy”.", showsConflicts: true)
+        }
+        sync.noteChanged()
+        return outcome
+    }
+
+    /// Replaces a note's body outright (no merge). For callers that are not an editor.
     func edit(_ id: String, _ body: String) {
         _ = try? store.updateBody(id: id, body)
+        sync.noteChanged()
     }
 
     func togglePin(_ id: String) {
         guard let note = note(id) else { return }
         try? store.setPinned(id: id, !note.pinned)
+        sync.noteChanged()
     }
 
-    func trash(_ id: String) { try? store.trash(id: id) }
-    func restore(_ id: String) { try? store.restore(id: id) }
-    func deleteForever(_ id: String) { try? store.deleteForever(id: id) }
-    func emptyTrash() { try? store.emptyTrash() }
+    func trash(_ id: String) { try? store.trash(id: id); sync.noteChanged() }
+    func restore(_ id: String) { try? store.restore(id: id); sync.noteChanged() }
+    func deleteForever(_ id: String) { try? store.deleteForever(id: id); sync.noteChanged() }
+    func emptyTrash() { try? store.emptyTrash(); sync.noteChanged() }
+
+    /// Shows the conflicted copies: switches to Notes and searches for them.
+    func showConflictedCopies() {
+        selectSidebar(.all)
+        setSearch("Conflicted copy")
+    }
 
     // MARK: Observation
 

@@ -57,7 +57,7 @@ let package = Package(
         .executableTarget(
             name: "SealApp",
             dependencies: [
-                "SealCore", "SealStore", "SealEditor",
+                "SealCore", "SealStore", "SealEditor", "SealSync",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]

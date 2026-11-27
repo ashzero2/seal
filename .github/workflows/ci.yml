@@ -65,8 +65,12 @@ jobs:
       - name: Sync check (two devices against the real Go server)
         working-directory: apps/macos
         run: swift run SealSyncCheck
-      - name: App self-test (model flows against demo data)
+      - name: Build server binary for the app self-test
+        run: go build -C server -o "$RUNNER_TEMP/seald" ./cmd/seald
+      - name: App self-test (model flows, sign-in and sync against the real server)
         working-directory: apps/macos
+        env:
+          SEAL_SERVER_BIN: ${{ runner.temp }}/seald
         run: swift run SealApp --demo --selftest
 
   # Phase 4: mobile (jest, runs spec/fixtures).

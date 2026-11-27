@@ -140,21 +140,26 @@ public final class NoteStore: Sendable {
         try dbWriter.write { db in
             guard var note = try Note.fetchOne(db, key: id), !note.deleted else { return nil }
             guard note.body != body else { return note }
-            let d = Self.derive(body)
-            // Most edits do not change the tag set; skipping the rewrite avoids waking tag-tree
-            // observers (and a DELETE + INSERT per keystroke-autosave).
-            let tagsChanged = TextRules.tags(in: note.body) != d.tags
-            // updateChanges writes only the columns that differ, so observers of other columns
-            // (e.g. the tag tree, which reads trashed/archived but not body) are not woken.
-            _ = try note.updateChanges(db) {
-                $0.body = body
-                Self.apply(d, to: &$0)
-                $0.updatedAt = now
-                $0.dirty = true
-            }
-            if tagsChanged { try Self.writeTags(db, noteID: id, d.tags) }
+            try Self.writeBody(db, &note, body, now: now)
             return note
         }
+    }
+
+    /// Writes a new body with its derived data. `note` is updated in place.
+    static func writeBody(_ db: Database, _ note: inout Note, _ body: String, now: Date) throws {
+        let d = derive(body)
+        // Most edits do not change the tag set; skipping the rewrite avoids waking tag-tree
+        // observers (and a DELETE + INSERT per keystroke-autosave).
+        let tagsChanged = TextRules.tags(in: note.body) != d.tags
+        // updateChanges writes only the columns that differ, so observers of other columns
+        // (e.g. the tag tree, which reads trashed/archived but not body) are not woken.
+        _ = try note.updateChanges(db) {
+            $0.body = body
+            apply(d, to: &$0)
+            $0.updatedAt = now
+            $0.dirty = true
+        }
+        if tagsChanged { try writeTags(db, noteID: note.id, d.tags) }
     }
 
     public func setPinned(id: String, _ pinned: Bool) throws { try modify(id) { $0.pinned = pinned } }

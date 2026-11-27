@@ -6,18 +6,18 @@ import SealStore
 /// selection and observation logic that a static snapshot cannot.
 @MainActor
 enum SelfTest {
-    private static var failures = 0
-    private static var total = 0
+    static var failures = 0
+    static var total = 0
 
-    private static func expect(_ ok: Bool, _ message: @autoclosure () -> String) {
+    static func expect(_ ok: Bool, _ message: @autoclosure () -> String) {
         total += 1
         if !ok { failures += 1; print("FAIL: \(message())") }
     }
 
     /// Observations deliver on the main queue; give them a few turns.
-    private static func settle() async { try? await Task.sleep(nanoseconds: 250_000_000) }
+    static func settle() async { try? await Task.sleep(nanoseconds: 250_000_000) }
 
-    private static func step(_ name: String) { print("step: \(name)") }
+    static func step(_ name: String) { print("step: \(name)") }
 
     static func run(_ model: AppModel) async {
         setvbuf(stdout, nil, _IONBF, 0)  // keep stdout ordered with AppKit's stderr warnings
@@ -86,10 +86,14 @@ enum SelfTest {
         expect(model.sidebar == .all, "new note from Trash switches to Notes")
         expect(model.selectedNoteID != nil && model.notes.contains { $0.id == model.selectedNoteID }, "new note selected and visible")
 
+        editorAdoption()
+        normalizedURLs()
+        keychainRoundTrip()
+        await syncFlows(model)
         finish()
     }
 
-    private static func finish() {
+    static func finish() {
         print("\(total - failures)/\(total) app self-test checks passed")
         exit(failures == 0 ? 0 : 1)
     }

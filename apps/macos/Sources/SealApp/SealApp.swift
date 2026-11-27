@@ -22,7 +22,8 @@ private func makeModel() -> AppModel {
         if CommandLine.arguments.contains("--demo") {
             let store = try NoteStore.inMemory()
             try store.insert(DemoData.notes())
-            return AppModel(store: store)
+            // Demo mode never touches the Keychain.
+            return AppModel(store: store, credentials: MemoryCredentialStore())
         }
         let path: String
         if let custom = argument(after: "--db") {
@@ -34,7 +35,7 @@ private func makeModel() -> AppModel {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             path = dir.appendingPathComponent("seal.db").path
         }
-        return AppModel(store: try NoteStore.open(at: path))
+        return AppModel(store: try NoteStore.open(at: path), credentials: KeychainCredentialStore())
     } catch {
         fatalError("Could not open the notes database: \(error)")
     }
@@ -50,6 +51,7 @@ struct SealApp: App {
         // `swift run` launches an unbundled executable; make it a regular, activatable app.
         NSApplication.shared.setActivationPolicy(.regular)
         DispatchQueue.main.async { NSApplication.shared.activate(ignoringOtherApps: true) }
+        model.sync.start()  // resumes a saved session and starts the sync schedule
 
         if CommandLine.arguments.contains("--selftest") {
             let model = self.model
@@ -79,6 +81,9 @@ struct SealApp: App {
                     .keyboardShortcut("n")
             }
             CommandMenu("Note") {
+                Button("Sync Now") { model.sync.syncNow() }
+                    .keyboardShortcut("r")
+                Divider()
                 Button("Pin or Unpin") {
                     if let id = model.selectedNoteID { model.togglePin(id) }
                 }

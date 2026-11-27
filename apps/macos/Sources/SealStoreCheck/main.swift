@@ -311,6 +311,47 @@ func syncRules() throws {
         expect(try s.note(id: id) == nil, "acknowledged tombstone is dropped")
     }
 
+    // Typing while a sync lands: the editor's save must never overwrite what sync changed.
+    do {
+        // Plain save: the store still has the body the editor started from.
+        let s = try fresh()
+        try synced(s, id, "The plan: ship friday, then rest")
+        expectEqual(try s.commitEdit(id: id, base: "The plan: ship friday, then rest", text: "The plan: ship friday, then relax"), .saved, "plain save")
+        expectEqual(try s.note(id: id)?.body, "The plan: ship friday, then relax", "saved as typed")
+
+        // A pull merged a remote edit into the store while the user kept typing in an editor that
+        // never saw it. Without the compare-and-swap the next keystroke would erase the remote edit.
+        let s2 = try fresh()
+        try synced(s2, id, "The plan: ship friday, then rest")
+        try s2.updateBody(id: id, "The plan: ship friday, then rest\nlocal line")          // local edit, dirty
+        try s2.applyRemote([remote(id, "The plan: ship thursday, then rest", rev: 2)], cursor: nil)  // sync merges
+        let afterSync = try s2.note(id: id)!.body
+        expectEqual(afterSync, "The plan: ship thursday, then rest\nlocal line", "sync merged the remote edit")
+        // The editor still shows its own text (base + keystrokes) and saves it:
+        let outcome = try s2.commitEdit(id: id, base: "The plan: ship friday, then rest\nlocal line",
+                                        text: "The plan: ship friday, then rest\nlocal line, typed more")
+        expectEqual(outcome, .merged(body: "The plan: ship thursday, then rest\nlocal line, typed more"), "keystrokes and remote edit merge")
+        expectEqual(try s2.note(id: id)?.body, "The plan: ship thursday, then rest\nlocal line, typed more", "both are stored")
+        expect(try s2.note(id: id)?.dirty == true, "and queued for push")
+
+        // Overlapping edits keep the stored text and save the typed text as a copy.
+        let s3 = try fresh()
+        try synced(s3, id, "# T\n\nship on friday")
+        try s3.updateBody(id: id, "# T\n\nship on monday")
+        try s3.applyRemote([remote(id, "# T\n\nship on tuesday", rev: 2)], cursor: nil)   // unmergeable -> copy, server text stands
+        let before = try s3.counts().all
+        let o3 = try s3.commitEdit(id: id, base: "# T\n\nship on friday", text: "# T\n\nship on wednesday")
+        if case .conflicted(let body, let copyID) = o3 {
+            expectEqual(body, "# T\n\nship on tuesday", "stored text stands")
+            expect(try s3.note(id: copyID)?.body.contains("ship on wednesday") == true, "typed text kept as a copy")
+            expectEqual(try s3.counts().all, before + 1, "exactly one new note")
+        } else { expect(false, "expected a conflicted outcome, got \(o3)") }
+
+        // Identical text, and a note that vanished.
+        expectEqual(try s3.commitEdit(id: id, base: "x", text: "# T\n\nship on tuesday"), .saved, "no-op when the text already matches")
+        expectEqual(try s3.commitEdit(id: "no-such-note", base: "", text: "x"), .missing, "missing note")
+    }
+
     // Recovery helpers.
     do {
         let s = try fresh()
