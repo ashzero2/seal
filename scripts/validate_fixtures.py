@@ -10,6 +10,7 @@ SHAPES = {
     "tags.json": {"name": str, "input": str, "tags": list},
     "title.json": {"name": str, "input": str, "title": str, "preview": str},
     "todo.json": {"name": str, "input": str, "hasTodo": bool},
+    "merge.json": {"name": str, "base": str, "local": str, "remote": str},  # merged: str | null, checked below
 }
 
 

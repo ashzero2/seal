@@ -74,6 +74,36 @@ Drives the **Todo** smart view. A note has an open todo if any line outside fenc
 digits followed by `.`), at least one space or tab, then `[ ]`, then end-of-line or whitespace.
 Checked boxes (`[x]`, `[X]`) never count.
 
+## 5. Three-way merge
+
+Used when a device has unsynced edits (`local`) to a note the server has since changed (`remote`);
+`base` is the body both started from. The result is either a merged body or *conflict*. Conflict
+means the caller keeps the server version and saves the local text as a separate "Conflicted copy".
+Text is never silently dropped.
+
+1. **Tokenize** each text. A token is one of: a newline (`\n`, `\r\n` or a lone `\r`, one token
+   each), a maximal run of other whitespace, or a maximal run of non-whitespace. Concatenating the
+   tokens reproduces the text exactly. ("Character" here means an extended grapheme cluster, which
+   is why `\r\n` is a single newline.)
+2. **Diff** `base` against `local` and against `remote` (token sequences). Each diff is a list of
+   hunks: replace `base[oLo..<oHi]` with some new tokens (`oLo == oHi` for a pure insertion). Any
+   minimal diff is acceptable; common prefix and suffix are trimmed first. If a diff needs more than
+   1000 edits (or the inputs exceed 400,000 tokens), the result is *conflict*.
+3. **Group** hunks. Walk both hunk lists in order of `oLo`. A group starts with the earliest unused
+   hunk and absorbs every hunk from either side whose `oLo` is **<=** the group's current `oHi`, so
+   overlapping *and touching* hunks end up together.
+4. **Resolve** each group over the base range `[min oLo, max oHi)`:
+   - only one side has hunks in the group: use that side's replacement;
+   - both sides do: apply each side's hunks to that base range; if the two results are identical use
+     it, otherwise the result is *conflict*.
+5. Everything outside groups is copied from `base`. Tokens are concatenated.
+
+Shortcuts: `local == remote` gives `local`; `local == base` gives `remote`; `remote == base` gives
+`local`.
+
+Because step 2 may pick any minimal diff, implementations can differ on inputs where several
+minimal diffs exist. `spec/fixtures/merge.json` only contains cases with one sensible answer.
+
 ## Open questions
 
 - Bear compatibility check for: numeric-only tags, tags directly after `(`/`>`, trailing

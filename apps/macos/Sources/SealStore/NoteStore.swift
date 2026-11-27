@@ -75,14 +75,14 @@ public final class NoteStore: Sendable {
 
     // MARK: Derived data
 
-    private struct Derived {
+    struct Derived {
         let title: String
         let preview: String
         let hasOpenTodo: Bool
         let tags: [String]
     }
 
-    private static func derive(_ body: String) -> Derived {
+    static func derive(_ body: String) -> Derived {
         Derived(
             title: TextRules.title(of: body),
             preview: TextRules.preview(of: body),
@@ -93,13 +93,13 @@ public final class NoteStore: Sendable {
     /// Case-insensitive identity of a tag path.
     static func tagKey(_ path: String) -> String { path.lowercased() }
 
-    private static func apply(_ d: Derived, to note: inout Note) {
+    static func apply(_ d: Derived, to note: inout Note) {
         note.title = d.title
         note.preview = d.preview
         note.hasOpenTodo = d.hasOpenTodo
     }
 
-    private static func writeTags(_ db: Database, noteID: String, _ tags: [String]) throws {
+    static func writeTags(_ db: Database, noteID: String, _ tags: [String]) throws {
         try db.execute(sql: "DELETE FROM note_tag WHERE note_id = ?", arguments: [noteID])
         for path in tags {
             try db.execute(
@@ -108,7 +108,7 @@ public final class NoteStore: Sendable {
         }
     }
 
-    private static func insert(_ db: Database, _ note: Note) throws {
+    static func insert(_ db: Database, _ note: Note) throws {
         var note = note
         let d = derive(note.body)
         apply(d, to: &note)

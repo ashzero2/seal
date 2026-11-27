@@ -59,6 +59,12 @@ jobs:
         run: |
           swift build --product SealSpike
           swift build --product SealApp
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+      - name: Sync check (two devices against the real Go server)
+        working-directory: apps/macos
+        run: swift run SealSyncCheck
       - name: App self-test (model flows against demo data)
         working-directory: apps/macos
         run: swift run SealApp --demo --selftest

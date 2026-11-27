@@ -35,7 +35,15 @@ let package = Package(
             // AppKit delegate protocols are not main-actor annotated; keep UI targets on Swift 5 mode.
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // Network sync: typed API client + the pull/push engine. All merge/apply decisions live in
+        // SealStore; this target only moves data.
+        .target(name: "SealSync", dependencies: ["SealStore", "SealCore"]),
         .executableTarget(name: "SealFixtureCheck", dependencies: ["SealCore"]),
+        // End-to-end sync check: two simulated devices against the real Go server binary.
+        .executableTarget(
+            name: "SealSyncCheck",
+            dependencies: ["SealSync", "SealStore", .product(name: "GRDB", package: "GRDB.swift")],
+            swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "SealStoreCheck",
             dependencies: ["SealStore", .product(name: "GRDB", package: "GRDB.swift")],

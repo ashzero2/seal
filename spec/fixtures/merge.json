@@ -1,0 +1,62 @@
+{
+  "$comment": "Rules: spec/RULES.md section 5. merged = null means the merge must report a conflict.",
+  "version": 0,
+  "name": "merge",
+  "cases": [
+    { "name": "both made the identical edit", "base": "a b c", "local": "a X c", "remote": "a X c", "merged": "a X c" },
+    { "name": "only local changed", "base": "a b c", "local": "a X c", "remote": "a b c", "merged": "a X c" },
+    { "name": "only remote changed", "base": "a b c", "local": "a b c", "remote": "a b Y", "merged": "a b Y" },
+    {
+      "name": "different words of the same paragraph",
+      "base": "The quick brown fox jumps over the lazy dog",
+      "local": "The quick red fox jumps over the lazy dog",
+      "remote": "The quick brown fox jumps over the sleepy dog",
+      "merged": "The quick red fox jumps over the sleepy dog"
+    },
+    { "name": "the same word changed two ways", "base": "a b c", "local": "a X c", "remote": "a Y c", "merged": null },
+    { "name": "words separated by one unchanged space", "base": "a b c", "local": "a X c", "remote": "a b Y", "merged": "a X Y" },
+    { "name": "touching edits are a conflict", "base": "a b c", "local": "a c", "remote": "a b Y", "merged": null },
+    {
+      "name": "insertions at different places",
+      "base": "line1\nline2\nline3",
+      "local": "line1\nA\nline2\nline3",
+      "remote": "line1\nline2\nline3\nB",
+      "merged": "line1\nA\nline2\nline3\nB"
+    },
+    { "name": "same text inserted at the same place", "base": "a b", "local": "a X b", "remote": "a X b", "merged": "a X b" },
+    { "name": "different text inserted at the same place", "base": "a b", "local": "a X b", "remote": "a Y b", "merged": null },
+    {
+      "name": "one side deletes a paragraph, the other edits another",
+      "base": "# T\n\nfirst para\n\nsecond para\n",
+      "local": "# T\n\nsecond para\n",
+      "remote": "# T\n\nfirst para\n\nsecond paragraph\n",
+      "merged": "# T\n\nsecond paragraph\n"
+    },
+    { "name": "delete vs edit of the same word", "base": "a b c", "local": "a  c", "remote": "a Y c", "merged": null },
+    { "name": "both sides add content to an empty note", "base": "", "local": "x", "remote": "y", "merged": null },
+    { "name": "both sides add the same content to an empty note", "base": "", "local": "x", "remote": "x", "merged": "x" },
+    {
+      "name": "unicode and emoji",
+      "base": "héllo wörld 🌍",
+      "local": "héllo there wörld 🌍",
+      "remote": "héllo wörld 🌍!",
+      "merged": "héllo there wörld 🌍!"
+    },
+    { "name": "trailing newline vs word edit", "base": "a\nb", "local": "a\nb\n", "remote": "A\nb", "merged": "A\nb\n" },
+    { "name": "CRLF line endings", "base": "a\r\nb", "local": "a\r\nb c", "remote": "A\r\nb", "merged": "A\r\nb c" },
+    {
+      "name": "two checkboxes ticked on different lines",
+      "base": "- [ ] a\n- [ ] b",
+      "local": "- [x] a\n- [ ] b",
+      "remote": "- [ ] a\n- [x] b",
+      "merged": "- [x] a\n- [x] b"
+    },
+    {
+      "name": "tag added locally, body edited remotely",
+      "base": "# Plan\n\nship it",
+      "local": "# Plan\n\nship it\n#work",
+      "remote": "# Plan v2\n\nship it",
+      "merged": "# Plan v2\n\nship it\n#work"
+    }
+  ]
+}

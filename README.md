@@ -54,8 +54,24 @@ swift run -c release SealSpike --file note.md      # or your own markdown
 swift run -c release SealSpike --snapshot out.png  # render to PNG and exit (--light / --dark)
 swift run -c release SealSpike --bench             # time keystrokes on the 5k-word note
 swift run SealFixtureCheck                         # shared fixtures against SealCore
-swift run -c release SealStoreCheck                # SealStore behaviour + 10k-note perf budgets
+swift run -c release SealStoreCheck                # SealStore behaviour, sync rules + 10k-note perf budgets
+swift run SealSyncCheck                            # two simulated devices syncing via the real Go server (needs Go)
 ```
+
+## Sync
+
+Sync is pull-then-push against the server in `server/`. The client never loses an edit:
+
+| Situation | Result |
+|---|---|
+| Both devices edited different words | merged automatically (`spec/RULES.md` section 5) |
+| Both edited the same words | server version stays; yours is saved as a *Conflicted copy* note |
+| One device deleted, the other edited | the edit wins and the note comes back |
+| Server unreachable / signed out | edits stay queued; nothing is touched |
+| Server lost a note | the client recreates it |
+
+The engine is `Sources/SealSync` (HTTP + orchestration); every decision lives in
+`SealStore/NoteStore+Sync.swift`, applied atomically per page of changes.
 
 ## Contributing to the spec
 

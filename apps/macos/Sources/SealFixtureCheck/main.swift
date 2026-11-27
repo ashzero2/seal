@@ -7,6 +7,7 @@ import SealCore
 struct TagCase: Decodable { let name: String; let input: String; let tags: [String] }
 struct TitleCase: Decodable { let name: String; let input: String; let title: String; let preview: String }
 struct TodoCase: Decodable { let name: String; let input: String; let hasTodo: Bool }
+struct MergeCase: Decodable { let name: String; let base: String; let local: String; let remote: String; let merged: String? }
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -55,6 +56,74 @@ for c in load("title.json", as: TitleCase.self) {
 
 for c in load("todo.json", as: TodoCase.self) {
     check("todo", c.name, got: TextRules.hasOpenTodo(in: c.input), want: c.hasTodo)
+}
+
+for c in load("merge.json", as: MergeCase.self) {
+    check("merge", c.name, got: TextMerge.merge(base: c.base, local: c.local, remote: c.remote), want: c.merged)
+}
+
+// MARK: Merge properties (randomised): the guarantees the sync engine relies on.
+
+do {
+    struct Rng {
+        var s: UInt64
+        mutating func next() -> Int {
+            s &+= 0x9E37_79B9_7F4A_7C15
+            var z = s
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return Int((z ^ (z >> 31)) >> 1)
+        }
+        mutating func below(_ n: Int) -> Int { next() % n }
+    }
+    var rng = Rng(s: 7)
+    let vocab = ["alpha", "beta", "gamma", "delta", "#tag", "- [ ]", "**b**", "x", "héllo", "🌍"]
+
+    func randomText(_ rng: inout Rng, words: Int) -> String {
+        var s = ""
+        for i in 0..<words {
+            s += vocab[rng.below(vocab.count)]
+            s += (i % 9 == 8) ? "\n" : " "
+        }
+        return s
+    }
+    /// Edits the word at index `i` (replace), returning the new text.
+    func replaceWord(_ text: String, at i: Int, with w: String) -> String {
+        var parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        parts[i] = w
+        return parts.joined(separator: " ")
+    }
+
+    for round in 0..<400 {
+        let base = randomText(&rng, words: 30 + rng.below(60))
+        let words = base.split(separator: " ", omittingEmptySubsequences: false).count
+        let name = "round \(round)"
+
+        // Identity laws.
+        let edited = replaceWord(base, at: rng.below(words), with: "EDIT")
+        check("merge-law", "\(name): local-only edit is kept", got: TextMerge.merge(base: base, local: edited, remote: base), want: edited)
+        check("merge-law", "\(name): remote-only edit is kept", got: TextMerge.merge(base: base, local: base, remote: edited), want: edited)
+        check("merge-law", "\(name): identical edits agree", got: TextMerge.merge(base: base, local: edited, remote: edited), want: edited)
+
+        // Two edits at least 3 words apart never conflict, and the result contains both.
+        let i = rng.below(words)
+        let j = rng.below(words)
+        if abs(i - j) >= 3 {
+            let a = replaceWord(base, at: i, with: "LOCAL")
+            let b = replaceWord(base, at: j, with: "REMOTE")
+            let want = replaceWord(replaceWord(base, at: i, with: "LOCAL"), at: j, with: "REMOTE")
+            check("merge-law", "\(name): distant edits merge (\(i),\(j))", got: TextMerge.merge(base: base, local: a, remote: b), want: want)
+            // Merge is symmetric in which side is called local.
+            check("merge-law", "\(name): distant edits merge symmetrically", got: TextMerge.merge(base: base, local: b, remote: a), want: want)
+        }
+
+        // Two different edits of the SAME word are always a conflict, never a silent pick.
+        let k = rng.below(words)
+        let x = replaceWord(base, at: k, with: "ONE")
+        let y = replaceWord(base, at: k, with: "TWO")
+        let m = TextMerge.merge(base: base, local: x, remote: y)
+        check("merge-law", "\(name): same-word conflict is reported", got: m == nil, want: true)
+    }
 }
 
 print("\(total - failures)/\(total) fixture checks passed")

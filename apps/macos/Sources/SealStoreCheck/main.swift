@@ -166,6 +166,167 @@ func run() throws {
     expect(seen.last == 2 && seen.first == 0, "observation delivers initial value and changes: \(seen)")
 }
 
+// MARK: Sync rules (what happens to each remote note; every rule exists to never lose an edit)
+
+func syncRules() throws {
+    func fresh() throws -> NoteStore { try NoteStore.inMemory() }
+    func remote(_ id: String, _ body: String, rev: Int, deleted: Bool = false, pinned: Bool = false, trashed: Bool = false) -> RemoteNote {
+        RemoteNote(id: id, body: body, pinned: pinned, trashed: trashed, deleted: deleted, createdAt: now, updatedAt: now.addingTimeInterval(Double(rev)), rev: rev)
+    }
+    /// A note that is in sync with the server at rev 1.
+    func synced(_ s: NoteStore, _ id: String, _ body: String) throws {
+        var n = Note(id: id, body: body, createdAt: now, updatedAt: now)
+        n.dirty = true
+        try s.insert([n])
+        try s.markSynced(id: id, rev: 1, baseBody: body)
+    }
+    let id = "aaaaaaaa-0000-4000-8000-000000000001"
+
+    // Unknown remote note is inserted clean, derived data and search included; cursor stored.
+    do {
+        let s = try fresh()
+        let r = try s.applyRemote([remote(id, "# Hi\n#sync/tag ship it", rev: 3)], cursor: "c1")
+        let n = try s.note(id: id)!
+        expectEqual(r.inserted, 1, "remote note inserted")
+        expect(!n.dirty && n.rev == 3 && n.baseBody == n.body, "inserted note is clean and based on the remote body")
+        expectEqual(n.title, "Hi", "title derived for a remote note")
+        expectEqual(try s.tagTree().map(\.id), ["sync"], "tags derived for a remote note")
+        expectEqual(try s.notes(search: "ship").count, 1, "remote note is searchable")
+        expectEqual(try s.syncCursor(), "c1", "cursor stored with the page")
+        expectEqual(try s.applyRemote([remote("bbbbbbbb-0000-4000-8000-000000000002", "x", rev: 1, deleted: true)], cursor: "c2").skipped, 1, "delete for an unknown note is skipped")
+        expectEqual(try s.syncCursor(), "c2", "cursor advances even when everything is skipped")
+    }
+
+    // Clean local: server wins; stale or duplicate deliveries are ignored; deletes remove the row.
+    do {
+        let s = try fresh()
+        try synced(s, id, "old")
+        expectEqual(try s.applyRemote([remote(id, "new", rev: 2)], cursor: nil).replaced, 1, "clean local replaced")
+        expectEqual(try s.note(id: id)?.body, "new", "body replaced")
+        expectEqual(try s.applyRemote([remote(id, "ancient", rev: 1)], cursor: nil).skipped, 1, "stale delivery skipped")
+        expectEqual(try s.applyRemote([remote(id, "new", rev: 2)], cursor: nil).skipped, 1, "duplicate delivery skipped")
+        expectEqual(try s.note(id: id)?.body, "new", "stale delivery did not overwrite")
+        expectEqual(try s.applyRemote([remote(id, "", rev: 3, deleted: true)], cursor: nil).removed, 1, "remote delete removes a clean note")
+        expect(try s.note(id: id) == nil, "row is gone")
+    }
+
+    // Both sides edited different words: merged, based on the remote body, still to be pushed.
+    do {
+        let s = try fresh()
+        try synced(s, id, "The quick brown fox\n#base")
+        try s.updateBody(id: id, "The quick red fox\n#base #localtag")
+        let r = try s.applyRemote([remote(id, "The quick brown fox jumps\n#base", rev: 2)], cursor: nil)
+        let n = try s.note(id: id)!
+        expectEqual(r.merged, 1, "merged report")
+        expectEqual(n.body, "The quick red fox jumps\n#base #localtag", "both edits are present")
+        expect(n.dirty && n.rev == 2 && n.baseBody == "The quick brown fox jumps\n#base", "merged note is dirty, rev=remote, base=remote body")
+        expectEqual(Set(try s.tagTree().map(\.id)), ["base", "localtag"], "tags re-derived from the merged body")
+        expect(r.conflictedCopies.isEmpty, "no conflicted copy for a clean merge")
+    }
+
+    // Both sides made the same edit: nothing left to push.
+    do {
+        let s = try fresh()
+        try synced(s, id, "a b c")
+        try s.updateBody(id: id, "a X c")
+        try s.applyRemote([remote(id, "a X c", rev: 2)], cursor: nil)
+        let n = try s.note(id: id)!
+        expect(!n.dirty && n.rev == 2, "identical edits converge without a push")
+    }
+
+    // Unmergeable: server version stands AND the local text survives as a Conflicted copy.
+    do {
+        let s = try fresh()
+        try synced(s, id, "# Plan\n\nship on friday")
+        try s.updateBody(id: id, "# Plan\n\nship on monday #local")
+        let r = try s.applyRemote([remote(id, "# Plan\n\nship on tuesday", rev: 2)], cursor: nil)
+        let n = try s.note(id: id)!
+        expectEqual(n.body, "# Plan\n\nship on tuesday", "server version stands")
+        expect(!n.dirty && n.rev == 2, "the original note is clean again")
+        expectEqual(r.conflictedCopies.count, 1, "one conflicted copy")
+        let copy = try s.note(id: r.conflictedCopies[0])!
+        expect(copy.body.hasPrefix("# Conflicted copy: Plan\n\n") && copy.body.contains("ship on monday #local"), "copy preserves the local text: \(copy.body.debugDescription)")
+        expect(copy.dirty && copy.rev == 0 && copy.id != id, "copy is a new, unsynced note")
+        expectEqual(try s.notes(in: .tag("local")).count, 1, "copy keeps the local tags")
+    }
+
+    // Edit beats delete, in both directions.
+    do {
+        let s = try fresh()
+        try synced(s, id, "keep me")
+        try s.updateBody(id: id, "keep me, edited")
+        let r = try s.applyRemote([remote(id, "", rev: 2, deleted: true)], cursor: nil)
+        let n = try s.note(id: id)!
+        expectEqual(r.keptLocalOverDelete, 1, "edit kept over remote delete")
+        expect(n.body == "keep me, edited" && n.dirty && n.rev == 2 && !n.deleted, "re-based on the tombstone, ready to resurrect")
+
+        let s2 = try fresh()
+        try synced(s2, id, "mine")
+        try s2.deleteForever(id: id)  // synced note -> tombstone, dirty
+        let r2 = try s2.applyRemote([remote(id, "edited elsewhere", rev: 2)], cursor: nil)
+        let n2 = try s2.note(id: id)!
+        expectEqual(r2.restoredOverDelete, 1, "local delete overridden by a remote edit")
+        expect(!n2.deleted && n2.body == "edited elsewhere" && !n2.dirty, "note restored from the server")
+
+        let s3 = try fresh()
+        try synced(s3, id, "x")
+        try s3.deleteForever(id: id)
+        expectEqual(try s3.applyRemote([remote(id, "", rev: 2, deleted: true)], cursor: nil).removed, 1, "both sides deleted: converged")
+        expect(try s3.note(id: id) == nil, "tombstone dropped once the server agrees")
+    }
+
+    // Local flags win while a local change is unsynced; a flag-only difference stays dirty.
+    do {
+        let s = try fresh()
+        try synced(s, id, "same text")
+        try s.setPinned(id: id, true)
+        try s.updateBody(id: id, "same text edited")
+        try s.applyRemote([remote(id, "same text", rev: 2, pinned: false)], cursor: nil)
+        let n = try s.note(id: id)!
+        expect(n.pinned && n.body == "same text edited" && n.dirty, "local pin and edit survive")
+    }
+
+    // Pushing: recordPushed.
+    do {
+        let s = try fresh()
+        try synced(s, id, "v1")
+        try s.updateBody(id: id, "v2")
+        let sent = try s.note(id: id)!
+        try s.recordPushed(sent: sent, serverRev: 2)
+        let n = try s.note(id: id)!
+        expect(!n.dirty && n.rev == 2 && n.baseBody == "v2", "push acknowledged")
+
+        // Edited again while the request was in flight: stays dirty, re-based on what the server has.
+        try s.updateBody(id: id, "v3")
+        let inFlight = try s.note(id: id)!
+        try s.updateBody(id: id, "v4 typed during the request")
+        try s.recordPushed(sent: inFlight, serverRev: 3)
+        let m = try s.note(id: id)!
+        expect(m.dirty && m.body == "v4 typed during the request" && m.rev == 3 && m.baseBody == "v3", "in-flight edit is not lost or marked clean")
+
+        // Tombstone acknowledged: row removed. Tombstones are pushed like any change.
+        try s.deleteForever(id: id)
+        expect(try s.pendingPushes().first?.deleted == true, "tombstone is pending")
+        try s.recordPushed(sent: try s.note(id: id)!, serverRev: 4)
+        expect(try s.note(id: id) == nil, "acknowledged tombstone is dropped")
+    }
+
+    // Recovery helpers.
+    do {
+        let s = try fresh()
+        try synced(s, id, "x")
+        try s.markNeverSynced(id: id)
+        let n = try s.note(id: id)!
+        expect(n.rev == 0 && n.baseBody == nil && n.dirty, "markNeverSynced")
+
+        try s.setSyncValue("server", "https://a.example")
+        try s.applyRemote([], cursor: "cur")
+        try s.resetSyncState()
+        expect(try s.syncCursor() == nil && (try s.syncValue("server")) == nil, "resetSyncState forgets the server")
+        expect(try s.pendingPushes().count == 1, "everything is queued for upload after a reset")
+    }
+}
+
 // MARK: Performance (budgets from docs/PLAN.md: search < 50 ms on 10k notes)
 
 func perf() throws {
@@ -222,6 +383,7 @@ func perf() throws {
 
 do {
     try run()
+    try syncRules()
     if !CommandLine.arguments.contains("--no-perf") { try perf() }
 } catch {
     print("error: \(error)")
