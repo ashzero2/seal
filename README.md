@@ -16,6 +16,17 @@ Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on
 | `apps/mobile/` | Expo app, Android first (Phase 4) |
 | `scripts/` | Repo tooling (fixture validation, etc.) |
 
+## macOS editor spike (Phase 1)
+
+```sh
+cd apps/macos
+swift run -c release SealSpike                     # open the editor on a generated ~5k-word note
+swift run -c release SealSpike --file note.md      # or your own markdown
+swift run -c release SealSpike --snapshot out.png  # render to PNG and exit (--light / --dark)
+swift run -c release SealSpike --bench             # time keystrokes on the 5k-word note
+swift run SealFixtureCheck                         # shared fixtures against SealCore
+```
+
 ## Contributing to the spec
 
 Tag parsing, title and preview rules are defined in [`spec/RULES.md`](spec/RULES.md) and pinned by
