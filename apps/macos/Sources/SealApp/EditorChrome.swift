@@ -59,12 +59,12 @@ private struct TopCapsule: View {
         HStack(spacing: 2) {
             // "BIU", as in Bear: shows or hides the floating format bar.
             Button { model.showsFormatBar.toggle() } label: {
-                (Text("B").bold() + Text("I").italic() + Text("U").underline())
-                    .font(.system(size: 13, weight: .medium))
-                    .tracking(1.5)  // an italic I between B and U otherwise reads as a slash
+                Image(systemName: "bold.italic.underline")
+                    .font(.system(size: 14))
                     .foregroundStyle(model.showsFormatBar ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
                     .frame(width: 36, height: 32)
                     .contentShape(Rectangle())
+                    .background(HoverHighlight())
             }
             .buttonStyle(.plain)
             .help(model.showsFormatBar ? "Hide Format Bar" : "Show Format Bar")
@@ -72,7 +72,9 @@ private struct TopCapsule: View {
             .accessibilityValue(model.showsFormatBar ? "shown" : "hidden")
 
             Button { model.showingInfo.toggle() } label: {
-                Image(systemName: "info.circle").font(.system(size: 14)).frame(width: 32, height: 32).contentShape(Rectangle())
+                Image(systemName: "info.circle").font(.system(size: 14)).frame(width: 32, height: 32)
+                    .background(HoverHighlight())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Note info")
@@ -162,7 +164,9 @@ private struct FormatBar: View {
 
     private func barButton(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 14)).frame(width: 34, height: 34).contentShape(Rectangle())
+            Image(systemName: symbol).font(.system(size: 14)).frame(width: 34, height: 34)
+                .background(HoverHighlight())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)

@@ -100,7 +100,53 @@ struct QuietButtonStyle<S: Shape>: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(configuration.isPressed ? Color.controlHoverFill : (fill ? Color.controlFill : .clear), in: shape)
+            .background(HoverHighlight())
             .contentShape(shape)
+    }
+}
+
+/// A faint fill under the pointer. Hover state can't live in SwiftUI here (`@State` needs the
+/// Xcode-only macro plugin), so an AppKit view tracks the mouse and draws the fill itself. It never
+/// takes clicks. The shape is a rounded rect with `cornerRadius`, or a circle/capsule when nil.
+struct HoverHighlight: NSViewRepresentable {
+    var cornerRadius: CGFloat? = nil
+
+    final class HoverView: NSView {
+        var cornerRadius: CGFloat?
+        private var hovering = false { didSet { if hovering != oldValue { needsDisplay = true } } }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }  // clicks go to the button
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                owner: self, userInfo: nil))
+        }
+
+        override func mouseEntered(with event: NSEvent) { hovering = true }
+        override func mouseExited(with event: NSEvent) { hovering = false }
+        override func viewDidMoveToWindow() { if window == nil { hovering = false } }
+
+        override func draw(_ dirtyRect: NSRect) {
+            guard hovering else { return }
+            let r = cornerRadius ?? min(bounds.width, bounds.height) / 2
+            // Resolved while drawing, so it follows light/dark mode.
+            NSColor.labelColor.withAlphaComponent(0.07).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: r, yRadius: r).fill()
+        }
+    }
+
+    func makeNSView(context: Context) -> HoverView {
+        let v = HoverView()
+        v.cornerRadius = cornerRadius
+        return v
+    }
+
+    func updateNSView(_ nsView: HoverView, context: Context) {
+        nsView.cornerRadius = cornerRadius
+        nsView.needsDisplay = true
     }
 }
 
