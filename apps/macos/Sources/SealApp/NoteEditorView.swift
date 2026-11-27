@@ -28,6 +28,7 @@ struct NoteEditorView: NSViewRepresentable {
         let c = context.coordinator
         // The text starts below the top row (the capsule lives there) and scrolls up under it.
         c.controller.textView.textContainerInset = NSSize(width: 0, height: Chrome.headerHeight + 12)
+        c.controller.textView.backgroundColor = .sealEditor
         // Deferred: focus changes can arrive in the middle of a SwiftUI update.
         c.controller.onFocusChange = { [weak c] focused in
             DispatchQueue.main.async { c?.model?.setEditorFocused(focused) }

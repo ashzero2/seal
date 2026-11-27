@@ -26,9 +26,9 @@ struct SyncMenu: View {
                 case .idle: Image(systemName: "checkmark.icloud")
                 }
             }
-            .font(.system(size: 14))
+            .font(.system(size: 15))
             .foregroundStyle(.secondary)
-            .frame(width: 28, height: 28)
+            .frame(width: 30, height: 30)
             .contentShape(Rectangle())
         } primaryAction: {
             if sync.credentials == nil { sync.presentSignIn() } else { sync.syncNow() }

@@ -37,9 +37,9 @@ enum SidebarItem: Hashable {
 
     var symbol: String {
         switch self {
-        case .all: "note.text"
+        case .all: "doc.text"
         case .untagged: "tag.slash"
-        case .todo: "checklist"
+        case .todo: "checkmark.square"
         case .today: "calendar"
         case .pinned: "pin"
         case .trash: "trash"

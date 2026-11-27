@@ -15,6 +15,7 @@ struct NoteListView: View {
             list
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBanner() }
+        .background(Color.listBackground)
     }
 
     private var list: some View {
@@ -84,7 +85,7 @@ struct NoteListHeader: View {
                 // a trailing chevron drawn here would end up on the wrong side. The system
                 // indicator supplies the "⌄".
                 Text(model.title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: TypeScale.listHeader, weight: .bold))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: 170, alignment: .leading)  // long tag paths truncate instead of pushing the buttons out
@@ -96,8 +97,8 @@ struct NoteListHeader: View {
 
             Spacer(minLength: Space.s)
 
-            GlassIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)") { model.newNote() }
-            GlassIconButton(systemName: "magnifyingglass", help: "Search (⇧⌘F)") {
+            HeaderIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)") { model.newNote() }
+            HeaderIconButton(systemName: "magnifyingglass", help: "Search (⇧⌘F)", active: model.isSearching) {
                 if model.isSearching { model.closeSearch() } else { model.openSearch() }
             }
         }
@@ -148,27 +149,27 @@ struct NoteRowView: View {
     let showsSeparator: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(note.title.isEmpty ? "Untitled" : note.title)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: TypeScale.noteTitle, weight: .semibold))
                 .lineLimit(1)
             // Always two lines tall, so every row is the same height and the list does not jump.
             Text(note.preview.isEmpty ? " " : note.preview)
-                .font(.system(size: 12.5))
+                .font(.system(size: TypeScale.notePreview))
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
             HStack(spacing: 4) {
                 Text(RelativeDate.string(for: note.updatedAt, now: now))
                 if note.pinned { Image(systemName: "pin.fill").imageScale(.small) }
             }
-            .font(.system(size: 11.5))
+            .font(.system(size: TypeScale.noteDate))
             .foregroundStyle(.tertiary)
             .padding(.top, 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.m)
-        .padding(.vertical, 10)
-        .background(selected ? Color.selectionFill : .clear, in: RoundedRectangle(cornerRadius: Radius.row + 2))
+        .padding(.vertical, 12)
+        .background(selected ? Color.selectionFill : .clear, in: RoundedRectangle(cornerRadius: Radius.card))
         .overlay(alignment: .bottom) {
             if showsSeparator {
                 Rectangle().fill(Color.hairline).frame(height: 1).padding(.horizontal, Space.m)

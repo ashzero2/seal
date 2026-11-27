@@ -64,6 +64,7 @@ final class MainWindowController: NSWindowController {
         window.toolbarStyle = .unified
         window.contentMinSize = NSSize(width: 900, height: 540)
         window.isReleasedWhenClosed = false
+        window.backgroundColor = .sealEditor
         window.tabbingMode = .disallowed
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.contentViewController = columns
@@ -94,6 +95,9 @@ final class ColumnsController: NSSplitViewController {
         listItem = NSSplitViewItem(viewController: Self.host(NoteListView().environment(model)))
         editorItem = NSSplitViewItem(viewController: Self.host(EditorPane().environment(model)))
         super.init(nibName: nil, bundle: nil)
+        let split = ColumnSplitView()
+        split.isVertical = true  // side by side; a bare NSSplitView stacks its panes
+        splitView = split
 
         sidebarItem.minimumThickness = 180
         sidebarItem.maximumThickness = 300
@@ -150,6 +154,11 @@ final class ColumnsController: NSSplitViewController {
             sidebarItem.animator().isCollapsed.toggle()
         }
     }
+}
+
+/// Thin dividers in our own colour (the system separator is too light against the darker columns).
+final class ColumnSplitView: NSSplitView {
+    override var dividerColor: NSColor { .sealDivider }
 }
 
 // MARK: Window dragging

@@ -19,6 +19,7 @@ struct SidebarView: View {
             .padding(.bottom, Space.l)
         }
         .safeAreaInset(edge: .top, spacing: 0) { SidebarHeader() }
+        .background(Color.sidebarBackground)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -34,16 +35,16 @@ struct SidebarRowView: View {
     var focus: FocusState<Bool>.Binding
 
     private var selected: Bool { model.sidebar == row.item }
-    private let indent: CGFloat = 16
+    private let indent: CGFloat = 18
 
     var body: some View {
         HStack(spacing: Space.xs) {
             Color.clear.frame(width: CGFloat(row.depth) * indent, height: 1)
             disclosure
             Image(systemName: row.symbol)
-                .font(.system(size: 13))
+                .font(.system(size: TypeScale.sidebar))
                 .foregroundStyle(.secondary)
-                .frame(width: 18)
+                .frame(width: 20)
             Text(row.title)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -52,9 +53,9 @@ struct SidebarRowView: View {
                 Text("\(count)").font(.caption).monospacedDigit().foregroundStyle(.tertiary)
             }
         }
-        .font(.system(size: 13))
+        .font(.system(size: TypeScale.sidebar))
         .padding(.horizontal, Space.s)
-        .frame(height: 28)
+        .frame(height: TypeScale.sidebarRow)
         .background(selected ? Color.selectionFill : .clear, in: RoundedRectangle(cornerRadius: Radius.row))
         .contentShape(Rectangle())
         .onTapGesture {
@@ -102,9 +103,9 @@ struct SidebarHeader: View {
                 Button("Collapse All Tags") { model.collapseAllTags() }
             } label: {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 14))
+                    .font(.system(size: 15))
                     .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 30, height: 30)
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)

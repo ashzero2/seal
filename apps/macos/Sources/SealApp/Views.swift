@@ -13,9 +13,17 @@ struct EditorPane: View {
             .overlay { EditorChrome() }
             .overlay {
                 if model.selectedNoteID == nil {
-                    ContentUnavailableView("No Note Selected", systemImage: "note.text",
-                                           description: Text("Pick a note, or press ⌘N to write a new one."))
-                        .background(.background)
+                    // No card, no big headline: an empty page with one faint line, as in Bear.
+                    ZStack {
+                        Color.editorBackground
+                        Text("No note selected  ·  ⌘N for a new one")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .overlay(alignment: .top) {
+                        Color.clear.frame(height: Chrome.headerHeight).background(WindowDragArea())
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             }
             .sheet(isPresented: Binding(

@@ -18,6 +18,16 @@ struct EditorChrome: View {
             .padding(.trailing, Space.m)
             .frame(height: Chrome.headerHeight)
             .background(WindowDragArea())
+            // Text scrolls up under the row: a solid band with a short fade keeps it from
+            // colliding with the capsule.
+            .background(alignment: .top) {
+                VStack(spacing: 0) {
+                    Color.editorBackground.frame(height: Chrome.headerHeight - 6)
+                    LinearGradient(colors: [.editorBackground, .editorBackground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 18)
+                }
+                .allowsHitTesting(false)
+            }
             Spacer()
             if model.selectedNoteID != nil && model.editorFocused {
                 FormatBar()
@@ -75,8 +85,8 @@ private struct TopCapsule: View {
         }
         .foregroundStyle(.secondary)
         .padding(.horizontal, Space.s)
-        .frame(height: 38)
-        .glass(Capsule())
+        .frame(height: 34)
+        .background(Color.controlFill, in: Capsule())
     }
 }
 
