@@ -70,6 +70,12 @@
       "preview": "one two three"
     },
     {
+      "name": "empty list and checkbox items leave nothing",
+      "input": "T\n- [ ]\n- [x]\n-\nreal",
+      "title": "T",
+      "preview": "real"
+    },
+    {
       "name": "quote and heading markers",
       "input": "T\n> quoted\n## Sub\ntext",
       "title": "T",

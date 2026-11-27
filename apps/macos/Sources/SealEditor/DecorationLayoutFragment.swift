@@ -15,7 +15,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
     static let capsulePadX: CGFloat = 5
 
     override var renderingSurfaceBounds: CGRect {
-        let base = super.renderingSurfaceBounds.insetBy(dx: -(Self.capsulePadX + 2), dy: -2)
+        // dy: room for a quote bar drawn half a line spacing below the fragment (see the quote bar).
+        let base = super.renderingSurfaceBounds.insetBy(dx: -(Self.capsulePadX + 2), dy: -(Theme.blockLineSpacing / 2 + 2))
         // Code blocks and quote bars are drawn across the whole text column, wider than the
         // fragment's own (text-sized) frame, so the surface has to cover the column too.
         guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0,
@@ -88,16 +89,27 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         // Block quote bar.
         if text.attribute(.sealQuote, at: 0, effectiveRange: nil) != nil {
             let (left, _) = columnEdges
+            // TextKit 2 puts a line's spacing *above* its glyphs, so the fragment's full height,
+            // shifted down by half the spacing, centres the bar on the text. Quote lines have no
+            // paragraph spacing, so each bar starts exactly where the one above ends.
+            let style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+            let spacing = style?.lineSpacing ?? Theme.lineSpacing
             let (y, h) = contentSpan(text, at: point)
-            let bar = CGRect(x: point.x + left, y: y, width: 3, height: h)  // full height: consecutive lines join
+            let bar = CGRect(x: point.x + left, y: y + spacing / 2, width: 3, height: h)
             context.setFillColor(NSColor.tertiaryLabelColor.cgColor)
-            context.addPath(CGPath(roundedRect: bar, cornerWidth: 1.5, cornerHeight: 1.5, transform: nil))
+            context.addPath(CGPath(rect: bar, transform: nil))  // square ends: stacked lines join without a notch
             context.fillPath()
         }
 
         // Per-attribute enumeration (not `enumerateAttributes`): that API splits ranges wherever
         // *any* attribute changes, e.g. at the spacing kern on a tag's last character, and a split
         // tag would be drawn as two overlapping capsules.
+        text.enumerateAttribute(.sealMark, in: whole) { value, run, _ in
+            if value != nil { drawRun(run, in: text, fill: Theme.highlightBackground, padX: 2, radius: 4, at: point, context: context) }
+        }
+        text.enumerateAttribute(.sealInlineCode, in: whole) { value, run, _ in
+            if value != nil { drawRun(run, in: text, fill: Theme.inlineCodeFill, padX: 4, radius: 5, at: point, context: context) }
+        }
         text.enumerateAttribute(.sealTag, in: whole) { value, run, _ in
             if value != nil { drawCapsule(run, at: point, in: context) }
         }
@@ -130,6 +142,35 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
                 x: point.x + b.minX + x0 - Self.capsulePadX, y: point.y + b.minY + 1,
                 width: (x1 - x0) + 2 * Self.capsulePadX, height: b.height - Theme.lineSpacing + 1)
             let radius = rect.height / 2
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            context.fillPath()
+        }
+    }
+
+    /// A rounded background behind a run (inline code, highlight), one piece per line it wraps
+    /// onto. The right edge is the last *visible* glyph's end, measured directly rather than from
+    /// the next character's position, which would include kern that TextKit sometimes drops.
+    private func drawRun(_ run: NSRange, in text: NSAttributedString, fill: NSColor, padX: CGFloat, radius: CGFloat,
+                         at point: CGPoint, context: CGContext) {
+        context.setFillColor(fill.cgColor)
+        let ns = text.string as NSString
+        for line in textLineFragments {
+            let part = NSIntersectionRange(line.characterRange, run)
+            guard part.length > 0 else { continue }
+            // Skip hidden characters at the end (a closing ` that is invisible and zero-width).
+            var last = part.upperBound - 1
+            while last > part.location, (text.attribute(.foregroundColor, at: last, effectiveRange: nil) as? NSColor) == .clear {
+                last -= 1
+            }
+            let font = text.attribute(.font, at: last, effectiveRange: nil) as? NSFont ?? Theme.font()
+            let lastWidth = (ns.substring(with: NSRange(location: last, length: 1)) as NSString).size(withAttributes: [.font: font]).width
+            let x0 = line.locationForCharacter(at: part.location).x
+            let x1 = line.locationForCharacter(at: last).x + lastWidth
+            let b = line.typographicBounds
+            let style = text.attribute(.paragraphStyle, at: part.location, effectiveRange: nil) as? NSParagraphStyle
+            let spacing = style?.lineSpacing ?? Theme.lineSpacing
+            let rect = CGRect(x: point.x + b.minX + x0 - padX, y: point.y + b.minY + 1,
+                              width: max(0, x1 - x0) + 2 * padX, height: b.height - spacing + 1)
             context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
             context.fillPath()
         }

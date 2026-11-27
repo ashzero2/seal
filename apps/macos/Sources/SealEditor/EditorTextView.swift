@@ -17,7 +17,7 @@ public final class EditorTextView: NSTextView {
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard let container = textContainer else { return }
-        let padding = max(32, ((newSize.width - Theme.columnWidth) / 2).rounded())
+        let padding = max(48, ((newSize.width - Theme.columnWidth) / 2).rounded())
         if abs(container.lineFragmentPadding - padding) > 0.5 {
             container.lineFragmentPadding = padding
         }

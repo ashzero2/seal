@@ -89,6 +89,17 @@ extension SelfTest {
         window.makeFirstResponder(nil)
         await turn()
         expect(firstMarkerHidden(line: 1) == true, "losing focus hides them")
+
+        // Typing at the end of a note: the caret sits on the empty last line, *after* the line
+        // above's break, so that line's markers must stay hidden (it used to count as touched).
+        c.load("Title\na **b** c\n")
+        window.makeFirstResponder(c.textView)
+        c.textView.setSelectedRange(NSRange(location: (c.textView.string as NSString).length, length: 0))
+        await turn()
+        let ns = c.textView.string as NSString
+        c.textView.textStorage?.edited(.editedAttributes, range: NSRange(location: 0, length: ns.length), changeInLength: 0)
+        await turn()
+        expect(firstMarkerHidden(line: 1) == true, "caret on the empty last line leaves the line above hidden")
         window.close()
     }
 

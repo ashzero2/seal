@@ -53,6 +53,9 @@ enum AppRuntime {
         if CommandLine.arguments.contains("--selftest") {
             Task { @MainActor in await SelfTest.run(model) }
         }
+        if let dir = argument(after: "--drive") {
+            Task { @MainActor in await Drive.run(model, window: window, dir: dir) }
+        }
         if let path = argument(after: "--snapshot") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                 captureWindow(window, to: path)

@@ -61,7 +61,9 @@ The preview is the note text *after* the title line, flattened for list rows.
 2. Skip blank lines, and lines inside fenced code blocks (fence markers included).
 3. For each remaining line, trim leading whitespace, then strip in this order: heading marker
    (`#{1,6} `), blockquote marker (`> `), list marker (`- `, `* `, `+ `, `1. `), checkbox marker
-   (`[ ] `, `[x] `, `[X] `), and finally tags (using the scanning rules in section 1).
+   (`[ ] `, `[x] `, `[X] `), and finally tags (using the scanning rules in section 1). A list or
+   checkbox marker that ends the (trimmed) line counts too, so an empty item (`-`, `- [ ]`)
+   contributes nothing.
 4. Remove inline emphasis markers (`**`, `__`, `*`, `_`, `~~`, `==`) and backticks; replace
    `[text](url)` with `text`.
 5. Join the lines with a single space, collapse whitespace runs to one space, trim.

@@ -69,13 +69,24 @@ public enum MarkdownStyler {
         let marker = isFenceMarker(line)
         if inFence || marker {
             let position: CodeBlockPosition = marker ? (inFence ? .last : .first) : .middle
+            let style = Theme.paragraphStyle(
+                first: 16, head: 16, before: position == .first ? 10 : 0, after: position == .last ? 10 : 0, lineSpacing: 4)
             out.addAttributes([
                 .font: Theme.font(mono: true),
                 .foregroundColor: marker ? Theme.dim : NSColor.labelColor,
                 .sealCodeBlock: position.rawValue,
-                .paragraphStyle: Theme.paragraphStyle(
-                    first: 16, head: 16, before: position == .first ? 12 : 0, after: position == .last ? 12 : 0, lineSpacing: 4),
+                .paragraphStyle: style,
             ], range: lineRange)
+            if marker && reveal == nil {
+                // Away from the caret a fence line is just the block's top or bottom padding: its
+                // ``` (and any language name) vanish and the line shrinks to a sliver.
+                let m = style.mutableCopy() as! NSMutableParagraphStyle
+                m.minimumLineHeight = 10
+                m.maximumLineHeight = 10
+                m.lineSpacing = 0
+                out.addAttributes([.foregroundColor: NSColor.clear, .font: Theme.font(size: 8, mono: true), .paragraphStyle: m],
+                                  range: NSRange(location: 0, length: out.length))
+            }
             return out
         }
 
@@ -83,20 +94,25 @@ public enum MarkdownStyler {
             (ns.substring(with: r) as NSString).size(withAttributes: [.font: Theme.font(size: size)]).width
         }
         func hide(_ r: NSRange) { MarkdownStyler.hide(r, in: out) }
-        /// Pads the last character of `r` so that, together with everything before it from `from`,
-        /// the run is exactly `Theme.listOffset` wide.
-        func padToListOffset(_ r: NSRange, runStart from: Int) {
-            guard r.length > 0 else { return }
-            let used = width(NSRange(location: from, length: r.upperBound - from))
-            out.addAttribute(.kern, value: max(0, Theme.listOffset - used), range: NSRange(location: r.upperBound - 1, length: 1))
+        /// Makes the list prefix from `from` up to `end` exactly `Theme.listOffset` wide, so item
+        /// text lines up whatever the marker. The extra space is kerned onto the character at
+        /// `kernAt` (the marker or the box's "]"), never onto the trailing space: TextKit drops the
+        /// kern of a line's last glyph, so on an empty item ("- ") the caret would fall back onto
+        /// the bullet or into the checkbox.
+        func padListPrefix(from: Int, to end: Int, kernAt: Int) {
+            guard end > from else { return }
+            let used = width(NSRange(location: from, length: end - from))
+            let existing = out.attribute(.kern, at: kernAt, effectiveRange: nil) as? CGFloat ?? 0
+            out.addAttribute(.kern, value: existing + max(0, Theme.listOffset - used), range: NSRange(location: kernAt, length: 1))
         }
 
         var baseSize = Theme.bodySize
 
         if let m = quotePrefix.firstMatch(in: line, range: lineRange) {
             hide(m.range)
-            // No space after the paragraph, so consecutive quoted lines share one continuous bar.
-            let quoteStyle = Theme.paragraphStyle(first: 18, head: 18, after: 0)
+            // No space after the paragraph, so consecutive quoted lines share one continuous bar;
+            // the gap moves into the line spacing so the pitch matches the prose around it.
+            let quoteStyle = Theme.paragraphStyle(first: 20, head: 20, after: 0, lineSpacing: Theme.blockLineSpacing)
             out.addAttributes([
                 .foregroundColor: NSColor.secondaryLabelColor,
                 .sealQuote: true,
@@ -122,7 +138,7 @@ public enum MarkdownStyler {
                 let boxChars = NSRange(location: box.location, length: 3)
                 let checked = ns.substring(with: boxChars).lowercased().contains("x")
                 out.addAttributes([.foregroundColor: NSColor.clear, .sealCheckbox: checked], range: boxChars)
-                padToListOffset(NSRange(location: box.location, length: box.length), runStart: box.location)
+                padListPrefix(from: box.location, to: box.upperBound, kernAt: box.location + 2)  // on "]"
                 if checked {
                     let rest = NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound)
                     out.addAttributes([
@@ -132,17 +148,21 @@ public enum MarkdownStyler {
                 }
             } else if !ordered {
                 out.addAttributes([.foregroundColor: NSColor.clear, .sealBullet: level], range: marker)
-                padToListOffset(afterMarker, runStart: marker.location)
+                padListPrefix(from: marker.location, to: afterMarker.upperBound, kernAt: marker.upperBound - 1)
             } else {
                 out.addAttributes([.foregroundColor: Theme.accent, .font: Theme.font(bold: true)], range: marker)
-                padToListOffset(afterMarker, runStart: marker.location)  // text lines up with bulleted items
+                // Measured in the bold font it is drawn in, so numbers line up with bullet text.
+                let used = (ns.substring(with: marker) as NSString).size(withAttributes: [.font: Theme.font(bold: true)]).width
+                    + width(afterMarker)
+                out.addAttribute(.kern, value: max(0, Theme.listOffset - used), range: NSRange(location: marker.upperBound - 1, length: 1))
             }
         } else if let m = heading.firstMatch(in: line, range: lineRange) {
             let level = m.range(at: 1).length
             baseSize = isTitle ? Theme.titleSize : Theme.headingSizes[level - 1]
             out.addAttributes([
                 .font: Theme.font(size: baseSize, bold: true),
-                .paragraphStyle: Theme.paragraphStyle(before: isTitle ? 0 : (level <= 2 ? 14 : 8), after: isTitle ? 12 : 4, lineSpacing: 3),
+                .paragraphStyle: Theme.paragraphStyle(
+                    before: isTitle ? 0 : Theme.headingSpaceBefore(level: level), after: isTitle ? 14 : 8, lineSpacing: 3),
             ], range: lineRange)
             if reveal != nil {
                 out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
@@ -154,7 +174,7 @@ public enum MarkdownStyler {
             baseSize = Theme.titleSize
             out.addAttributes([
                 .font: Theme.font(size: baseSize, bold: true),
-                .paragraphStyle: Theme.paragraphStyle(after: 12, lineSpacing: 3),
+                .paragraphStyle: Theme.paragraphStyle(after: 14, lineSpacing: 3),
             ], range: lineRange)
         }
 
@@ -181,11 +201,24 @@ public enum MarkdownStyler {
             }
         }
 
+        /// Adds `pad` of space before and after `r` (on top of any kern already there), so a
+        /// background drawn `pad` outside the run never touches the neighbouring text.
+        let inlinePad: CGFloat = 4
+        func padRun(_ r: NSRange, by pad: CGFloat) {
+            func addKern(at i: Int) {
+                let existing = out.attribute(.kern, at: i, effectiveRange: nil) as? CGFloat ?? 0
+                out.addAttribute(.kern, value: existing + pad, range: NSRange(location: i, length: 1))
+            }
+            if r.location > 0 { addKern(at: r.location - 1) }
+            addKern(at: r.upperBound - 1)
+        }
+
         // Code spans first; their contents are exempt from every other rule.
         codeSpan.enumerateMatches(in: line, range: lineRange) { m, _, _ in
             guard let m else { return }
-            out.addAttributes([.font: Theme.font(size: baseSize, mono: true), .backgroundColor: Theme.capsuleFill], range: m.range)
+            out.addAttributes([.font: Theme.font(size: baseSize, mono: true), .sealInlineCode: true], range: m.range)
             markers(m.range, m.range(at: 1).length)
+            padRun(m.range, by: inlinePad)  // room for the rounded background on both sides
             protected.append(m.range)
         }
 
@@ -204,7 +237,7 @@ public enum MarkdownStyler {
             dimMarkers(m)
         }
         each(highlight) { m in
-            out.addAttribute(.backgroundColor, value: Theme.highlightBackground, range: m.range(at: 2))
+            out.addAttribute(.sealMark, value: true, range: m.range(at: 2))
             dimMarkers(m)
         }
         each(link) { m in

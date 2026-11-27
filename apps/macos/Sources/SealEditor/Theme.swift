@@ -11,6 +11,9 @@ extension NSAttributedString.Key {
     static let sealQuote = NSAttributedString.Key("seal.quote")
     /// On a fenced-code line: its position in the block, so the block is drawn as one rounded rectangle.
     static let sealCodeBlock = NSAttributedString.Key("seal.codeBlock")
+    /// Inline `code` and ==marked== runs: drawn as rounded backgrounds by the layout fragment.
+    static let sealInlineCode = NSAttributedString.Key("seal.inlineCode")
+    static let sealMark = NSAttributedString.Key("seal.mark")
 }
 
 /// Where a line sits in a fenced code block.
@@ -47,9 +50,18 @@ enum Theme {
     // Type scale, derived from the body size so headings keep their proportions at any size.
     // Body is a notch larger than UI text: this is a reading and writing surface.
     static var bodySize: CGFloat { settings.size }
-    static var titleSize: CGFloat { (settings.size * 2).rounded() }
-    static var headingSizes: [CGFloat] { [30, 24, 20, 18, 17, 17].map { ($0 * settings.size / 17).rounded() } }
-    static let lineSpacing: CGFloat = 6
+    static var titleSize: CGFloat { (settings.size * 1.75).rounded() }
+    static var headingSizes: [CGFloat] { [26, 22, 19, 17, 17, 17].map { ($0 * settings.size / 17).rounded() } }
+
+    // Vertical rhythm. Every markdown line is its own paragraph, so `paragraphGap` is the space
+    // between consecutive lines of prose and between list items alike (Bear spaces them evenly).
+    // Lines that belong to one block (a quote, code) close the gap and use `blockLineSpacing`
+    // instead, so the block reads as one piece at the same pitch.
+    static let lineSpacing: CGFloat = 5
+    static let paragraphGap: CGFloat = 7
+    static var blockLineSpacing: CGFloat { lineSpacing + paragraphGap }
+    /// Space above a heading: more for the big ones, so sections separate.
+    static func headingSpaceBefore(level: Int) -> CGFloat { level <= 2 ? 22 : 14 }
     static var columnWidth: CGFloat { settings.lineWidth }
 
     // Lists: each nesting level indents by `listIndent`; item text starts `listOffset` after the
@@ -93,7 +105,15 @@ enum Theme {
 
     static var dim: NSColor { .tertiaryLabelColor }
     static var accent: NSColor { .controlAccentColor }
-    static var highlightBackground: NSColor { NSColor.systemYellow.withAlphaComponent(0.4) }
+    /// Drawn as a rounded run behind ==marked== text (see `.sealMark`). Amber rather than pure
+    /// yellow: yellow over a dark page turns olive.
+    static var highlightBackground: NSColor {
+        NSColor(name: nil) { a in
+            a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 1.0, green: 0.74, blue: 0.18, alpha: 0.30)
+                : NSColor(srgbRed: 1.0, green: 0.84, blue: 0.20, alpha: 0.50)
+        }
+    }
     /// A translucent version of the label colour that is resolved when it is *drawn*, using the
     /// appearance of the view being drawn. (`NSColor.labelColor.withAlphaComponent(_:)` resolves
     /// immediately against whatever appearance is current when it is called, which bakes dark-mode
@@ -104,10 +124,11 @@ enum Theme {
 
     /// Tag capsule, code block and inline-code fills: neutral, so they work on any background.
     static var capsuleFill: NSColor { translucentLabel(0.10) }
-    static var codeBlockFill: NSColor { translucentLabel(0.07) }
+    static var codeBlockFill: NSColor { translucentLabel(0.06) }
+    static var inlineCodeFill: NSColor { translucentLabel(0.09) }
 
     static func paragraphStyle(
-        first: CGFloat = 0, head: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 3, lineSpacing: CGFloat = Theme.lineSpacing
+        first: CGFloat = 0, head: CGFloat = 0, before: CGFloat = 0, after: CGFloat = Theme.paragraphGap, lineSpacing: CGFloat = Theme.lineSpacing
     ) -> NSParagraphStyle {
         let p = NSMutableParagraphStyle()
         p.lineSpacing = lineSpacing

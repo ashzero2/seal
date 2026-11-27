@@ -47,6 +47,15 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
+        // macOS edits text on its own unless told not to: spelling auto-correction, word
+        // completion, smart insert/delete (adds and eats spaces around words) and inline predictions
+        // (grey suggested text). Any of these rewrites markdown behind the styler's back, e.g. inside
+        // "- [ ]". Spelling is still underlined, just never changed without asking.
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isAutomaticTextCompletionEnabled = false
+        textView.smartInsertDeleteEnabled = false
+        textView.isGrammarCheckingEnabled = false
+        if #available(macOS 14.0, *) { textView.inlinePredictionType = .no }
 
         // Same initial size as the text view: the .width autoresizing mask applies the scroll view's
         // size *delta*, so a zero-size scroll view would add the full window width to the text view.
@@ -179,9 +188,11 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
     private func revealRange(for paragraph: NSRange, in ns: NSString) -> NSRange? {
         guard isFocused else { return nil }
         let sel = textView.selectedRange()
-        // A paragraph owns its own line break, so a caret at `upperBound` belongs to the next one
-        // (except at the very end of the text).
-        let end = paragraph.upperBound == ns.length ? paragraph.upperBound : paragraph.upperBound - 1
+        // A paragraph owns its own line break, so a caret just after it belongs to the next line,
+        // even at the very end of the text ("```\n" with the caret on the empty last line). Only a
+        // paragraph with no line break (the last one) reaches its own end.
+        let endsWithBreak = paragraph.length > 0 && [10, 13].contains(ns.character(at: paragraph.upperBound - 1))
+        let end = endsWithBreak ? paragraph.upperBound - 1 : paragraph.upperBound
         guard sel.location <= end, sel.upperBound >= paragraph.location else { return nil }
         let lo = max(sel.location, paragraph.location), hi = min(sel.upperBound, end)
         return NSRange(location: lo - paragraph.location, length: max(0, hi - lo))
