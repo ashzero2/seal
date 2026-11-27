@@ -28,6 +28,13 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
+        // AppKit/TextKit 2 markdown editor: styling, tag pills, list continuation, checkboxes.
+        .target(
+            name: "SealEditor",
+            dependencies: ["SealCore"],
+            // AppKit delegate protocols are not main-actor annotated; keep UI targets on Swift 5 mode.
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .executableTarget(name: "SealFixtureCheck", dependencies: ["SealCore"]),
         .executableTarget(
             name: "SealStoreCheck",
@@ -35,8 +42,16 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "SealSpike",
-            dependencies: ["SealCore"],
-            // AppKit delegate protocols are not main-actor annotated; keep the spike on Swift 5 mode.
+            dependencies: ["SealCore", "SealEditor"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        // The macOS app: SwiftUI shell (sidebar / note list / editor) over SealStore + SealEditor.
+        .executableTarget(
+            name: "SealApp",
+            dependencies: [
+                "SealCore", "SealStore", "SealEditor",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

@@ -4,7 +4,7 @@ import SealCore
 /// Styles one paragraph (one source line) of markdown. Pure: takes the paragraph text and whether
 /// it starts inside a fenced code block, returns an attributed string with identical characters.
 /// Called lazily by NSTextContentStorage, so only paragraphs near the viewport are ever styled.
-enum MarkdownStyler {
+public enum MarkdownStyler {
     private static func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
 
     private static let heading = re(#"^(#{1,6})[ \t]+"#)
@@ -22,7 +22,7 @@ enum MarkdownStyler {
         return t.hasPrefix("```") || t.hasPrefix("~~~")
     }
 
-    static func style(paragraph text: String, inFence: Bool) -> NSAttributedString {
+    public static func style(paragraph text: String, inFence: Bool) -> NSAttributedString {
         let ns = text as NSString
         var lineLen = ns.length
         while lineLen > 0, [10, 13].contains(ns.character(at: lineLen - 1)) { lineLen -= 1 }

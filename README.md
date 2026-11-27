@@ -16,6 +16,16 @@ Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on
 | `apps/mobile/` | Expo app, Android first (Phase 4) |
 | `scripts/` | Repo tooling (fixture validation, etc.) |
 
+## macOS app (Phase 2, in progress)
+
+```sh
+cd apps/macos
+swift run -c release SealApp --demo               # 3-column shell on in-memory demo notes
+swift run -c release SealApp                      # your notes (~/Library/Application Support/Seal/seal.db)
+swift run SealApp --demo --selftest               # drive the model through the main flows
+swift run SealApp --demo --snapshot out.png       # render the window to a PNG
+```
+
 ## macOS editor spike (Phase 1)
 
 ```sh

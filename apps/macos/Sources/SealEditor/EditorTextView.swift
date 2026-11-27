@@ -2,7 +2,7 @@ import AppKit
 
 /// NSTextView (TextKit 2) with the markdown-specific behaviour that plain NSTextView lacks:
 /// list continuation on Return, click-to-toggle checkboxes, and a centred readable column.
-final class EditorTextView: NSTextView {
+public final class EditorTextView: NSTextView {
     weak var controller: EditorController?
 
     private static let listRegex = try! NSRegularExpression(
@@ -14,7 +14,7 @@ final class EditorTextView: NSTextView {
 
     /// Centres a readable column. Uses lineFragmentPadding rather than textContainerInset: changing
     /// the inset from inside setFrameSize feeds back into the frame width (it ballooned to 1900pt).
-    override func setFrameSize(_ newSize: NSSize) {
+    public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard let container = textContainer else { return }
         let padding = max(32, ((newSize.width - Theme.columnWidth) / 2).rounded())
@@ -25,7 +25,7 @@ final class EditorTextView: NSTextView {
 
     // MARK: Return key
 
-    override func insertNewline(_ sender: Any?) {
+    public override func insertNewline(_ sender: Any?) {
         if !continueList() { super.insertNewline(sender) }
     }
 
@@ -67,7 +67,7 @@ final class EditorTextView: NSTextView {
 
     // MARK: Checkbox click
 
-    override func mouseDown(with event: NSEvent) {
+    public override func mouseDown(with event: NSEvent) {
         let plain = event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty
         if plain, event.clickCount == 1, toggleCheckbox(at: convert(event.locationInWindow, from: nil)) { return }
         super.mouseDown(with: event)

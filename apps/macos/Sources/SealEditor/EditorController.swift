@@ -4,9 +4,13 @@ import AppKit
 ///
 /// Styling is display-only: the text storage stays plain markdown and NSTextContentStorage asks us
 /// for a styled NSTextParagraph per paragraph, lazily and only for what is laid out.
-final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayoutManagerDelegate {
-    let scrollView = NSScrollView()
-    let textView: EditorTextView
+public final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayoutManagerDelegate, NSTextViewDelegate {
+    public let scrollView = NSScrollView()
+    public let textView: EditorTextView
+
+    /// Called after every *user* edit with the full new text. Not called by `load`.
+    public var onTextChange: ((String) -> Void)?
+    private var isLoading = false
 
     /// UTF-16 offsets of every fence-marker line. A paragraph is inside a fence when an odd number
     /// of markers precede it. Rebuilt after each edit (a cheap linear scan).
@@ -14,10 +18,11 @@ final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayo
     private var fenceInvalidationPending = false
     private var editObserver: NSObjectProtocol?
 
-    override init() {
+    public override init() {
         textView = EditorTextView(usingTextLayoutManager: true)
         super.init()
         textView.controller = self
+        textView.delegate = self
 
         textView.minSize = .zero
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
@@ -64,10 +69,25 @@ final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayo
         }
     }
 
-    func load(_ text: String) {
+    /// Replaces the document (e.g. when another note is selected). Resets selection, scroll and
+    /// undo history, and does not call `onTextChange`.
+    public func load(_ text: String) {
+        isLoading = true
+        defer { isLoading = false }
         textView.string = text
         textView.setSelectedRange(NSRange(location: 0, length: 0))
+        textView.scrollToBeginningOfDocument(nil)
+        textView.undoManager?.removeAllActions()
         fenceStarts = Self.fenceLineStarts(in: textView.string as NSString, region: NSRange(location: 0, length: (textView.string as NSString).length))
+    }
+
+    public func focus() {
+        textView.window?.makeFirstResponder(textView)
+    }
+
+    public func textDidChange(_ notification: Notification) {
+        guard !isLoading else { return }
+        onTextChange?(textView.string)
     }
 
     // MARK: Fence tracking
@@ -103,7 +123,7 @@ final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayo
     }
 
     /// Debug check used by the bench: incremental state must equal a full rescan.
-    func fenceStateIsConsistent() -> Bool {
+    public func fenceStateIsConsistent() -> Bool {
         let ns = textView.string as NSString
         return fenceStarts == Self.fenceLineStarts(in: ns, region: NSRange(location: 0, length: ns.length))
     }
@@ -159,7 +179,7 @@ final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayo
     /// but their text is unchanged, so styled results are memoized by content.
     private var styleCache: [StyleKey: NSAttributedString] = [:]
 
-    func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange) -> NSTextParagraph? {
+    public func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange) -> NSTextParagraph? {
         guard let storage = textContentStorage.textStorage else { return nil }
         if Profile.logging { Profile.requested.append(range) }
         let t0 = Profile.now()
@@ -176,7 +196,7 @@ final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayo
 
     // MARK: NSTextLayoutManagerDelegate
 
-    func textLayoutManager(
+    public func textLayoutManager(
         _ textLayoutManager: NSTextLayoutManager,
         textLayoutFragmentFor location: NSTextLocation,
         in textElement: NSTextElement

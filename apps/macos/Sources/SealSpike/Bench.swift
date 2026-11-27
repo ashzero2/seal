@@ -1,29 +1,5 @@
 import AppKit
-
-/// Lightweight accumulating timers for the bench. Costs two clock reads per call site.
-enum Profile {
-    static var styleNs: UInt64 = 0, styleCalls = 0
-    static var fenceNs: UInt64 = 0, fenceCalls = 0
-    static var pillNs: UInt64 = 0, pillCalls = 0
-
-    static var logging = false
-    static var requested: [NSRange] = []
-
-    @inline(__always) static func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
-    static func reset() { styleNs = 0; styleCalls = 0; fenceNs = 0; fenceCalls = 0; pillNs = 0; pillCalls = 0 }
-}
-
-enum Snapshot {
-    static func write(window: NSWindow, to path: String) {
-        guard let view = window.contentView else { return }
-        view.layoutSubtreeIfNeeded()
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        guard let png = rep.representation(using: .png, properties: [:]) else { return }
-        do { try png.write(to: URL(fileURLWithPath: path)); print("wrote \(path)") }
-        catch { print("snapshot failed: \(error)") }
-    }
-}
+import SealEditor
 
 /// Approximates keystroke-to-render cost: insert a character, restyle, lay out the viewport and
 /// force a display pass. It measures CPU/layout work, not GPU presentation or input latency, so

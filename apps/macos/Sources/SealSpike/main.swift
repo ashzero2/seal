@@ -1,4 +1,5 @@
 import AppKit
+import SealEditor
 
 // SealSpike: Phase 1 editor spike (TextKit 2).
 //

@@ -51,8 +51,13 @@ jobs:
       - name: Check SealStore (schema, smart views, tags, FTS5)
         working-directory: apps/macos
         run: swift run SealStoreCheck --no-perf  # perf budgets are checked locally, not on shared runners
-      - name: Build editor spike
+      - name: Build editor spike and app
         working-directory: apps/macos
-        run: swift build --product SealSpike
+        run: |
+          swift build --product SealSpike
+          swift build --product SealApp
+      - name: App self-test (model flows against demo data)
+        working-directory: apps/macos
+        run: swift run SealApp --demo --selftest
 
   # Phase 4: mobile (jest, runs spec/fixtures).
