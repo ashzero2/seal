@@ -16,6 +16,25 @@ Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on
 | `apps/mobile/` | Expo app, Android first (Phase 4) |
 | `scripts/` | Repo tooling (fixture validation, etc.) |
 
+## Server (Phase 3)
+
+```sh
+docker compose up -d --build        # http://localhost:8080, data in the `seal-data` volume
+cd server && go test -race ./...    # includes validating every response against spec/openapi.yaml
+cd server && go run ./cmd/seald     # run without Docker (SEAL_DB defaults to ./data/seal.db)
+```
+
+| Variable | Default | |
+|---|---|---|
+| `SEAL_ADDR` | `:8080` | listen address |
+| `SEAL_DB` | `./data/seal.db` | SQLite file (created `0600`) |
+| `SEAL_REGISTRATION` | `first` | `first` = only the first account, `open`, or `closed` |
+| `SEAL_MAX_BODY_BYTES` | `5242880` | per-note body limit |
+
+Put it behind a TLS-terminating reverse proxy for anything beyond localhost: the server speaks plain
+HTTP and bearer tokens must not cross the network unencrypted. Login rate limiting keys on the
+socket address, so behind a proxy all clients currently share one limit.
+
 ## macOS app (Phase 2, in progress)
 
 ```sh

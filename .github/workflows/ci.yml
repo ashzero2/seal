@@ -27,18 +27,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check for server module
-        id: has
-        run: |
-          if [ -f server/go.mod ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-go@v5
-        if: steps.has.outputs.present == 'true'
         with:
           go-version-file: server/go.mod
-      - name: go test
-        if: steps.has.outputs.present == 'true'
+      - name: gofmt
         working-directory: server
-        run: go test ./...
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: go vet
+        working-directory: server
+        run: go vet ./...
+      # Tests validate every API response against spec/openapi.yaml, so the spec is the contract.
+      - name: go test
+        working-directory: server
+        run: go test -race ./...
+      - name: Docker image builds
+        run: docker build -t seal-server:ci server
 
   macos-core:
     name: macOS SealCore fixtures

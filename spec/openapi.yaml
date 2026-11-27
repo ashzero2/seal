@@ -74,6 +74,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
@@ -94,7 +95,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "429":
+          description: |
+            Too many failed logins from this client address. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /v1/auth/logout:
     post:
@@ -173,6 +184,18 @@ paths:
               schema: { $ref: "#/components/schemas/Note" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "404":
+          description: |
+            `base_rev` is non-zero but the server has no such note (for example the server was
+            reset). Resend with `base_rev: 0` to create it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: The note body exceeds the server's size limit (default 5 MiB).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: |
             `base_rev` is stale (or `0` for a note that already exists). Merge against `server_note`
