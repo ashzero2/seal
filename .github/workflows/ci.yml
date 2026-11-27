@@ -48,6 +48,9 @@ jobs:
       - name: Run shared fixtures
         working-directory: apps/macos
         run: swift run SealFixtureCheck
+      - name: Check SealStore (schema, smart views, tags, FTS5)
+        working-directory: apps/macos
+        run: swift run SealStoreCheck --no-perf  # perf budgets are checked locally, not on shared runners
       - name: Build editor spike
         working-directory: apps/macos
         run: swift build --product SealSpike

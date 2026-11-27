@@ -68,6 +68,27 @@ public enum TextRules {
         return string(Array(collapsed.unicodeScalars.prefix(140)))
     }
 
+    /// True if any line outside fenced code is an unchecked task-list item (`- [ ] ...`).
+    public static func hasOpenTodo(in body: String) -> Bool {
+        for line in unfencedLines(splitLines(body)) {
+            var rest = line.drop(while: isSpace)
+            // List marker: -, *, + or digits followed by '.'
+            if let first = rest.first, first == "-" || first == "*" || first == "+" {
+                rest = rest.dropFirst()
+            } else {
+                let digits = rest.prefix(while: { $0.value >= 0x30 && $0.value <= 0x39 })
+                guard !digits.isEmpty, rest.dropFirst(digits.count).first == "." else { continue }
+                rest = rest.dropFirst(digits.count + 1)
+            }
+            guard let sep = rest.first, sep == " " || sep == "\t" else { continue }
+            rest = rest.drop(while: { $0 == " " || $0 == "\t" })
+            guard rest.starts(with: ["[", " ", "]"]) else { continue }
+            let after = rest.dropFirst(3)
+            if after.isEmpty || isSpace(after.first!) { return true }
+        }
+        return false
+    }
+
     /// Tags in a single line (fences already handled by the caller). Exposed for the editor's
     /// per-paragraph styling.
     public static func scanTags(inLine line: [Unicode.Scalar]) -> [TagMatch] {

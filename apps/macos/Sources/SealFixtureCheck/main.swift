@@ -6,6 +6,7 @@ import SealCore
 
 struct TagCase: Decodable { let name: String; let input: String; let tags: [String] }
 struct TitleCase: Decodable { let name: String; let input: String; let title: String; let preview: String }
+struct TodoCase: Decodable { let name: String; let input: String; let hasTodo: Bool }
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -50,6 +51,10 @@ for c in load("tags.json", as: TagCase.self) {
 for c in load("title.json", as: TitleCase.self) {
     check("title", c.name, got: TextRules.title(of: c.input), want: c.title)
     check("preview", c.name, got: TextRules.preview(of: c.input), want: c.preview)
+}
+
+for c in load("todo.json", as: TodoCase.self) {
+    check("todo", c.name, got: TextRules.hasOpenTodo(in: c.input), want: c.hasTodo)
 }
 
 print("\(total - failures)/\(total) fixture checks passed")

@@ -25,6 +25,7 @@ swift run -c release SealSpike --file note.md      # or your own markdown
 swift run -c release SealSpike --snapshot out.png  # render to PNG and exit (--light / --dark)
 swift run -c release SealSpike --bench             # time keystrokes on the 5k-word note
 swift run SealFixtureCheck                         # shared fixtures against SealCore
+swift run -c release SealStoreCheck                # SealStore behaviour + 10k-note perf budgets
 ```
 
 ## Contributing to the spec

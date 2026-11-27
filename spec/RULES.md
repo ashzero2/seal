@@ -67,6 +67,13 @@ The preview is the note text *after* the title line, flattened for list rows.
 5. Join the lines with a single space, collapse whitespace runs to one space, trim.
 6. Truncate to **140 Unicode scalar values** (no ellipsis; the UI adds one if wanted).
 
+## 4. Open todo
+
+Drives the **Todo** smart view. A note has an open todo if any line outside fenced code blocks
+(same fence rules as section 1) matches, after leading whitespace: a list marker (`-`, `*`, `+`, or
+digits followed by `.`), at least one space or tab, then `[ ]`, then end-of-line or whitespace.
+Checked boxes (`[x]`, `[X]`) never count.
+
 ## Open questions
 
 - Bear compatibility check for: numeric-only tags, tags directly after `(`/`>`, trailing

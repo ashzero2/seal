@@ -1,0 +1,26 @@
+{
+  "$comment": "Rules: spec/RULES.md section 4",
+  "version": 0,
+  "name": "todo",
+  "cases": [
+    { "name": "empty", "input": "", "hasTodo": false },
+    { "name": "dash checkbox", "input": "- [ ] task", "hasTodo": true },
+    { "name": "star checkbox", "input": "* [ ] task", "hasTodo": true },
+    { "name": "plus checkbox", "input": "+ [ ] task", "hasTodo": true },
+    { "name": "numbered checkbox", "input": "1. [ ] task", "hasTodo": true },
+    { "name": "indented checkbox", "input": "  - [ ] nested", "hasTodo": true },
+    { "name": "checkbox with no text", "input": "- [ ]", "hasTodo": true },
+    { "name": "done lowercase", "input": "- [x] done", "hasTodo": false },
+    { "name": "done uppercase", "input": "- [X] done", "hasTodo": false },
+    { "name": "one open among done", "input": "- [x] a\n- [ ] b", "hasTodo": true },
+    { "name": "open on a later line of prose", "input": "Title\n\nsome text\n- [ ] buy milk", "hasTodo": true },
+    { "name": "no list marker", "input": "[ ] not a list item", "hasTodo": false },
+    { "name": "empty brackets", "input": "- [] x", "hasTodo": false },
+    { "name": "no space after bracket", "input": "- [ ]x", "hasTodo": false },
+    { "name": "no space after marker", "input": "-[ ] x", "hasTodo": false },
+    { "name": "mid-line checkbox", "input": "text - [ ] x", "hasTodo": false },
+    { "name": "inside fenced code", "input": "```\n- [ ] x\n```", "hasTodo": false },
+    { "name": "open after a closed fence", "input": "```\ncode\n```\n- [ ] x", "hasTodo": true },
+    { "name": "CRLF line endings", "input": "a\r\n- [ ] b\r\n", "hasTodo": true }
+  ]
+}

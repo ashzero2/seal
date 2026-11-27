@@ -13,10 +13,26 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "SealCore", targets: ["SealCore"]),
+        .library(name: "SealStore", targets: ["SealStore"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
     ],
     targets: [
         .target(name: "SealCore"),
+        // Local storage: notes, derived tags, FTS5 search, smart views. Depends on GRDB.
+        .target(
+            name: "SealStore",
+            dependencies: [
+                "SealCore",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
         .executableTarget(name: "SealFixtureCheck", dependencies: ["SealCore"]),
+        .executableTarget(
+            name: "SealStoreCheck",
+            dependencies: ["SealStore", .product(name: "GRDB", package: "GRDB.swift")],
+            swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "SealSpike",
             dependencies: ["SealCore"],

@@ -9,6 +9,7 @@ FIXTURES = Path(__file__).resolve().parent.parent / "spec" / "fixtures"
 SHAPES = {
     "tags.json": {"name": str, "input": str, "tags": list},
     "title.json": {"name": str, "input": str, "title": str, "preview": str},
+    "todo.json": {"name": str, "input": str, "hasTodo": bool},
 }
 
 
