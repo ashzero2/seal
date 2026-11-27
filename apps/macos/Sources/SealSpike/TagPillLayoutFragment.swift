@@ -10,6 +10,8 @@ final class TagPillLayoutFragment: NSTextLayoutFragment {
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
+        let t0 = Profile.now()
+        defer { Profile.pillNs += Profile.now() - t0; Profile.pillCalls += 1 }  // includes super.draw
         if let paragraph = textElement as? NSTextParagraph {
             let text = paragraph.attributedString
             context.saveGState()

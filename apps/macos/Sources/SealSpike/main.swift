@@ -66,7 +66,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
 
         if options.bench {
-            DispatchQueue.main.async { Bench.run(controller: controller, window: window); exit(0) }
+            DispatchQueue.main.async {
+                Bench.run(controller: controller, window: window)
+                // Queued after anything `run` deferred (FIFO), so deferred fence invalidation has run.
+                DispatchQueue.main.async { Bench.deferred?(); exit(0) }
+            }
         } else if let path = options.snapshot {
             // Let the first layout/display pass happen, then capture.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {

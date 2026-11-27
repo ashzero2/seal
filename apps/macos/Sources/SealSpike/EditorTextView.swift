@@ -23,11 +23,6 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    override func didChangeText() {
-        super.didChangeText()
-        controller?.flushFenceInvalidation()
-    }
-
     // MARK: Return key
 
     override func insertNewline(_ sender: Any?) {
