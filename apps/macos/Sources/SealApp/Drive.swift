@@ -98,7 +98,8 @@ enum Drive {
     static func blocks(_ model: AppModel) async {
         guard let e = await freshNote(model) else { return }
         await type("Blocks\n", e)
-        await type("| Name | Role | Notes |\n|---|---|---|\n| Ana | Design | Leads the *UI* |\n| Bo | Code | `swift` |\n\n", e)
+        await type(
+            "| Name | Role | Notes |\n|---|---|---|\n| Ana | Design | Leads the *UI* |\n| Bo | Code | `swift` |\n\n", e)
         await type("---\n", e)
         await type("> outer quote\n", e)
         await type(">> inner quote\n\n", e)
@@ -139,10 +140,11 @@ enum Drive {
 
     static func key(_ chars: String, code: UInt16, mods: NSEvent.ModifierFlags = [], _ e: EditorController) async {
         for type in [NSEvent.EventType.keyDown, .keyUp] {
-            guard let ev = NSEvent.keyEvent(
-                with: type, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, characters: chars,
-                charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)
+            guard
+                let ev = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: chars,
+                    charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)
             else { continue }
             window.sendEvent(ev)
         }
@@ -157,7 +159,8 @@ enum Drive {
         await pause(0.25)  // reveal updates and layout run on the next turns
         shot += 1
         let tv = e.textView
-        let line = "[\(shot)] \(name): text=\(tv.string.debugDescription) sel=\(tv.selectedRange()) caretRect=\(caretRect(tv))"
+        let line =
+            "[\(shot)] \(name): text=\(tv.string.debugDescription) sel=\(tv.selectedRange()) caretRect=\(caretRect(tv))"
         log.append(line)
         print(line)
         // Which lines currently show a marker character (first character drawn, not hidden).
@@ -203,7 +206,8 @@ enum Drive {
         rep.draw(in: view.bounds)
         image.unlockFocus()
         if let tiff = image.tiffRepresentation, let bmp = NSBitmapImageRep(data: tiff),
-           let png = bmp.representation(using: .png, properties: [:]) {
+            let png = bmp.representation(using: .png, properties: [:])
+        {
             try? png.write(to: URL(fileURLWithPath: path))
         }
     }

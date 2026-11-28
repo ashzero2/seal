@@ -81,13 +81,16 @@ extension NoteStore {
     }
 
     public func syncValue(_ key: String) throws -> String? {
-        try dbWriter.read { db in try String.fetchOne(db, sql: "SELECT value FROM sync_state WHERE key = ?", arguments: [key]) }
+        try dbWriter.read { db in
+            try String.fetchOne(db, sql: "SELECT value FROM sync_state WHERE key = ?", arguments: [key])
+        }
     }
 
     public func setSyncValue(_ key: String, _ value: String?) throws {
         try dbWriter.write { db in
             if let value {
-                try db.execute(sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)", arguments: [key, value])
+                try db.execute(
+                    sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)", arguments: [key, value])
             } else {
                 try db.execute(sql: "DELETE FROM sync_state WHERE key = ?", arguments: [key])
             }
@@ -114,7 +117,9 @@ extension NoteStore {
             var report = ApplyReport()
             for r in remote { try Self.applyOne(db, r, &report) }
             if let cursor {
-                try db.execute(sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)", arguments: [Self.cursorKey, cursor])
+                try db.execute(
+                    sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)",
+                    arguments: [Self.cursorKey, cursor])
             }
             return report
         }
@@ -279,7 +284,8 @@ extension NoteStore {
     public func recordPushed(sent: Note, serverRev: Int) throws {
         try dbWriter.write { db in
             guard var n = try Note.fetchOne(db, key: sent.id) else { return }
-            let unchanged = n.body == sent.body && n.pinned == sent.pinned && n.archived == sent.archived
+            let unchanged =
+                n.body == sent.body && n.pinned == sent.pinned && n.archived == sent.archived
                 && n.trashed == sent.trashed && n.deleted == sent.deleted
             n.rev = serverRev
             n.baseBody = sent.body

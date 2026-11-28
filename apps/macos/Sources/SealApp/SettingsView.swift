@@ -12,8 +12,9 @@ struct SettingsView: View {
         .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
 
     private func binding<T>(_ keyPath: WritableKeyPath<EditorSettings, T>) -> Binding<T> {
-        Binding(get: { model.editorSettings[keyPath: keyPath] },
-                set: { model.editorSettings[keyPath: keyPath] = $0 })
+        Binding(
+            get: { model.editorSettings[keyPath: keyPath] },
+            set: { model.editorSettings[keyPath: keyPath] = $0 })
     }
 
     var body: some View {

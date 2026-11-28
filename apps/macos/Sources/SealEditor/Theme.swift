@@ -26,15 +26,15 @@ public enum FenceLine: Int, Hashable, Sendable {
 
 /// Where a line sits in a fenced code block.
 enum CodeBlockPosition: Int {
-    case first = 1   // the opening ``` line
+    case first = 1  // the opening ``` line
     case middle = 2  // code
-    case last = 3    // the closing ``` line
+    case last = 3  // the closing ``` line
 }
 
 /// The editor's typeface choice (Settings › Editor).
 public enum EditorFont: Hashable, Sendable {
     case system
-    case serif       // New York
+    case serif  // New York
     case monospaced  // SF Mono
     case family(String)
 }
@@ -143,7 +143,8 @@ enum Theme {
     static var inlineCodeFill: NSColor { translucentLabel(0.09) }
 
     static func paragraphStyle(
-        first: CGFloat = 0, head: CGFloat = 0, before: CGFloat = 0, after: CGFloat = Theme.paragraphGap, lineSpacing: CGFloat = Theme.lineSpacing
+        first: CGFloat = 0, head: CGFloat = 0, before: CGFloat = 0, after: CGFloat = Theme.paragraphGap,
+        lineSpacing: CGFloat = Theme.lineSpacing
     ) -> NSParagraphStyle {
         let p = NSMutableParagraphStyle()
         p.lineSpacing = lineSpacing

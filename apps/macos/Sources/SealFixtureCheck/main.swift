@@ -11,7 +11,9 @@ struct FormatCase: Decodable {
     struct Result: Decodable { let text: String; let selection: [Int] }
     let name: String; let text: String; let selection: [Int]; let command: String; let result: Result?
 }
-struct MergeCase: Decodable { let name: String; let base: String; let local: String; let remote: String; let merged: String? }
+struct MergeCase: Decodable {
+    let name: String; let base: String; let local: String; let remote: String; let merged: String?
+}
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -88,14 +90,18 @@ func command(_ name: String) -> FormatCommand? {
 }
 
 for c in load("format.json", as: FormatCase.self) {
-    guard let cmd = command(c.command) else { check("format", c.name, got: "unknown command \(c.command)", want: ""); continue }
+    guard let cmd = command(c.command) else {
+        check("format", c.name, got: "unknown command \(c.command)", want: ""); continue
+    }
     let sel = NSRange(location: c.selection[0], length: c.selection[1])
     let edit = TextFormat.edit(for: cmd, in: c.text, selection: sel)
     if let want = c.result {
         guard let edit else { check("format", c.name, got: "nil", want: want.text); continue }
         let got = (c.text as NSString).replacingCharacters(in: edit.range, with: edit.replacement)
         check("format", c.name + " (text)", got: got, want: want.text)
-        check("format", c.name + " (selection)", got: [edit.selection.location, edit.selection.length], want: want.selection)
+        check(
+            "format", c.name + " (selection)", got: [edit.selection.location, edit.selection.length],
+            want: want.selection)
     } else {
         check("format", c.name, got: edit == nil, want: true)
     }
@@ -140,9 +146,15 @@ do {
 
         // Identity laws.
         let edited = replaceWord(base, at: rng.below(words), with: "EDIT")
-        check("merge-law", "\(name): local-only edit is kept", got: TextMerge.merge(base: base, local: edited, remote: base), want: edited)
-        check("merge-law", "\(name): remote-only edit is kept", got: TextMerge.merge(base: base, local: base, remote: edited), want: edited)
-        check("merge-law", "\(name): identical edits agree", got: TextMerge.merge(base: base, local: edited, remote: edited), want: edited)
+        check(
+            "merge-law", "\(name): local-only edit is kept",
+            got: TextMerge.merge(base: base, local: edited, remote: base), want: edited)
+        check(
+            "merge-law", "\(name): remote-only edit is kept",
+            got: TextMerge.merge(base: base, local: base, remote: edited), want: edited)
+        check(
+            "merge-law", "\(name): identical edits agree",
+            got: TextMerge.merge(base: base, local: edited, remote: edited), want: edited)
 
         // Two edits at least 3 words apart never conflict, and the result contains both.
         let i = rng.below(words)
@@ -151,9 +163,13 @@ do {
             let a = replaceWord(base, at: i, with: "LOCAL")
             let b = replaceWord(base, at: j, with: "REMOTE")
             let want = replaceWord(replaceWord(base, at: i, with: "LOCAL"), at: j, with: "REMOTE")
-            check("merge-law", "\(name): distant edits merge (\(i),\(j))", got: TextMerge.merge(base: base, local: a, remote: b), want: want)
+            check(
+                "merge-law", "\(name): distant edits merge (\(i),\(j))",
+                got: TextMerge.merge(base: base, local: a, remote: b), want: want)
             // Merge is symmetric in which side is called local.
-            check("merge-law", "\(name): distant edits merge symmetrically", got: TextMerge.merge(base: base, local: b, remote: a), want: want)
+            check(
+                "merge-law", "\(name): distant edits merge symmetrically",
+                got: TextMerge.merge(base: base, local: b, remote: a), want: want)
         }
 
         // Two different edits of the SAME word are always a conflict, never a silent pick.

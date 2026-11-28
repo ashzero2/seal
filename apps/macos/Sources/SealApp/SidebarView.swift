@@ -23,8 +23,12 @@ struct SidebarView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
-        .onKeyPress(.upArrow) { model.selectAdjacentSidebarRow(-1); return .handled }
-        .onKeyPress(.downArrow) { model.selectAdjacentSidebarRow(1); return .handled }
+        .onKeyPress(.upArrow) {
+            model.selectAdjacentSidebarRow(-1); return .handled
+        }
+        .onKeyPress(.downArrow) {
+            model.selectAdjacentSidebarRow(1); return .handled
+        }
         .accessibilityLabel("Sidebar")
     }
 }

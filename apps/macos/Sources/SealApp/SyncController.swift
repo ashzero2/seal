@@ -138,7 +138,8 @@ final class SyncController {
             let session: Session
             switch form.mode {
             case .signIn: session = try await api.login(username: username, password: form.password, deviceName: device)
-            case .createAccount: session = try await api.register(username: username, password: form.password, deviceName: device)
+            case .createAccount:
+                session = try await api.register(username: username, password: form.password, deviceName: device)
             }
             let c = Credentials(server: server, username: username, token: session.token)
             try credentialStore.save(c)
@@ -175,7 +176,8 @@ final class SyncController {
         guard !s.isEmpty else { return nil }
         if !s.contains("://") { s = "https://" + s }
         while s.hasSuffix("/") { s.removeLast() }
-        guard let url = URL(string: s), let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil else { return nil }
+        guard let url = URL(string: s), let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil
+        else { return nil }
         return url
     }
 
@@ -184,7 +186,8 @@ final class SyncController {
         case .unauthorized: return "Wrong username or password."
         case .server(_, "invalid_credentials", _): return "Wrong username or password."
         case .server(_, "rate_limited", _): return "Too many failed attempts. Try again in a few minutes."
-        case .server(_, "registration_closed", _): return "This server isn't accepting new accounts. Ask its owner to create one, then sign in."
+        case .server(_, "registration_closed", _):
+            return "This server isn't accepting new accounts. Ask its owner to create one, then sign in."
         case .server(_, "username_taken", _): return "That username is taken. Sign in instead, or pick another."
         case .server(_, "invalid_credentials_format", let m): return m.prefix(1).uppercased() + m.dropFirst() + "."
         case .network: return "Can't reach that server. Check the address and your connection."
@@ -237,11 +240,12 @@ final class SyncController {
 
         let copies = summary.pull.conflictedCopies.count
         if copies > 0 {
-            notices.append(Notice(
-                text: copies == 1
-                    ? "Two devices edited the same text. Your version was saved as a “Conflicted copy”."
-                    : "\(copies) notes were edited on two devices at once. Your versions were saved as “Conflicted copies”.",
-                showsConflicts: true))
+            notices.append(
+                Notice(
+                    text: copies == 1
+                        ? "Two devices edited the same text. Your version was saved as a “Conflicted copy”."
+                        : "\(copies) notes were edited on two devices at once. Your versions were saved as “Conflicted copies”.",
+                    showsConflicts: true))
         }
         for r in summary.rejected {
             let title = (try? store.note(id: r.noteID))?.title ?? "A note"

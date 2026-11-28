@@ -26,17 +26,21 @@ struct NoteListView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(model.notes.enumerated()), id: \.element.id) { index, note in
                             let selected = note.id == model.selectedNoteID
-                            let nextSelected = index + 1 < model.notes.count && model.notes[index + 1].id == model.selectedNoteID
+                            let nextSelected =
+                                index + 1 < model.notes.count && model.notes[index + 1].id == model.selectedNoteID
                             NoteRowView(
                                 note: note, selected: selected, now: context.date,
                                 showsSeparator: index + 1 < model.notes.count && !selected && !nextSelected,
-                                style: NoteRowStyle(previewLines: model.listPreviewLines, showsDate: model.listShowsDate, compact: model.listCompact))
-                                .id(note.id)
-                                .onTapGesture {
-                                    listFocused = true
-                                    model.selectedNoteID = note.id
-                                }
-                                .contextMenu { NoteContextMenu(note: note) }
+                                style: NoteRowStyle(
+                                    previewLines: model.listPreviewLines, showsDate: model.listShowsDate,
+                                    compact: model.listCompact)
+                            )
+                            .id(note.id)
+                            .onTapGesture {
+                                listFocused = true
+                                model.selectedNoteID = note.id
+                            }
+                            .contextMenu { NoteContextMenu(note: note) }
                         }
                     }
                     .padding(.horizontal, Space.s)
@@ -51,8 +55,12 @@ struct NoteListView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($listFocused)
-        .onKeyPress(.upArrow) { model.selectAdjacentNote(-1); return .handled }
-        .onKeyPress(.downArrow) { model.selectAdjacentNote(1); return .handled }
+        .onKeyPress(.upArrow) {
+            model.selectAdjacentNote(-1); return .handled
+        }
+        .onKeyPress(.downArrow) {
+            model.selectAdjacentNote(1); return .handled
+        }
         .onKeyPress(.return) {
             guard let id = model.selectedNoteID else { return .ignored }
             model.focusRequest = id  // Return moves into the note
@@ -77,7 +85,9 @@ struct NoteListHeader: View {
                 }
                 .pickerStyle(.inline)
                 Divider()
-                Picker("Preview", selection: Binding(get: { model.listPreviewLines }, set: { model.listPreviewLines = $0 })) {
+                Picker(
+                    "Preview", selection: Binding(get: { model.listPreviewLines }, set: { model.listPreviewLines = $0 })
+                ) {
                     Text("Title Only").tag(0)
                     Text("1 Line").tag(1)
                     Text("2 Lines").tag(2)
@@ -131,10 +141,12 @@ struct NoteSearchField: View {
             TextField("Search", text: Binding(get: { model.search }, set: { model.setSearch($0) }))
                 .textFieldStyle(.plain)
                 .focused($focused)
-                .onExitCommand { model.closeSearch() }   // Esc
+                .onExitCommand { model.closeSearch() }  // Esc
                 .onSubmit { if let id = model.selectedNoteID { model.focusRequest = id } }
             if !model.search.isEmpty {
-                Button { model.setSearch("") } label: {
+                Button {
+                    model.setSearch("")
+                } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
@@ -204,7 +216,9 @@ struct NoteRowView: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(note.title.isEmpty ? "Untitled" : note.title). \(note.preview). \(RelativeDate.string(for: note.updatedAt, now: now))\(note.pinned ? ". Pinned" : "")")
+        .accessibilityLabel(
+            "\(note.title.isEmpty ? "Untitled" : note.title). \(note.preview). \(RelativeDate.string(for: note.updatedAt, now: now))\(note.pinned ? ". Pinned" : "")"
+        )
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 

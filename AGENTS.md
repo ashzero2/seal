@@ -1,0 +1,58 @@
+# AGENTS.md
+
+Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, Android app (Expo), Go sync server.
+
+## Architecture (binding decisions)
+- `spec/` is the source of truth. `RULES.md` defines tags, title, preview, todo, fences, merge and
+  formatting commands; `openapi.yaml` is the sync contract. Change behaviour there first, add a
+  fixture in `spec/fixtures/`, then make every implementation pass, all in the same commit.
+- Sync is revision-based and server-authoritative: `base_rev` on push, `409` on conflict, 3-way
+  merge on the client, never drop an edit (conflicted copy instead). The server stores `body` as
+  opaque text; title, tags and preview are derived on each client.
+- macOS targets (`apps/macos/Package.swift`), dependencies only point down this list:
+  - `SealCore`: pure Foundation text rules (`TextRules`, `TextFormat`, `TextMerge`, `Fence`). No AppKit, no I/O.
+  - `SealStore`: GRDB + FTS5 persistence and every merge/apply decision. Depends on `SealCore` only.
+  - `SealSync`: HTTP client and sync engine; moves data, decides nothing. Depends on `SealStore`.
+  - `SealEditor`: AppKit/TextKit 2 editor. Depends on `SealCore` only; knows nothing about notes or storage.
+  - `SealApp`: SwiftUI + AppKit shell. `AppModel` is the single owner of app state; views read it.
+- The window is AppKit (`MainWindow.swift`, `NSSplitViewController` hosting SwiftUI columns).
+  Do not reintroduce `NavigationSplitView`.
+- Editor text is plain markdown in storage. Styling happens per paragraph in `MarkdownStyler`;
+  syntax is hidden by zero-width kerning and redrawn by `DecorationLayoutFragment`. Never mutate
+  text to style it.
+- Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
+  thin; SQL lives in `internal/store`.
+- New decisions that change any of the above get an ADR in `docs/adr/ADR-NNN-title.md`
+  (Context, Decision, Rejected, Consequences, max one page) and a one-line update here.
+
+## Code style
+- Swift: `swift format` with the repo `.swift-format` (4 spaces, 120 columns). Go: `gofmt`.
+  Format only the files you touch; no drive-by reformatting in feature commits.
+- Comments only where code is critical or surprising: a platform quirk, a spec rule, a
+  non-obvious invariant. One line, saying *why*. No doc comments that restate a name or signature,
+  no narration, no commented-out code, no `// MARK` for files under ~150 lines.
+- Prefer small files with one responsibility; split a type when it passes ~400 lines.
+- Name things for what they are (`fenceRole`, not `getInfo`). No abbreviations except UTF-16, URL, ID.
+- Swift 6 language mode in `SealCore`, `SealStore`, `SealSync`; AppKit targets stay on Swift 5 mode.
+- `@State` and other Xcode-only macro plugins are unavailable (Command Line Tools only): hold view
+  state in `AppModel` or an AppKit view. `@Observable` works.
+- No new dependencies without an ADR.
+
+## Testing (no Xcode, so no XCTest: checks are executables)
+```sh
+python3 scripts/validate_fixtures.py                 # fixture schema
+cd apps/macos && swift run SealFixtureCheck          # SealCore against spec/fixtures
+cd apps/macos && swift run -c release SealStoreCheck # store, smart views, perf budgets
+cd apps/macos && swift run SealApp --demo --selftest # app, editor, window shell (must exit 0)
+cd apps/macos && SEAL_DRIVE=all swift run SealApp --demo --drive /tmp/out   # types into the real window, saves screenshots
+cd server && gofmt -l . && go vet ./... && go test -race ./...
+```
+- Every bug fix adds a check that fails without the fix. Behaviour defined in `spec/` gets a fixture.
+- UI changes: run `--drive` or `--snapshot` and look at the image before calling it done.
+
+## Workflow
+- Read the relevant `spec/RULES.md` section and target before editing.
+- Keep commits focused: conventional subject (`feat(editor): …`, `fix(server): …`), body of two
+  lines or fewer, no co-author trailers. Commit only when asked.
+- `docs/` is local-only (gitignored); do not commit it. `.cide_bin` is not ours.
+- Never commit secrets, `.env`, databases, or `.build/`.

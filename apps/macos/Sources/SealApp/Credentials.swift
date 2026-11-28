@@ -30,9 +30,11 @@ final class KeychainCredentialStore: CredentialStore {
     init(service: String = "dev.seal.app") { self.service = service }
 
     private var identity: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: account]
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
     }
 
     func load() -> Credentials? {
@@ -40,7 +42,9 @@ final class KeychainCredentialStore: CredentialStore {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else {
+            return nil
+        }
         return try? JSONDecoder().decode(Credentials.self, from: data)
     }
 

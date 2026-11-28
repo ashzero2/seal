@@ -24,8 +24,9 @@ public struct TextEdit: Equatable, Sendable {
 public enum TextFormat {
     public static func edit(for command: FormatCommand, in text: String, selection: NSRange) -> TextEdit? {
         let ns = text as NSString
-        let sel = NSRange(location: min(selection.location, ns.length),
-                          length: min(selection.length, ns.length - min(selection.location, ns.length)))
+        let sel = NSRange(
+            location: min(selection.location, ns.length),
+            length: min(selection.length, ns.length - min(selection.location, ns.length)))
         switch command {
         case .bold: return wrap(ns, sel, marker: "**", runChar: "*", level: 2)
         case .italic: return wrap(ns, sel, marker: "*", runChar: "*", level: 1)
@@ -75,7 +76,9 @@ public enum TextFormat {
     /// `runChar`/`level` handle `*`: bold is two stars, italic one, and both nest (`***x***`). A
     /// selection is "already bold" if it has at least two stars on each side, "already italic" if
     /// it has an odd number (so `**x**` is bold but not italic, and italicising it adds a star).
-    private static func wrap(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character? = nil, level: Int = 0) -> TextEdit? {
+    private static func wrap(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character? = nil, level: Int = 0)
+        -> TextEdit?
+    {
         if sel.length > 0, ns.substring(with: sel).contains(where: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
             return wrapLines(ns, sel, marker: marker, runChar: runChar, level: level)
         }
@@ -89,7 +92,8 @@ public enum TextFormat {
                 target = word
             } else {
                 // No word under the caret: insert an empty pair and leave the caret between.
-                return TextEdit(range: sel, replacement: marker + marker, selection: NSRange(location: sel.location + m, length: 0))
+                return TextEdit(
+                    range: sel, replacement: marker + marker, selection: NSRange(location: sel.location + m, length: 0))
             }
         }
 
@@ -99,10 +103,10 @@ public enum TextFormat {
             let before = run(ns, of: c, before: target.location)
             let after = run(ns, of: c, from: target.location + target.length)
             let n = min(before, after)
-            if level == 2 { wrappedOutside = n >= 2 ? 2 : 0 }
-            else { wrappedOutside = (n >= 1 && n % 2 == 1) ? 1 : 0 }
+            if level == 2 { wrappedOutside = n >= 2 ? 2 : 0 } else { wrappedOutside = (n >= 1 && n % 2 == 1) ? 1 : 0 }
         } else {
-            let before = target.location >= m ? ns.substring(with: NSRange(location: target.location - m, length: m)) : ""
+            let before =
+                target.location >= m ? ns.substring(with: NSRange(location: target.location - m, length: m)) : ""
             let afterStart = target.location + target.length
             let after = afterStart + m <= ns.length ? ns.substring(with: NSRange(location: afterStart, length: m)) : ""
             wrappedOutside = (before == marker && after == marker) ? m : 0
@@ -110,7 +114,8 @@ public enum TextFormat {
         if wrappedOutside > 0 {
             let outer = NSRange(location: target.location - wrappedOutside, length: target.length + 2 * wrappedOutside)
             let inner = ns.substring(with: target)
-            let selection = caret
+            let selection =
+                caret
                 ? NSRange(location: max(outer.location, sel.location - wrappedOutside), length: 0)
                 : NSRange(location: outer.location, length: target.length)
             return TextEdit(range: outer, replacement: inner, selection: selection)
@@ -131,12 +136,15 @@ public enum TextFormat {
             }
             if strip > 0 {
                 let inner = String(s.dropFirst(strip).dropLast(strip))
-                return TextEdit(range: target, replacement: inner, selection: NSRange(location: target.location, length: inner.utf16.count))
+                return TextEdit(
+                    range: target, replacement: inner,
+                    selection: NSRange(location: target.location, length: inner.utf16.count))
             }
         }
 
         let inner = ns.substring(with: target)
-        let selection = caret
+        let selection =
+            caret
             ? NSRange(location: sel.location + m, length: 0)
             : NSRange(location: target.location + m, length: target.length)
         return TextEdit(range: target, replacement: marker + inner + marker, selection: selection)
@@ -151,13 +159,19 @@ public enum TextFormat {
         return lo == hi ? NSRange(location: r.location, length: 0) : NSRange(location: lo, length: hi - lo)
     }
 
-    private static func wrapLines(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character?, level: Int) -> TextEdit? {
+    private static func wrapLines(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character?, level: Int)
+        -> TextEdit?
+    {
         let (range, _) = affectedLines(ns, sel)
         var segments: [NSRange] = []
         ns.enumerateSubstrings(in: range, options: [.byLines, .substringNotRequired]) { _, lineRange, _, _ in
             let line = ns.substring(with: lineRange)
-            let prefixLen = [listPrefix, quotePrefix, headingPrefix]
-                .compactMap { $0.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length))?.range.length }
+            let prefixLen =
+                [listPrefix, quotePrefix, headingPrefix]
+                .compactMap {
+                    $0.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length))?.range
+                        .length
+                }
                 .max() ?? 0
             let start = max(sel.location, lineRange.location + prefixLen)
             let end = min(sel.upperBound, lineRange.upperBound)
@@ -173,12 +187,14 @@ public enum TextFormat {
         let work = NSMutableString(string: ns.substring(with: range))
         for edit in edits.reversed() {
             guard let edit, isUnwrap(edit) == allWrapped else { continue }
-            work.replaceCharacters(in: NSRange(location: edit.range.location - range.location, length: edit.range.length),
-                                   with: edit.replacement)
+            work.replaceCharacters(
+                in: NSRange(location: edit.range.location - range.location, length: edit.range.length),
+                with: edit.replacement)
         }
         var length = work.length
         if work.hasSuffix("\r\n") { length -= 2 } else if work.hasSuffix("\n") { length -= 1 }
-        return TextEdit(range: range, replacement: work as String, selection: NSRange(location: range.location, length: length))
+        return TextEdit(
+            range: range, replacement: work as String, selection: NSRange(location: range.location, length: length))
     }
 
     // MARK: Link
@@ -198,11 +214,13 @@ public enum TextFormat {
         let looksLikeURL = s.contains("://") || s.hasPrefix("www.")
         if target.length == 0 {
             // `[](url)` with the caret in the label.
-            return TextEdit(range: target, replacement: "[](url)", selection: NSRange(location: target.location + 1, length: 0))
+            return TextEdit(
+                range: target, replacement: "[](url)", selection: NSRange(location: target.location + 1, length: 0))
         }
         if looksLikeURL {
             // A URL becomes the link target; the caret goes in the label.
-            return TextEdit(range: target, replacement: "[](\(s))", selection: NSRange(location: target.location + 1, length: 0))
+            return TextEdit(
+                range: target, replacement: "[](\(s))", selection: NSRange(location: target.location + 1, length: 0))
         }
         // Text becomes the label; "url" is selected, ready to be replaced.
         let urlStart = target.location + 1 + s.utf16.count + 2
@@ -212,8 +230,8 @@ public enum TextFormat {
     // MARK: Line-based commands
 
     private struct Line {
-        var text: String        // without the newline
-        var newline: String     // "\n", "\r\n" or ""
+        var text: String  // without the newline
+        var newline: String  // "\n", "\r\n" or ""
     }
 
     /// The whole lines touched by the selection. A selection that ends at the very start of a line
@@ -227,8 +245,11 @@ public enum TextFormat {
             var content = ns.substring(with: enclosing)
             var nl = ""
             // "\r\n" is ONE Character in Swift, so each branch removes exactly one.
-            if content.hasSuffix("\r\n") { content.removeLast(); nl = "\r\n" }
-            else if content.hasSuffix("\n") { content.removeLast(); nl = "\n" }
+            if content.hasSuffix("\r\n") {
+                content.removeLast(); nl = "\r\n"
+            } else if content.hasSuffix("\n") {
+                content.removeLast(); nl = "\n"
+            }
             lines.append(Line(text: content, newline: nl))
         }
         if lines.isEmpty { lines = [Line(text: "", newline: "")] }  // empty document
@@ -248,11 +269,14 @@ public enum TextFormat {
         }
         // Selection: cover the changed lines (without the final newline).
         let trailing = new.last?.newline.utf16.count ?? 0
-        return TextEdit(range: range, replacement: replacement, selection: NSRange(location: range.location, length: newLen - trailing))
+        return TextEdit(
+            range: range, replacement: replacement,
+            selection: NSRange(location: range.location, length: newLen - trailing))
     }
 
     private static let headingPrefix = try! NSRegularExpression(pattern: #"^#{1,6}[ \t]+"#)
-    private static let listPrefix = try! NSRegularExpression(pattern: #"^([ \t]*)(?:([-*+])|([0-9]+)\.)[ \t]+(\[[ xX]\](?:[ \t]+|$))?"#)
+    private static let listPrefix = try! NSRegularExpression(
+        pattern: #"^([ \t]*)(?:([-*+])|([0-9]+)\.)[ \t]+(\[[ xX]\](?:[ \t]+|$))?"#)
     private static let quotePrefix = try! NSRegularExpression(pattern: #"^([ \t]*)>[ \t]?"#)
 
     private static func headingLevel(_ line: String) -> Int {
@@ -262,7 +286,8 @@ public enum TextFormat {
     }
 
     private static func stripHeading(_ line: String) -> String {
-        headingPrefix.stringByReplacingMatches(in: line, range: NSRange(location: 0, length: (line as NSString).length), withTemplate: "")
+        headingPrefix.stringByReplacingMatches(
+            in: line, range: NSRange(location: 0, length: (line as NSString).length), withTemplate: "")
     }
 
     private static func heading(_ ns: NSString, _ sel: NSRange, level: Int) -> TextEdit? {
@@ -286,7 +311,9 @@ public enum TextFormat {
     /// Splits a line into indent, list kind and the text after the marker (and checkbox).
     private static func parseList(_ line: String) -> ListInfo? {
         let ns = line as NSString
-        guard let m = listPrefix.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        guard let m = listPrefix.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else {
+            return nil
+        }
         let indent = ns.substring(with: m.range(at: 1))
         let hasBox = m.range(at: 4).location != NSNotFound
         let kind: ListKind = m.range(at: 3).location != NSNotFound ? .numbered : (hasBox ? .todo : .bullet)
@@ -322,14 +349,17 @@ public enum TextFormat {
         let (range, lines) = affectedLines(ns, sel)
         let content = lines.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty || lines.count == 1 }
         let allQuoted = content.allSatisfy {
-            quotePrefix.firstMatch(in: $0.text, range: NSRange(location: 0, length: ($0.text as NSString).length)) != nil
+            quotePrefix.firstMatch(in: $0.text, range: NSRange(location: 0, length: ($0.text as NSString).length))
+                != nil
         }
         let new = lines.map { line -> Line in
             let blank = line.text.trimmingCharacters(in: .whitespaces).isEmpty
             if blank && lines.count > 1 { return line }
             let r = NSRange(location: 0, length: (line.text as NSString).length)
             if allQuoted {
-                return Line(text: quotePrefix.stringByReplacingMatches(in: line.text, range: r, withTemplate: "$1"), newline: line.newline)
+                return Line(
+                    text: quotePrefix.stringByReplacingMatches(in: line.text, range: r, withTemplate: "$1"),
+                    newline: line.newline)
             }
             return Line(text: "> " + line.text, newline: line.newline)
         }

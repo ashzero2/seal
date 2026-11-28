@@ -50,9 +50,11 @@ public enum MarkdownStyler {
     }
 
     /// `reveal` is the paragraph-local selection when the editor has focus and it touches this line.
-    public static func style(paragraph text: String, fence: FenceLine, isTitle: Bool = false,
-                             reveal: NSRange? = nil, table: TableRowContext? = nil,
-                             endsQuote: Bool = true) -> NSAttributedString {
+    public static func style(
+        paragraph text: String, fence: FenceLine, isTitle: Bool = false,
+        reveal: NSRange? = nil, table: TableRowContext? = nil,
+        endsQuote: Bool = true
+    ) -> NSAttributedString {
         let ns = text as NSString
         var lineLen = ns.length
         while lineLen > 0, [10, 13].contains(ns.character(at: lineLen - 1)) { lineLen -= 1 }
@@ -80,7 +82,8 @@ public enum MarkdownStyler {
             guard end > from else { return }
             let used = width(NSRange(location: from, length: end - from))
             let existing = out.attribute(.kern, at: kernAt, effectiveRange: nil) as? CGFloat ?? 0
-            out.addAttribute(.kern, value: existing + max(0, Theme.listOffset - used), range: NSRange(location: kernAt, length: 1))
+            out.addAttribute(
+                .kern, value: existing + max(0, Theme.listOffset - used), range: NSRange(location: kernAt, length: 1))
         }
 
         var baseSize = Theme.bodySize
@@ -102,19 +105,23 @@ public enum MarkdownStyler {
             }
             // No paragraph spacing so stacked quote lines share one bar; the gap moves into lineSpacing.
             let indent = CGFloat(depth) * Theme.quoteIndent
-            let quoteStyle = Theme.paragraphStyle(first: indent, head: indent, after: endsQuote ? Theme.paragraphGap : 0,
-                                                  lineSpacing: Theme.blockLineSpacing)
+            let quoteStyle = Theme.paragraphStyle(
+                first: indent, head: indent, after: endsQuote ? Theme.paragraphGap : 0,
+                lineSpacing: Theme.blockLineSpacing)
             out.addAttributes([.sealQuote: depth, .paragraphStyle: quoteStyle], range: lineRange)
-            out.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor,
-                             range: NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound))
-            applyInline(to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
+            out.addAttribute(
+                .foregroundColor, value: NSColor.secondaryLabelColor,
+                range: NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound))
+            applyInline(
+                to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
             return out
         } else if let m = listPrefix.firstMatch(in: line, range: lineRange) {
             let indent = m.range(at: 1), marker = m.range(at: 2), box = m.range(at: 3)
             let columns = ns.substring(with: indent).reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }
             let level = min(Theme.maxListLevel, columns / 2)
             let x = CGFloat(level) * Theme.listIndent
-            out.addAttribute(.paragraphStyle, value: Theme.paragraphStyle(first: x, head: x + Theme.listOffset), range: lineRange)
+            out.addAttribute(
+                .paragraphStyle, value: Theme.paragraphStyle(first: x, head: x + Theme.listOffset), range: lineRange)
             hide(indent)  // indentation is drawn by the paragraph style, not by the spaces
 
             let markerText = ns.substring(with: marker)
@@ -130,43 +137,52 @@ public enum MarkdownStyler {
                 padListPrefix(from: box.location, to: box.upperBound, kernAt: box.location + 2)  // on "]"
                 if checked {
                     let rest = NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound)
-                    out.addAttributes([
-                        .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                        .foregroundColor: NSColor.secondaryLabelColor,
-                    ], range: rest)
+                    out.addAttributes(
+                        [
+                            .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                            .foregroundColor: NSColor.secondaryLabelColor,
+                        ], range: rest)
                 }
             } else if !ordered {
                 out.addAttributes([.foregroundColor: NSColor.clear, .sealBullet: level % 3], range: marker)
                 padListPrefix(from: marker.location, to: afterMarker.upperBound, kernAt: marker.upperBound - 1)
             } else {
                 out.addAttributes([.foregroundColor: Theme.accent, .font: Theme.font(bold: true)], range: marker)
-                let used = (ns.substring(with: marker) as NSString).size(withAttributes: [.font: Theme.font(bold: true)]).width
+                let used =
+                    (ns.substring(with: marker) as NSString).size(withAttributes: [.font: Theme.font(bold: true)]).width
                     + width(afterMarker)
-                out.addAttribute(.kern, value: max(0, Theme.listOffset - used), range: NSRange(location: marker.upperBound - 1, length: 1))
+                out.addAttribute(
+                    .kern, value: max(0, Theme.listOffset - used),
+                    range: NSRange(location: marker.upperBound - 1, length: 1))
             }
-            applyInline(to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
+            applyInline(
+                to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
             return out
         } else if let m = heading.firstMatch(in: line, range: lineRange) {
             let level = m.range(at: 1).length
             baseSize = isTitle ? Theme.titleSize : Theme.headingSizes[level - 1]
-            out.addAttributes([
-                .font: Theme.font(size: baseSize, bold: true),
-                .paragraphStyle: Theme.paragraphStyle(
-                    before: isTitle ? 0 : Theme.headingSpaceBefore(level: level), after: isTitle ? 14 : 8, lineSpacing: 3),
-            ], range: lineRange)
+            out.addAttributes(
+                [
+                    .font: Theme.font(size: baseSize, bold: true),
+                    .paragraphStyle: Theme.paragraphStyle(
+                        before: isTitle ? 0 : Theme.headingSpaceBefore(level: level), after: isTitle ? 14 : 8,
+                        lineSpacing: 3),
+                ], range: lineRange)
             if reveal != nil {
                 out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
             } else {
                 hide(m.range)  // "## " and the space after it
             }
-            applyInline(to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
+            applyInline(
+                to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
             return out
         } else if isTitle {
             baseSize = Theme.titleSize
-            out.addAttributes([
-                .font: Theme.font(size: baseSize, bold: true),
-                .paragraphStyle: Theme.paragraphStyle(after: 14, lineSpacing: 3),
-            ], range: lineRange)
+            out.addAttributes(
+                [
+                    .font: Theme.font(size: baseSize, bold: true),
+                    .paragraphStyle: Theme.paragraphStyle(after: 14, lineSpacing: 3),
+                ], range: lineRange)
         }
 
         applyInline(to: out, line: line, from: 0, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
@@ -175,37 +191,46 @@ public enum MarkdownStyler {
 
     // MARK: Code blocks
 
-    private static func styleCode(_ out: NSMutableAttributedString, lineRange: NSRange, fence: FenceLine, reveal: NSRange?) {
+    private static func styleCode(
+        _ out: NSMutableAttributedString, lineRange: NSRange, fence: FenceLine, reveal: NSRange?
+    ) {
         let position: CodeBlockPosition = fence == .open ? .first : (fence == .close ? .last : .middle)
         let isMarker = fence == .open || fence == .close
         let style = Theme.paragraphStyle(
             first: 16, head: 16, before: position == .first ? 10 : 0, after: position == .last ? 10 : 0, lineSpacing: 4)
-        out.addAttributes([
-            .font: Theme.font(mono: true),
-            .foregroundColor: isMarker ? Theme.dim : NSColor.labelColor,
-            .sealCodeBlock: position.rawValue,
-            .paragraphStyle: style,
-        ], range: lineRange)
+        out.addAttributes(
+            [
+                .font: Theme.font(mono: true),
+                .foregroundColor: isMarker ? Theme.dim : NSColor.labelColor,
+                .sealCodeBlock: position.rawValue,
+                .paragraphStyle: style,
+            ], range: lineRange)
         if isMarker && reveal == nil {
             // Off the caret a fence line collapses into the block's top or bottom padding.
             let m = style.mutableCopy() as! NSMutableParagraphStyle
             m.minimumLineHeight = 10
             m.maximumLineHeight = 10
             m.lineSpacing = 0
-            out.addAttributes([.foregroundColor: NSColor.clear, .font: Theme.font(size: 8, mono: true), .paragraphStyle: m],
-                              range: NSRange(location: 0, length: out.length))
+            out.addAttributes(
+                [.foregroundColor: NSColor.clear, .font: Theme.font(size: 8, mono: true), .paragraphStyle: m],
+                range: NSRange(location: 0, length: out.length))
         }
     }
 
     // MARK: Tables
 
-    private static func styleTableRow(_ out: NSMutableAttributedString, line: String, lineRange: NSRange,
-                                      table: TableRowContext, reveal: NSRange?) {
+    private static func styleTableRow(
+        _ out: NSMutableAttributedString, line: String, lineRange: NSRange,
+        table: TableRowContext, reveal: NSRange?
+    ) {
         let ns = line as NSString
         out.addAttribute(.sealTableRow, value: table, range: lineRange)
-        out.addAttribute(.paragraphStyle, value: Theme.paragraphStyle(first: Theme.tableCellPad, head: Theme.tableCellPad,
-                                                                      after: 0, lineSpacing: Theme.tableRowSpacing),
-                         range: lineRange)
+        out.addAttribute(
+            .paragraphStyle,
+            value: Theme.paragraphStyle(
+                first: Theme.tableCellPad, head: Theme.tableCellPad,
+                after: 0, lineSpacing: Theme.tableRowSpacing),
+            range: lineRange)
         if table.kind == .delimiter {
             if reveal != nil {
                 out.addAttribute(.foregroundColor, value: Theme.dim, range: lineRange)
@@ -213,7 +238,8 @@ public enum MarkdownStyler {
                 let p = NSMutableParagraphStyle()
                 p.minimumLineHeight = 2
                 p.maximumLineHeight = 2
-                out.addAttributes([.foregroundColor: NSColor.clear, .font: Theme.font(size: 1), .paragraphStyle: p], range: lineRange)
+                out.addAttributes(
+                    [.foregroundColor: NSColor.clear, .font: Theme.font(size: 1), .paragraphStyle: p], range: lineRange)
             }
             return
         }
@@ -280,7 +306,9 @@ public enum MarkdownStyler {
                             while e < u.count, u[e] == 0x60 { e += 1 }
                             if e - k == run { close = k; break }
                             k = e
-                        } else { k += 1 }
+                        } else {
+                            k += 1
+                        }
                     }
                     if let close, close > end {
                         let span = NSRange(location: i, length: close + run - i)
@@ -297,7 +325,8 @@ public enum MarkdownStyler {
         }
 
         static func isASCIIPunct(_ c: unichar) -> Bool {
-            (0x21...0x2F).contains(c) || (0x3A...0x40).contains(c) || (0x5B...0x60).contains(c) || (0x7B...0x7E).contains(c)
+            (0x21...0x2F).contains(c) || (0x3A...0x40).contains(c) || (0x5B...0x60).contains(c)
+                || (0x7B...0x7E).contains(c)
         }
 
         func isMasked(_ i: Int) -> Bool { i >= 0 && i < masked.count && masked[i] }
@@ -313,8 +342,10 @@ public enum MarkdownStyler {
         }
     }
 
-    private static func applyInline(to out: NSMutableAttributedString, line: String, from start: Int, lineRange: NSRange,
-                                    baseSize: CGFloat, reveal: NSRange?) {
+    private static func applyInline(
+        to out: NSMutableAttributedString, line: String, from start: Int, lineRange: NSRange,
+        baseSize: CGFloat, reveal: NSRange?
+    ) {
         var scan = InlineScan(line)
         if start > 0 { scan.mask(NSRange(location: 0, length: start)) }
 
@@ -328,8 +359,9 @@ public enum MarkdownStyler {
             }
         }
         func markers(_ span: NSRange, _ n: Int) {
-            markers(span, open: NSRange(location: span.location, length: n),
-                    close: NSRange(location: span.upperBound - n, length: n))
+            markers(
+                span, open: NSRange(location: span.location, length: n),
+                close: NSRange(location: span.upperBound - n, length: n))
         }
         func padRun(_ r: NSRange, by pad: CGFloat) {
             func addKern(at i: Int) {
@@ -361,8 +393,11 @@ public enum MarkdownStyler {
         let searchRange = NSRange(location: start, length: lineRange.upperBound - start)
         func linkify(_ r: NSRange, _ url: String) {
             guard let target = URL(string: url) else { return }
-            out.addAttributes([.link: target, .foregroundColor: NSColor.linkColor,
-                               .underlineStyle: NSUnderlineStyle.single.rawValue], range: r)
+            out.addAttributes(
+                [
+                    .link: target, .foregroundColor: NSColor.linkColor,
+                    .underlineStyle: NSUnderlineStyle.single.rawValue,
+                ], range: r)
         }
         for m in image.matches(in: masked, range: searchRange) {
             let alt = m.range(at: 1)
@@ -438,11 +473,12 @@ public enum MarkdownStyler {
         let pad = DecorationLayoutFragment.capsulePadX
         for tag in TextRules.scanTags(inLine: scalars) {
             let lo = offsets[tag.range.lowerBound], hi = offsets[tag.range.upperBound]
-            out.addAttributes([
-                .foregroundColor: NSColor.labelColor,
-                .font: NSFont.systemFont(ofSize: min(baseSize, Theme.bodySize), weight: .medium),
-                .sealTag: true,
-            ], range: NSRange(location: lo, length: hi - lo))
+            out.addAttributes(
+                [
+                    .foregroundColor: NSColor.labelColor,
+                    .font: NSFont.systemFont(ofSize: min(baseSize, Theme.bodySize), weight: .medium),
+                    .sealTag: true,
+                ], range: NSRange(location: lo, length: hi - lo))
             let last = NSRange(location: hi - 1, length: 1)
             let ns = out.string as NSString
             if hi - lo > 2, ns.character(at: hi - 1) == 0x23, !touches(reveal, NSRange(location: lo, length: hi - lo)) {
@@ -455,7 +491,8 @@ public enum MarkdownStyler {
                 let existing = out.attribute(.kern, at: lo - 1, effectiveRange: nil) as? CGFloat ?? 0
                 out.addAttribute(.kern, value: max(existing, 0) + pad, range: NSRange(location: lo - 1, length: 1))
             } else if let style = out.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
-                      style.firstLineHeadIndent == 0, style.headIndent == 0 {
+                style.firstLineHeadIndent == 0, style.headIndent == 0
+            {
                 // Inset a line-leading tag so the capsule edge, not its text, aligns with the column.
                 let m = style.mutableCopy() as! NSMutableParagraphStyle
                 m.firstLineHeadIndent = pad
@@ -480,8 +517,8 @@ public enum MarkdownStyler {
 /// CommonMark emphasis for `*` and `_` (flanking rules, the "multiple of 3" rule) on one line.
 enum Emphasis {
     struct Span {
-        var open: NSRange      // the opening markers this span uses
-        var close: NSRange     // the closing markers
+        var open: NSRange  // the opening markers this span uses
+        var close: NSRange  // the closing markers
         var strong: Bool
         var whole: NSRange { NSRange(location: open.location, length: close.upperBound - open.location) }
         var content: NSRange { NSRange(location: open.upperBound, length: close.location - open.upperBound) }
@@ -489,8 +526,8 @@ enum Emphasis {
 
     private struct Delimiter {
         let char: unichar
-        var start: Int       // first unused marker (closers are used from the left)
-        var count: Int       // markers left
+        var start: Int  // first unused marker (closers are used from the left)
+        var count: Int  // markers left
         let original: Int
         let canOpen: Bool
         let canClose: Bool
@@ -527,7 +564,8 @@ enum Emphasis {
                 canClose = right && (!left || isPunct(after))
             }
             if canOpen || canClose {
-                stack.append(Delimiter(char: c, start: i, count: e - i, original: e - i, canOpen: canOpen, canClose: canClose))
+                stack.append(
+                    Delimiter(char: c, start: i, count: e - i, original: e - i, canOpen: canOpen, canClose: canClose))
             }
             i = e
         }
@@ -542,7 +580,8 @@ enum Emphasis {
             while oi >= 0 {
                 let o = stack[oi]
                 if o.char == closer.char, o.canOpen, o.count > 0 {
-                    let oddMatch = (o.canClose || closer.canOpen) && (o.original + closer.original) % 3 == 0
+                    let oddMatch =
+                        (o.canClose || closer.canOpen) && (o.original + closer.original) % 3 == 0
                         && !(o.original % 3 == 0 && closer.original % 3 == 0)
                     if !oddMatch { found = oi; break }
                 }

@@ -34,8 +34,10 @@ struct EditorChrome: View {
             .background(alignment: .top) {
                 VStack(spacing: 0) {
                     Color.editorBackground.frame(height: Chrome.headerHeight - 6)
-                    LinearGradient(colors: [.editorBackground, .editorBackground.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 18)
+                    LinearGradient(
+                        colors: [.editorBackground, .editorBackground.opacity(0)], startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: 18)
                 }
                 .allowsHitTesting(false)
             }
@@ -58,10 +60,14 @@ private struct TopCapsule: View {
     var body: some View {
         HStack(spacing: 2) {
             // "BIU", as in Bear: shows or hides the floating format bar.
-            Button { model.showsFormatBar.toggle() } label: {
+            Button {
+                model.showsFormatBar.toggle()
+            } label: {
                 Image(systemName: "bold.italic.underline")
                     .font(.system(size: 14))
-                    .foregroundStyle(model.showsFormatBar ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(
+                        model.showsFormatBar ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary)
+                    )
                     .frame(width: 36, height: 32)
                     .contentShape(Rectangle())
                     .background(HoverHighlight())
@@ -71,7 +77,9 @@ private struct TopCapsule: View {
             .accessibilityLabel("Format bar")
             .accessibilityValue(model.showsFormatBar ? "shown" : "hidden")
 
-            Button { model.showingInfo.toggle() } label: {
+            Button {
+                model.showingInfo.toggle()
+            } label: {
                 Image(systemName: "info.circle").font(.system(size: 14)).frame(width: 32, height: 32)
                     .background(HoverHighlight())
                     .contentShape(Rectangle())
@@ -79,7 +87,9 @@ private struct TopCapsule: View {
             .buttonStyle(.plain)
             .help("Note info")
             .accessibilityLabel("Note info")
-            .popover(isPresented: Binding(get: { model.showingInfo }, set: { model.showingInfo = $0 }), arrowEdge: .bottom) {
+            .popover(
+                isPresented: Binding(get: { model.showingInfo }, set: { model.showingInfo = $0 }), arrowEdge: .bottom
+            ) {
                 NoteInfoView()
             }
 

@@ -166,11 +166,15 @@ public final class NoteStore: Sendable {
     public func setArchived(id: String, _ archived: Bool) throws { try modify(id) { $0.archived = archived } }
 
     public func trash(id: String, now: Date = Date()) throws {
-        try modify(id) { $0.trashed = true; $0.trashedAt = now }
+        try modify(id) {
+            $0.trashed = true; $0.trashedAt = now
+        }
     }
 
     public func restore(id: String) throws {
-        try modify(id) { $0.trashed = false; $0.trashedAt = nil }
+        try modify(id) {
+            $0.trashed = false; $0.trashedAt = nil
+        }
     }
 
     /// Flag changes mark the note dirty for sync but deliberately do not bump `updatedAt`
@@ -244,7 +248,8 @@ public final class NoteStore: Sendable {
     ) throws -> [Note] {
         let startOfToday = calendar.startOfDay(for: now)
         return try dbWriter.read { db in
-            try Self.fetchNotes(db, filter: filter, search: search, sort: sort, limit: limit, startOfToday: startOfToday)
+            try Self.fetchNotes(
+                db, filter: filter, search: search, sort: sort, limit: limit, startOfToday: startOfToday)
         }
     }
 
@@ -293,7 +298,8 @@ public final class NoteStore: Sendable {
         case .all:
             return Clause(sql: visible, arguments: [])
         case .untagged:
-            return Clause(sql: visible + " AND NOT EXISTS (SELECT 1 FROM note_tag t WHERE t.note_id = note.id)", arguments: [])
+            return Clause(
+                sql: visible + " AND NOT EXISTS (SELECT 1 FROM note_tag t WHERE t.note_id = note.id)", arguments: [])
         case .todo:
             return Clause(sql: visible + " AND note.has_open_todo = 1", arguments: [])
         case .today:
@@ -306,7 +312,8 @@ public final class NoteStore: Sendable {
             return Clause(sql: "note.deleted = 0 AND note.trashed = 1", arguments: [])
         case .tag(let path):
             let key = tagKey(path)
-            let descendants = key
+            let descendants =
+                key
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "%", with: "\\%")
                 .replacingOccurrences(of: "_", with: "\\_") + "/%"
@@ -347,16 +354,18 @@ public final class NoteStore: Sendable {
 
     private static func fetchCounts(_ db: Database, startOfToday: Date) throws -> SidebarCounts {
         let live = "NOT note.trashed AND NOT note.archived"
-        let row = try Row.fetchOne(db, sql: """
-            SELECT
-              COALESCE(SUM(CASE WHEN \(live) THEN 1 ELSE 0 END), 0) AS c_all,
-              COALESCE(SUM(CASE WHEN \(live) AND NOT EXISTS (SELECT 1 FROM note_tag t WHERE t.note_id = note.id) THEN 1 ELSE 0 END), 0) AS c_untagged,
-              COALESCE(SUM(CASE WHEN \(live) AND note.has_open_todo THEN 1 ELSE 0 END), 0) AS c_todo,
-              COALESCE(SUM(CASE WHEN \(live) AND note.updated_at >= ? THEN 1 ELSE 0 END), 0) AS c_today,
-              COALESCE(SUM(CASE WHEN \(live) AND note.pinned THEN 1 ELSE 0 END), 0) AS c_pinned,
-              COALESCE(SUM(CASE WHEN note.trashed THEN 1 ELSE 0 END), 0) AS c_trash
-            FROM note WHERE note.deleted = 0
-            """, arguments: [startOfToday])
+        let row = try Row.fetchOne(
+            db,
+            sql: """
+                SELECT
+                  COALESCE(SUM(CASE WHEN \(live) THEN 1 ELSE 0 END), 0) AS c_all,
+                  COALESCE(SUM(CASE WHEN \(live) AND NOT EXISTS (SELECT 1 FROM note_tag t WHERE t.note_id = note.id) THEN 1 ELSE 0 END), 0) AS c_untagged,
+                  COALESCE(SUM(CASE WHEN \(live) AND note.has_open_todo THEN 1 ELSE 0 END), 0) AS c_todo,
+                  COALESCE(SUM(CASE WHEN \(live) AND note.updated_at >= ? THEN 1 ELSE 0 END), 0) AS c_today,
+                  COALESCE(SUM(CASE WHEN \(live) AND note.pinned THEN 1 ELSE 0 END), 0) AS c_pinned,
+                  COALESCE(SUM(CASE WHEN note.trashed THEN 1 ELSE 0 END), 0) AS c_trash
+                FROM note WHERE note.deleted = 0
+                """, arguments: [startOfToday])
         guard let row else { return SidebarCounts() }
         return SidebarCounts(
             all: row["c_all"], untagged: row["c_untagged"], todo: row["c_todo"],
@@ -374,11 +383,13 @@ public final class NoteStore: Sendable {
 
     private static func fetchTagTree(_ db: Database) throws -> [TagNode] {
         // Positional columns on a cursor: avoids allocating a Row dictionary per tag occurrence.
-        let cursor = try Row.fetchCursor(db, sql: """
-            SELECT t.path, n.rowid
-            FROM note_tag t JOIN note n ON n.id = t.note_id
-            WHERE n.deleted = 0 AND n.trashed = 0 AND n.archived = 0
-            """)
+        let cursor = try Row.fetchCursor(
+            db,
+            sql: """
+                SELECT t.path, n.rowid
+                FROM note_tag t JOIN note n ON n.id = t.note_id
+                WHERE n.deleted = 0 AND n.trashed = 0 AND n.archived = 0
+                """)
         let root = Builder(display: "")
         while let row = try cursor.next() {
             let path: String = row[0]

@@ -15,7 +15,9 @@ enum RelativeDate {
             return hours == 1 ? "1 hour ago" : "\(hours) hours ago"
         }
         // Relative to `now`, not the real clock (`Calendar.isDateInYesterday` ignores `now`).
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
             return "Yesterday"
         }
         if calendar.isDate(date, equalTo: now, toGranularity: .year) {

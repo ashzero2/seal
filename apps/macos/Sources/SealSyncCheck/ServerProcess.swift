@@ -29,7 +29,8 @@ final class ServerProcess {
         p.waitUntilExit()
         guard p.terminationStatus == 0 else {
             let msg = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            throw NSError(domain: "ServerProcess", code: 1, userInfo: [NSLocalizedDescriptionKey: "go build failed: \(msg)"])
+            throw NSError(
+                domain: "ServerProcess", code: 1, userInfo: [NSLocalizedDescriptionKey: "go build failed: \(msg)"])
         }
     }
 
@@ -50,11 +51,16 @@ final class ServerProcess {
         // Wait for /healthz.
         for _ in 0..<100 {
             if let (_, resp) = try? await URLSession.shared.data(from: url.appendingPathComponent("healthz")),
-               (resp as? HTTPURLResponse)?.statusCode == 200 { return }
+                (resp as? HTTPURLResponse)?.statusCode == 200
+            {
+                return
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         stop()
-        throw NSError(domain: "ServerProcess", code: 2, userInfo: [NSLocalizedDescriptionKey: "server did not become healthy on port \(port)"])
+        throw NSError(
+            domain: "ServerProcess", code: 2,
+            userInfo: [NSLocalizedDescriptionKey: "server did not become healthy on port \(port)"])
     }
 
     /// Graceful stop (SIGTERM), waiting for exit.

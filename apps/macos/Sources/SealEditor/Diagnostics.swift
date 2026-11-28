@@ -40,8 +40,10 @@ public enum Snapshot {
         rep.draw(in: NSRect(origin: .zero, size: size))
         composed.unlockFocus()
         guard let tiff = composed.tiffRepresentation, let out = NSBitmapImageRep(data: tiff),
-              let png = out.representation(using: .png, properties: [:]) else { return }
-        do { try png.write(to: URL(fileURLWithPath: path)); print("wrote \(path)") }
-        catch { print("snapshot failed: \(error)") }
+            let png = out.representation(using: .png, properties: [:])
+        else { return }
+        do { try png.write(to: URL(fileURLWithPath: path)); print("wrote \(path)") } catch {
+            print("snapshot failed: \(error)")
+        }
     }
 }

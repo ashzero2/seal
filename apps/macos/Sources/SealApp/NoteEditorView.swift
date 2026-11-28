@@ -84,7 +84,8 @@ struct NoteEditorView: NSViewRepresentable {
                 c.controller.textView.isEditable = false
             }
         } else if let id, !c.controller.textView.hasMarkedText(),
-                  let stored = model.note(id), !stored.deleted, stored.body != c.knownBody {
+            let stored = model.note(id), !stored.deleted, stored.body != c.knownBody
+        {
             // The store changed this note outside the editor (a sync merged a remote edit).
             // Reading the store, not the list, avoids adopting a stale delivery. Skipped during
             // IME composition so we never disturb text being entered.

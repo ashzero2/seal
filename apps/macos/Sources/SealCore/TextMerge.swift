@@ -35,7 +35,7 @@ public enum TextMerge {
         guard o.ids.count + max(a.ids.count, b.ids.count) <= 400_000 else { return nil }
 
         guard let hunksA = diff(o.ids, a.ids, maxEdits: maxEdits),
-              let hunksB = diff(o.ids, b.ids, maxEdits: maxEdits)
+            let hunksB = diff(o.ids, b.ids, maxEdits: maxEdits)
         else { return nil }
 
         var out: [Substring] = []
@@ -116,7 +116,9 @@ public enum TextMerge {
         var nLo: Int, nHi: Int
     }
 
-    private static func apply(_ hunks: [Hunk], to base: [Substring], in range: Range<Int>, replacement new: [Substring]) -> [Substring] {
+    private static func apply(_ hunks: [Hunk], to base: [Substring], in range: Range<Int>, replacement new: [Substring])
+        -> [Substring]
+    {
         var out: [Substring] = []
         var pos = range.lowerBound
         for h in hunks {
@@ -137,7 +139,9 @@ public enum TextMerge {
         var prefix = 0
         while prefix < o.count, prefix < n.count, o[prefix] == n[prefix] { prefix += 1 }
         var suffix = 0
-        while suffix < o.count - prefix, suffix < n.count - prefix, o[o.count - 1 - suffix] == n[n.count - 1 - suffix] { suffix += 1 }
+        while suffix < o.count - prefix, suffix < n.count - prefix, o[o.count - 1 - suffix] == n[n.count - 1 - suffix] {
+            suffix += 1
+        }
         let a = Array(o[prefix..<(o.count - suffix)])
         let b = Array(n[prefix..<(n.count - suffix)])
 

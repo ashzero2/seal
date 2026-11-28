@@ -143,7 +143,9 @@ final class AppModel {
         default: s.font = .system
         }
         if d.object(forKey: Keys.size) != nil { s.size = min(28, max(12, CGFloat(d.double(forKey: Keys.size)))) }
-        if d.object(forKey: Keys.width) != nil { s.lineWidth = min(1200, max(480, CGFloat(d.double(forKey: Keys.width)))) }
+        if d.object(forKey: Keys.width) != nil {
+            s.lineWidth = min(1200, max(480, CGFloat(d.double(forKey: Keys.width))))
+        }
         return s
     }
 
@@ -202,25 +204,36 @@ final class AppModel {
         var rows: [SidebarRow] = []
 
         let notesOpen = isExpanded("notes", default: true)
-        rows.append(SidebarRow(id: "notes", item: .all, title: "Notes", symbol: "doc.text", depth: 0,
-                               hasChildren: true, isExpanded: notesOpen, count: count(counts.all)))
+        rows.append(
+            SidebarRow(
+                id: "notes", item: .all, title: "Notes", symbol: "doc.text", depth: 0,
+                hasChildren: true, isExpanded: notesOpen, count: count(counts.all)))
         if notesOpen {
-            for (item, n) in [(SidebarItem.untagged, counts.untagged), (.todo, counts.todo), (.today, counts.today), (.pinned, counts.pinned)] {
-                rows.append(SidebarRow(id: item.title, item: item, title: item.title, symbol: item.symbol, depth: 1,
-                                       hasChildren: false, isExpanded: false, count: count(n)))
+            for (item, n) in [
+                (SidebarItem.untagged, counts.untagged), (.todo, counts.todo), (.today, counts.today),
+                (.pinned, counts.pinned),
+            ] {
+                rows.append(
+                    SidebarRow(
+                        id: item.title, item: item, title: item.title, symbol: item.symbol, depth: 1,
+                        hasChildren: false, isExpanded: false, count: count(n)))
             }
         }
-        rows.append(SidebarRow(id: "trash", item: .trash, title: "Trash", symbol: "trash", depth: 0,
-                               hasChildren: false, isExpanded: false, count: count(counts.trash)))
+        rows.append(
+            SidebarRow(
+                id: "trash", item: .trash, title: "Trash", symbol: "trash", depth: 0,
+                hasChildren: false, isExpanded: false, count: count(counts.trash)))
 
         var first = true
         func walk(_ nodes: [TagNode], depth: Int) {
             for node in nodes {
                 let id = "tag:" + node.id
                 let open = isExpanded(id, default: depth == 0)
-                rows.append(SidebarRow(id: id, item: .tag(node.id), title: node.name, symbol: "number", depth: depth,
-                                       hasChildren: !node.children.isEmpty, isExpanded: open, count: count(node.count),
-                                       startsSection: first))
+                rows.append(
+                    SidebarRow(
+                        id: id, item: .tag(node.id), title: node.name, symbol: "number", depth: depth,
+                        hasChildren: !node.children.isEmpty, isExpanded: open, count: count(node.count),
+                        startsSection: first))
                 first = false
                 if open { walk(node.children, depth: depth + 1) }
             }
@@ -324,7 +337,9 @@ final class AppModel {
     func commitEdit(_ id: String, base: String, text: String) -> EditOutcome {
         let outcome = (try? store.commitEdit(id: id, base: base, text: text)) ?? .saved
         if case .conflicted = outcome {
-            sync.post("A sync changed this note while you were typing. Your text was saved as a “Conflicted copy”.", showsConflicts: true)
+            sync.post(
+                "A sync changed this note while you were typing. Your text was saved as a “Conflicted copy”.",
+                showsConflicts: true)
         }
         sync.noteChanged()
         return outcome
@@ -372,12 +387,15 @@ final class AppModel {
 
     private func startSidebarObservers() {
         let store = self.store
-        sideTasks.append(Task { [weak self] in
-            do { for try await c in store.observeCounts().values(in: store.dbWriter) { self?.counts = c } } catch {}
-        })
-        sideTasks.append(Task { [weak self] in
-            do { for try await t in store.observeTagTree().values(in: store.dbWriter) { self?.tagTree = t } } catch {}
-        })
+        sideTasks.append(
+            Task { [weak self] in
+                do { for try await c in store.observeCounts().values(in: store.dbWriter) { self?.counts = c } } catch {}
+            })
+        sideTasks.append(
+            Task { [weak self] in
+                do { for try await t in store.observeTagTree().values(in: store.dbWriter) { self?.tagTree = t } } catch
+                {}
+            })
     }
 
     private func restartListObservation() {

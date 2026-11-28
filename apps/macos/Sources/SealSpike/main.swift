@@ -70,7 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 Bench.run(controller: controller, window: window)
                 // Queued after anything `run` deferred (FIFO), so deferred fence invalidation has run.
-                DispatchQueue.main.async { Bench.deferred?(); exit(0) }
+                DispatchQueue.main.async {
+                    Bench.deferred?(); exit(0)
+                }
             }
         } else if let path = options.snapshot {
             // Let the first layout/display pass happen, then capture.
@@ -90,27 +92,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let menu = NSMenu(title: title); item.submenu = menu
             items.forEach(menu.addItem)
         }
-        func item(_ title: String, _ action: Selector?, _ key: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        func item(_ title: String, _ action: Selector?, _ key: String, _ mods: NSEvent.ModifierFlags = .command)
+            -> NSMenuItem
+        {
             let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
             i.keyEquivalentModifierMask = mods
             return i
         }
         add("Seal Spike", [item("Quit Seal Spike", #selector(NSApplication.terminate(_:)), "q")])
-        add("Edit", [
-            item("Undo", Selector(("undo:")), "z"),
-            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
-            .separator(),
-            item("Cut", #selector(NSText.cut(_:)), "x"),
-            item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Select All", #selector(NSText.selectAll(_:)), "a"),
-            .separator(),
-            {
-                let i = item("Find…", #selector(NSResponder.performTextFinderAction(_:)), "f")
-                i.tag = NSTextFinder.Action.showFindInterface.rawValue
-                return i
-            }(),
-        ])
+        add(
+            "Edit",
+            [
+                item("Undo", Selector(("undo:")), "z"),
+                item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+                .separator(),
+                item("Cut", #selector(NSText.cut(_:)), "x"),
+                item("Copy", #selector(NSText.copy(_:)), "c"),
+                item("Paste", #selector(NSText.paste(_:)), "v"),
+                item("Select All", #selector(NSText.selectAll(_:)), "a"),
+                .separator(),
+                {
+                    let i = item("Find…", #selector(NSResponder.performTextFinderAction(_:)), "f")
+                    i.tag = NSTextFinder.Action.showFindInterface.rawValue
+                    return i
+                }(),
+            ])
         return main
     }
 }

@@ -35,8 +35,12 @@ func run() throws {
     // MARK: Smart views, tags, search
 
     let store = try NoteStore.inMemory()
-    func note(_ body: String, updated: Date? = nil, pinned: Bool = false, archived: Bool = false, trashed: Bool = false) -> Note {
-        Note(body: body, pinned: pinned, archived: archived, trashed: trashed, createdAt: updated ?? now, updatedAt: updated ?? now)
+    func note(_ body: String, updated: Date? = nil, pinned: Bool = false, archived: Bool = false, trashed: Bool = false)
+        -> Note
+    {
+        Note(
+            body: body, pinned: pinned, archived: archived, trashed: trashed, createdAt: updated ?? now,
+            updatedAt: updated ?? now)
     }
     let n1 = note("# Alpha\n\n#work/projects/seal ship it\n- [ ] write tests")
     let n2 = note("Beta\n#work/inbox and #Work")
@@ -54,14 +58,16 @@ func run() throws {
     func list(_ f: NoteFilter, _ search: String? = nil) throws -> Set<String> {
         titles(try store.notes(in: f, search: search, now: now, calendar: utc))
     }
-    expectEqual(try list(.all), ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Theta"], "all excludes trashed and archived")
+    expectEqual(
+        try list(.all), ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Theta"], "all excludes trashed and archived")
     expectEqual(try list(.untagged), ["Gamma", "Theta"], "untagged")
     expectEqual(try list(.todo), ["Alpha"], "todo")
     expectEqual(try list(.today), ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"], "today")
     expectEqual(try list(.pinned), ["Epsilon"], "pinned")
     expectEqual(try list(.trash), ["Zeta"], "trash")
     expectEqual(try list(.archive), ["Eta"], "archive")
-    expectEqual(try list(.tag("work")), ["Alpha", "Beta"], "tag includes descendants, excludes workshop/trashed/archived")
+    expectEqual(
+        try list(.tag("work")), ["Alpha", "Beta"], "tag includes descendants, excludes workshop/trashed/archived")
     expectEqual(try list(.tag("Work/Projects")), ["Alpha"], "tag filter is case-insensitive")
     expectEqual(try list(.tag("work/inbox")), ["Beta"], "nested tag")
     expectEqual(try list(.tag("workshop")), ["Delta"], "prefix-sibling tag")
@@ -74,7 +80,9 @@ func run() throws {
         expectEqual(work.count, 2, "work count = distinct live notes incl. descendants")
         expectEqual(work.children.map(\.id), ["work/inbox", "work/projects"], "work children")
         expectEqual(work.children.last?.children.map(\.id) ?? [], ["work/projects/seal"], "deeply nested tag")
-    } else { expect(false, "work node missing") }
+    } else {
+        expect(false, "work node missing")
+    }
 
     expectEqual(try list(.all, "alpha"), ["Alpha"], "search whole word")
     expectEqual(try list(.all, "alp"), ["Alpha"], "search prefix")
@@ -126,7 +134,9 @@ func run() throws {
     expectEqual(try store.dirtyNotes().count, 7 - 1, "dirty notes (8 inserted - 1 deleted - 1 synced)")
     try store.deleteForever(id: n5.id)
     let tomb = try store.note(id: n5.id)
-    expect(tomb?.deleted == true && tomb?.body == "" && tomb?.dirty == true && tomb?.rev == 3, "synced note becomes a tombstone")
+    expect(
+        tomb?.deleted == true && tomb?.body == "" && tomb?.dirty == true && tomb?.rev == 3,
+        "synced note becomes a tombstone")
     expect(tomb?.baseBody == n5.body, "tombstone keeps base body for the push")
     expectEqual(try rows("SELECT COUNT(*) FROM note_tag WHERE note_id = ?", n5.id), 0, "tombstone has no tags")
     expectEqual(try list(.all, "epsilon"), [], "tombstone not searchable")
@@ -170,8 +180,12 @@ func run() throws {
 
 func syncRules() throws {
     func fresh() throws -> NoteStore { try NoteStore.inMemory() }
-    func remote(_ id: String, _ body: String, rev: Int, deleted: Bool = false, pinned: Bool = false, trashed: Bool = false) -> RemoteNote {
-        RemoteNote(id: id, body: body, pinned: pinned, trashed: trashed, deleted: deleted, createdAt: now, updatedAt: now.addingTimeInterval(Double(rev)), rev: rev)
+    func remote(
+        _ id: String, _ body: String, rev: Int, deleted: Bool = false, pinned: Bool = false, trashed: Bool = false
+    ) -> RemoteNote {
+        RemoteNote(
+            id: id, body: body, pinned: pinned, trashed: trashed, deleted: deleted, createdAt: now,
+            updatedAt: now.addingTimeInterval(Double(rev)), rev: rev)
     }
     /// A note that is in sync with the server at rev 1.
     func synced(_ s: NoteStore, _ id: String, _ body: String) throws {
@@ -193,7 +207,10 @@ func syncRules() throws {
         expectEqual(try s.tagTree().map(\.id), ["sync"], "tags derived for a remote note")
         expectEqual(try s.notes(search: "ship").count, 1, "remote note is searchable")
         expectEqual(try s.syncCursor(), "c1", "cursor stored with the page")
-        expectEqual(try s.applyRemote([remote("bbbbbbbb-0000-4000-8000-000000000002", "x", rev: 1, deleted: true)], cursor: "c2").skipped, 1, "delete for an unknown note is skipped")
+        expectEqual(
+            try s.applyRemote(
+                [remote("bbbbbbbb-0000-4000-8000-000000000002", "x", rev: 1, deleted: true)], cursor: "c2"
+            ).skipped, 1, "delete for an unknown note is skipped")
         expectEqual(try s.syncCursor(), "c2", "cursor advances even when everything is skipped")
     }
 
@@ -203,10 +220,14 @@ func syncRules() throws {
         try synced(s, id, "old")
         expectEqual(try s.applyRemote([remote(id, "new", rev: 2)], cursor: nil).replaced, 1, "clean local replaced")
         expectEqual(try s.note(id: id)?.body, "new", "body replaced")
-        expectEqual(try s.applyRemote([remote(id, "ancient", rev: 1)], cursor: nil).skipped, 1, "stale delivery skipped")
-        expectEqual(try s.applyRemote([remote(id, "new", rev: 2)], cursor: nil).skipped, 1, "duplicate delivery skipped")
+        expectEqual(
+            try s.applyRemote([remote(id, "ancient", rev: 1)], cursor: nil).skipped, 1, "stale delivery skipped")
+        expectEqual(
+            try s.applyRemote([remote(id, "new", rev: 2)], cursor: nil).skipped, 1, "duplicate delivery skipped")
         expectEqual(try s.note(id: id)?.body, "new", "stale delivery did not overwrite")
-        expectEqual(try s.applyRemote([remote(id, "", rev: 3, deleted: true)], cursor: nil).removed, 1, "remote delete removes a clean note")
+        expectEqual(
+            try s.applyRemote([remote(id, "", rev: 3, deleted: true)], cursor: nil).removed, 1,
+            "remote delete removes a clean note")
         expect(try s.note(id: id) == nil, "row is gone")
     }
 
@@ -219,7 +240,9 @@ func syncRules() throws {
         let n = try s.note(id: id)!
         expectEqual(r.merged, 1, "merged report")
         expectEqual(n.body, "The quick red fox jumps\n#base #localtag", "both edits are present")
-        expect(n.dirty && n.rev == 2 && n.baseBody == "The quick brown fox jumps\n#base", "merged note is dirty, rev=remote, base=remote body")
+        expect(
+            n.dirty && n.rev == 2 && n.baseBody == "The quick brown fox jumps\n#base",
+            "merged note is dirty, rev=remote, base=remote body")
         expectEqual(Set(try s.tagTree().map(\.id)), ["base", "localtag"], "tags re-derived from the merged body")
         expect(r.conflictedCopies.isEmpty, "no conflicted copy for a clean merge")
     }
@@ -245,7 +268,9 @@ func syncRules() throws {
         expect(!n.dirty && n.rev == 2, "the original note is clean again")
         expectEqual(r.conflictedCopies.count, 1, "one conflicted copy")
         let copy = try s.note(id: r.conflictedCopies[0])!
-        expect(copy.body.hasPrefix("# Conflicted copy: Plan\n\n") && copy.body.contains("ship on monday #local"), "copy preserves the local text: \(copy.body.debugDescription)")
+        expect(
+            copy.body.hasPrefix("# Conflicted copy: Plan\n\n") && copy.body.contains("ship on monday #local"),
+            "copy preserves the local text: \(copy.body.debugDescription)")
         expect(copy.dirty && copy.rev == 0 && copy.id != id, "copy is a new, unsynced note")
         expectEqual(try s.notes(in: .tag("local")).count, 1, "copy keeps the local tags")
     }
@@ -258,7 +283,9 @@ func syncRules() throws {
         let r = try s.applyRemote([remote(id, "", rev: 2, deleted: true)], cursor: nil)
         let n = try s.note(id: id)!
         expectEqual(r.keptLocalOverDelete, 1, "edit kept over remote delete")
-        expect(n.body == "keep me, edited" && n.dirty && n.rev == 2 && !n.deleted, "re-based on the tombstone, ready to resurrect")
+        expect(
+            n.body == "keep me, edited" && n.dirty && n.rev == 2 && !n.deleted,
+            "re-based on the tombstone, ready to resurrect")
 
         let s2 = try fresh()
         try synced(s2, id, "mine")
@@ -271,7 +298,9 @@ func syncRules() throws {
         let s3 = try fresh()
         try synced(s3, id, "x")
         try s3.deleteForever(id: id)
-        expectEqual(try s3.applyRemote([remote(id, "", rev: 2, deleted: true)], cursor: nil).removed, 1, "both sides deleted: converged")
+        expectEqual(
+            try s3.applyRemote([remote(id, "", rev: 2, deleted: true)], cursor: nil).removed, 1,
+            "both sides deleted: converged")
         expect(try s3.note(id: id) == nil, "tombstone dropped once the server agrees")
     }
 
@@ -302,7 +331,9 @@ func syncRules() throws {
         try s.updateBody(id: id, "v4 typed during the request")
         try s.recordPushed(sent: inFlight, serverRev: 3)
         let m = try s.note(id: id)!
-        expect(m.dirty && m.body == "v4 typed during the request" && m.rev == 3 && m.baseBody == "v3", "in-flight edit is not lost or marked clean")
+        expect(
+            m.dirty && m.body == "v4 typed during the request" && m.rev == 3 && m.baseBody == "v3",
+            "in-flight edit is not lost or marked clean")
 
         // Tombstone acknowledged: row removed. Tombstones are pushed like any change.
         try s.deleteForever(id: id)
@@ -316,39 +347,50 @@ func syncRules() throws {
         // Plain save: the store still has the body the editor started from.
         let s = try fresh()
         try synced(s, id, "The plan: ship friday, then rest")
-        expectEqual(try s.commitEdit(id: id, base: "The plan: ship friday, then rest", text: "The plan: ship friday, then relax"), .saved, "plain save")
+        expectEqual(
+            try s.commitEdit(
+                id: id, base: "The plan: ship friday, then rest", text: "The plan: ship friday, then relax"), .saved,
+            "plain save")
         expectEqual(try s.note(id: id)?.body, "The plan: ship friday, then relax", "saved as typed")
 
         // A pull merged a remote edit into the store while the user kept typing in an editor that
         // never saw it. Without the compare-and-swap the next keystroke would erase the remote edit.
         let s2 = try fresh()
         try synced(s2, id, "The plan: ship friday, then rest")
-        try s2.updateBody(id: id, "The plan: ship friday, then rest\nlocal line")          // local edit, dirty
+        try s2.updateBody(id: id, "The plan: ship friday, then rest\nlocal line")  // local edit, dirty
         try s2.applyRemote([remote(id, "The plan: ship thursday, then rest", rev: 2)], cursor: nil)  // sync merges
         let afterSync = try s2.note(id: id)!.body
         expectEqual(afterSync, "The plan: ship thursday, then rest\nlocal line", "sync merged the remote edit")
         // The editor still shows its own text (base + keystrokes) and saves it:
-        let outcome = try s2.commitEdit(id: id, base: "The plan: ship friday, then rest\nlocal line",
-                                        text: "The plan: ship friday, then rest\nlocal line, typed more")
-        expectEqual(outcome, .merged(body: "The plan: ship thursday, then rest\nlocal line, typed more"), "keystrokes and remote edit merge")
-        expectEqual(try s2.note(id: id)?.body, "The plan: ship thursday, then rest\nlocal line, typed more", "both are stored")
+        let outcome = try s2.commitEdit(
+            id: id, base: "The plan: ship friday, then rest\nlocal line",
+            text: "The plan: ship friday, then rest\nlocal line, typed more")
+        expectEqual(
+            outcome, .merged(body: "The plan: ship thursday, then rest\nlocal line, typed more"),
+            "keystrokes and remote edit merge")
+        expectEqual(
+            try s2.note(id: id)?.body, "The plan: ship thursday, then rest\nlocal line, typed more", "both are stored")
         expect(try s2.note(id: id)?.dirty == true, "and queued for push")
 
         // Overlapping edits keep the stored text and save the typed text as a copy.
         let s3 = try fresh()
         try synced(s3, id, "# T\n\nship on friday")
         try s3.updateBody(id: id, "# T\n\nship on monday")
-        try s3.applyRemote([remote(id, "# T\n\nship on tuesday", rev: 2)], cursor: nil)   // unmergeable -> copy, server text stands
+        try s3.applyRemote([remote(id, "# T\n\nship on tuesday", rev: 2)], cursor: nil)  // unmergeable -> copy, server text stands
         let before = try s3.counts().all
         let o3 = try s3.commitEdit(id: id, base: "# T\n\nship on friday", text: "# T\n\nship on wednesday")
         if case .conflicted(let body, let copyID) = o3 {
             expectEqual(body, "# T\n\nship on tuesday", "stored text stands")
             expect(try s3.note(id: copyID)?.body.contains("ship on wednesday") == true, "typed text kept as a copy")
             expectEqual(try s3.counts().all, before + 1, "exactly one new note")
-        } else { expect(false, "expected a conflicted outcome, got \(o3)") }
+        } else {
+            expect(false, "expected a conflicted outcome, got \(o3)")
+        }
 
         // Identical text, and a note that vanished.
-        expectEqual(try s3.commitEdit(id: id, base: "x", text: "# T\n\nship on tuesday"), .saved, "no-op when the text already matches")
+        expectEqual(
+            try s3.commitEdit(id: id, base: "x", text: "# T\n\nship on tuesday"), .saved,
+            "no-op when the text already matches")
         expectEqual(try s3.commitEdit(id: "no-such-note", base: "", text: "x"), .missing, "missing note")
     }
 
@@ -371,9 +413,17 @@ func syncRules() throws {
 // MARK: Performance (budgets from docs/PLAN.md: search < 50 ms on 10k notes)
 
 func perf() throws {
-    struct Rng { var s: UInt64; mutating func next() -> UInt64 { s &+= 0x9E37_79B9_7F4A_7C15; var z = s; z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9; z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB; return z ^ (z >> 31) } }
+    struct Rng {
+        var s: UInt64;
+        mutating func next() -> UInt64 {
+            s &+= 0x9E37_79B9_7F4A_7C15; var z = s; z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9;
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB; return z ^ (z >> 31)
+        }
+    }
     var rng = Rng(s: 42)
-    let vocab = "note tag sync server editor markdown folder search offline native glass sidebar list preview pin trash draft quick bright simple careful small steady local fast clean plain shared merge change revision cursor token write read type render layout frame glyph paragraph heading quote bullet checkbox link image table fold".split(separator: " ").map(String.init)
+    let vocab =
+        "note tag sync server editor markdown folder search offline native glass sidebar list preview pin trash draft quick bright simple careful small steady local fast clean plain shared merge change revision cursor token write read type render layout frame glyph paragraph heading quote bullet checkbox link image table fold"
+        .split(separator: " ").map(String.init)
     let roots = (0..<20).map { "area\($0)" }
     func tag() -> String {
         let r = roots[Int(rng.next() % 20)]
@@ -401,8 +451,15 @@ func perf() throws {
         var samples: [Double] = []
         for _ in 0..<runs { samples.append(try ms(block)) }
         samples.sort()
-        let line = String(format: "perf: %@: avg %.2f ms, p95 %.2f ms", label, samples.reduce(0, +) / Double(runs), samples[Int(Double(runs) * 0.95)])
-        print(line + (budget.map { samples[Int(Double(runs) * 0.95)] <= $0 ? "  [within \(Int($0)) ms budget]" : "  [OVER \(Int($0)) ms budget]" } ?? ""))
+        let line = String(
+            format: "perf: %@: avg %.2f ms, p95 %.2f ms", label, samples.reduce(0, +) / Double(runs),
+            samples[Int(Double(runs) * 0.95)])
+        print(
+            line
+                + (budget.map {
+                    samples[Int(Double(runs) * 0.95)] <= $0
+                        ? "  [within \(Int($0)) ms budget]" : "  [OVER \(Int($0)) ms budget]"
+                } ?? ""))
         if let budget { expect(samples[Int(Double(runs) * 0.95)] <= budget, "\(label) p95 within \(budget) ms") }
     }
     try avg("search 'merge cursor' (2 words)", budget: 50) { _ = try store.notes(search: "merge cursor", limit: 100) }

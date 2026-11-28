@@ -118,18 +118,22 @@ struct SealApp: App {
                 Divider()
                 Button("Bold") { model.format(.bold) }.keyboardShortcut("b")
                 Button("Italic") { model.format(.italic) }.keyboardShortcut("i")
-                Button("Strikethrough") { model.format(.strikethrough) }.keyboardShortcut("x", modifiers: [.command, .shift])
+                Button("Strikethrough") { model.format(.strikethrough) }.keyboardShortcut(
+                    "x", modifiers: [.command, .shift])
                 Button("Highlight") { model.format(.highlight) }.keyboardShortcut("h", modifiers: [.command, .shift])
                 Button("Code") { model.format(.code) }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Link") { model.format(.link) }.keyboardShortcut("k")
                 Divider()
                 Button("Title") { model.format(.heading(1)) }.keyboardShortcut("1", modifiers: [.command, .option])
                 Button("Heading") { model.format(.heading(2)) }.keyboardShortcut("2", modifiers: [.command, .option])
-                Button("Subheading") { model.format(.heading(3)) }.keyboardShortcut("3", modifiers: [.command, .option])
+                Button("Subheading") { model.format(.heading(3)) }.keyboardShortcut(
+                    "3", modifiers: [.command, .option])
                 Button("Body") { model.format(.heading(0)) }.keyboardShortcut("0", modifiers: [.command, .option])
                 Divider()
-                Button("Bulleted List") { model.format(.bulletList) }.keyboardShortcut("8", modifiers: [.command, .shift])
-                Button("Numbered List") { model.format(.numberedList) }.keyboardShortcut("7", modifiers: [.command, .shift])
+                Button("Bulleted List") { model.format(.bulletList) }.keyboardShortcut(
+                    "8", modifiers: [.command, .shift])
+                Button("Numbered List") { model.format(.numberedList) }.keyboardShortcut(
+                    "7", modifiers: [.command, .shift])
                 Button("Checklist") { model.format(.todoList) }.keyboardShortcut("9", modifiers: [.command, .shift])
                 Button("Quote") { model.format(.quote) }.keyboardShortcut("'", modifiers: [.command, .shift])
                 Button("Indent") { model.format(.indent) }.keyboardShortcut("]")

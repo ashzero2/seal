@@ -112,7 +112,7 @@ final class ColumnsController: NSSplitViewController {
         listItem.holdingPriority = .init(255)
 
         editorItem.minimumThickness = 360
-        editorItem.holdingPriority = .init(250)   // the editor takes up any change in window width
+        editorItem.holdingPriority = .init(250)  // the editor takes up any change in window width
 
         for item in [sidebarItem, listItem, editorItem] { addSplitViewItem(item) }
     }

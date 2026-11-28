@@ -44,7 +44,8 @@ enum SelfTest {
         step("search")
         model.setSearch("conflict")
         await settle()
-        expect(model.notes.map(\.title) == ["Sync conflict strategy"], "search inside a tag: \(model.notes.map(\.title))")
+        expect(
+            model.notes.map(\.title) == ["Sync conflict strategy"], "search inside a tag: \(model.notes.map(\.title))")
         model.setSearch("")
 
         // New note inside a tag starts tagged, becomes selected, and takes focus.
@@ -52,7 +53,9 @@ enum SelfTest {
         model.newNote()
         await settle()
         guard let id = model.selectedNoteID else { expect(false, "new note is selected"); return finish() }
-        expect(model.note(id)?.body == "\n#work", "new note in a tag starts tagged: \(String(describing: model.note(id)?.body))")
+        expect(
+            model.note(id)?.body == "\n#work",
+            "new note in a tag starts tagged: \(String(describing: model.note(id)?.body))")
         expect(model.notes.contains { $0.id == id }, "new note appears in the tag list")
         // The mounted editor takes the request (and focus) on the next run-loop turn.
         expect(model.focusRequest == nil, "editor consumed the focus request for the new note")
@@ -63,7 +66,9 @@ enum SelfTest {
         await settle()
         expect(model.selectedNoteID == id, "selection survives an edit")
         expect(model.notes.first { $0.id == id }?.title == "Self test", "list shows the new title")
-        expect(model.tagTree.first { $0.id == "work" }?.children.map(\.id).contains("work/selftest") == true, "tag tree gets the new nested tag")
+        expect(
+            model.tagTree.first { $0.id == "work" }?.children.map(\.id).contains("work/selftest") == true,
+            "tag tree gets the new nested tag")
 
         // Trash it: selection moves on, and the note shows up in Trash.
         step("trash")
@@ -84,7 +89,9 @@ enum SelfTest {
         model.newNote()
         await settle()
         expect(model.sidebar == .all, "new note from Trash switches to Notes")
-        expect(model.selectedNoteID != nil && model.notes.contains { $0.id == model.selectedNoteID }, "new note selected and visible")
+        expect(
+            model.selectedNoteID != nil && model.notes.contains { $0.id == model.selectedNoteID },
+            "new note selected and visible")
 
         await windowShell(model)
         relativeDates()

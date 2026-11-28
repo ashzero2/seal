@@ -26,9 +26,10 @@ struct EditorPane: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .sheet(isPresented: Binding(
-                get: { model.sync.showingSignIn },
-                set: { if !$0 { model.sync.cancelSignIn() } })
+            .sheet(
+                isPresented: Binding(
+                    get: { model.sync.showingSignIn },
+                    set: { if !$0 { model.sync.cancelSignIn() } })
             ) {
                 SignInSheet().environment(model)
             }

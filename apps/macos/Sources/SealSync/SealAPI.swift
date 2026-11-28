@@ -75,10 +75,14 @@ public struct SealAPI: Sendable {
         _ = try await send("POST", "v1/auth/logout", token: token, body: nil as Never?, expect: [204])
     }
 
-    private func credentials(_ path: String, _ username: String, _ password: String, _ deviceName: String) async throws -> Session {
+    private func credentials(_ path: String, _ username: String, _ password: String, _ deviceName: String) async throws
+        -> Session
+    {
         struct Body: Encodable { let username, password, device_name: String }
         struct Reply: Decodable { let token, device_id, user_id: String }
-        let (_, data) = try await send("POST", path, token: nil, body: Body(username: username, password: password, device_name: deviceName), expect: [200, 201])
+        let (_, data) = try await send(
+            "POST", path, token: nil, body: Body(username: username, password: password, device_name: deviceName),
+            expect: [200, 201])
         let r = try decode(Reply.self, data)
         return Session(token: r.token, deviceID: r.device_id, userID: r.user_id)
     }
@@ -89,7 +93,8 @@ public struct SealAPI: Sendable {
         struct Reply: Decodable { let notes: [NoteDTO]; let cursor: String; let has_more: Bool }
         var query = [URLQueryItem(name: "limit", value: String(limit))]
         if let since { query.append(URLQueryItem(name: "since", value: since)) }
-        let (_, data) = try await send("GET", "v1/changes", query: query, token: token, body: nil as Never?, expect: [200])
+        let (_, data) = try await send(
+            "GET", "v1/changes", query: query, token: token, body: nil as Never?, expect: [200])
         let r = try decode(Reply.self, data)
         return ChangesPage(notes: r.notes.map(\.remote), cursor: r.cursor, hasMore: r.has_more)
     }
@@ -100,7 +105,8 @@ public struct SealAPI: Sendable {
             base_rev: baseRev, body: note.body, body_format: "markdown",
             pinned: note.pinned, archived: note.archived, trashed: note.trashed, deleted: note.deleted,
             created_at: note.createdAt, updated_at: note.updatedAt, trashed_at: note.trashedAt)
-        let (status, data) = try await send("PUT", "v1/notes/\(note.id)", token: token, body: body, expect: [200, 404, 409])
+        let (status, data) = try await send(
+            "PUT", "v1/notes/\(note.id)", token: token, body: body, expect: [200, 404, 409])
         switch status {
         case 200: return .accepted(try decode(NoteDTO.self, data).remote)
         case 409: return .conflict(try decode(Reply409.self, data).server_note.remote)
@@ -138,13 +144,15 @@ public struct SealAPI: Sendable {
         if http.statusCode == 401 { throw SyncError.unauthorized }
 
         let e = try? Self.decoder.decode(ErrorReply.self, from: data)
-        throw SyncError.server(status: http.statusCode, code: e?.error.code ?? "unknown",
-                               message: e?.error.message ?? "HTTP \(http.statusCode)")  // e: ErrorReply?
+        throw SyncError.server(
+            status: http.statusCode, code: e?.error.code ?? "unknown",
+            message: e?.error.message ?? "HTTP \(http.statusCode)")  // e: ErrorReply?
     }
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
-        do { return try Self.decoder.decode(type, from: data) }
-        catch { throw SyncError.invalidResponse(String(describing: error)) }
+        do { return try Self.decoder.decode(type, from: data) } catch {
+            throw SyncError.invalidResponse(String(describing: error))
+        }
     }
 
     // MARK: JSON
@@ -154,7 +162,8 @@ public struct SealAPI: Sendable {
         d.dateDecodingStrategy = .custom { decoder in
             let s = try decoder.singleValueContainer().decode(String.self)
             guard let date = parseDate(s) else {
-                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "bad date \(s)"))
+                throw DecodingError.dataCorrupted(
+                    .init(codingPath: decoder.codingPath, debugDescription: "bad date \(s)"))
             }
             return date
         }

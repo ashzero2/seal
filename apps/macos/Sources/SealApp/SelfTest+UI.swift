@@ -13,37 +13,53 @@ extension SelfTest {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         let now = ISO8601DateFormatter().date(from: "2026-11-27T12:00:00Z")!
-        func s(_ secondsAgo: TimeInterval) -> String { RelativeDate.string(for: now.addingTimeInterval(-secondsAgo), now: now, calendar: cal) }
+        func s(_ secondsAgo: TimeInterval) -> String {
+            RelativeDate.string(for: now.addingTimeInterval(-secondsAgo), now: now, calendar: cal)
+        }
 
         expect(s(0) == "Just now" && s(59) == "Just now", "under a minute: \(s(59))")
         expect(s(-30) == "Just now", "a date slightly in the future (clock skew) reads as now: \(s(-30))")
-        expect(s(60) == "1 minute ago" && s(300) == "5 minutes ago" && s(3599) == "59 minutes ago", "minutes: \(s(60)) / \(s(300)) / \(s(3599))")
-        expect(s(3600) == "1 hour ago" && s(6 * 3600) == "6 hours ago" && s(86_399) == "23 hours ago", "hours: \(s(3600)) / \(s(6 * 3600)) / \(s(86_399))")
+        expect(
+            s(60) == "1 minute ago" && s(300) == "5 minutes ago" && s(3599) == "59 minutes ago",
+            "minutes: \(s(60)) / \(s(300)) / \(s(3599))")
+        expect(
+            s(3600) == "1 hour ago" && s(6 * 3600) == "6 hours ago" && s(86_399) == "23 hours ago",
+            "hours: \(s(3600)) / \(s(6 * 3600)) / \(s(86_399))")
 
         // 12:00 now, so 30 hours ago is yesterday 06:00 and 40 hours ago is the day before.
         expect(s(30 * 3600) == "Yesterday", "yesterday: \(s(30 * 3600))")
         let earlier = now.addingTimeInterval(-5 * 86_400)
-        expect(RelativeDate.string(for: earlier, now: now, calendar: cal) == earlier.formatted(.dateTime.day().month(.abbreviated)),
-               "same year shows day and month: \(RelativeDate.string(for: earlier, now: now, calendar: cal))")
+        expect(
+            RelativeDate.string(for: earlier, now: now, calendar: cal)
+                == earlier.formatted(.dateTime.day().month(.abbreviated)),
+            "same year shows day and month: \(RelativeDate.string(for: earlier, now: now, calendar: cal))")
         let lastYear = ISO8601DateFormatter().date(from: "2025-10-15T12:00:00Z")!
-        expect(RelativeDate.string(for: lastYear, now: now, calendar: cal).contains("2025"), "other years include the year")
+        expect(
+            RelativeDate.string(for: lastYear, now: now, calendar: cal).contains("2025"), "other years include the year"
+        )
 
         // The bug this guards against: "yesterday" must be judged against `now`, not the real clock.
         let oldNow = ISO8601DateFormatter().date(from: "2020-03-10T12:00:00Z")!
         let yesterdayThen = oldNow.addingTimeInterval(-30 * 3600)
-        expect(RelativeDate.string(for: yesterdayThen, now: oldNow, calendar: cal) == "Yesterday", "yesterday is relative to the injected now")
+        expect(
+            RelativeDate.string(for: yesterdayThen, now: oldNow, calendar: cal) == "Yesterday",
+            "yesterday is relative to the injected now")
     }
 
     static func noteStats() {
         step("note stats")
         expect(NoteStats(of: "") == NoteStats(of: ""), "empty is stable")
         let empty = NoteStats(of: "")
-        expect(empty.words == 0 && empty.characters == 0 && empty.readingMinutes == 0, "empty note has no words or reading time")
+        expect(
+            empty.words == 0 && empty.characters == 0 && empty.readingMinutes == 0,
+            "empty note has no words or reading time")
         let s = NoteStats(of: "one two  three\nfour")
         expect(s.words == 4, "words ignore runs of whitespace and newlines: \(s.words)")
         expect(s.characters == "one two  threefour".count, "characters exclude newlines: \(s.characters)")
         expect(s.readingMinutes == 1, "short notes read in one minute")
-        expect(NoteStats(of: Array(repeating: "word", count: 401).joined(separator: " ")).readingMinutes == 3, "401 words is 3 minutes")
+        expect(
+            NoteStats(of: Array(repeating: "word", count: 401).joined(separator: " ")).readingMinutes == 3,
+            "401 words is 3 minutes")
     }
 
     static func editorFormatting() {
@@ -56,7 +72,9 @@ extension SelfTest {
         c.load("hello world")
         tv.setSelectedRange(NSRange(location: 6, length: 5))
         expect(c.apply(.bold), "bold applies")
-        expect(tv.string == "hello **world**" && tv.selectedRange() == NSRange(location: 8, length: 5), "bold wraps and keeps the selection: \(tv.string), \(tv.selectedRange())")
+        expect(
+            tv.string == "hello **world**" && tv.selectedRange() == NSRange(location: 8, length: 5),
+            "bold wraps and keeps the selection: \(tv.string), \(tv.selectedRange())")
         expect(changes == ["hello **world**"], "a format command reports exactly one user edit: \(changes)")
         expect(c.apply(.bold) && tv.string == "hello world", "applying it again toggles it off")
 
@@ -89,8 +107,12 @@ extension SelfTest {
         await settle()
 
         var rows = model.sidebarRows
-        expect(rows.first?.id == "notes" && rows.first?.hasChildren == true && rows.first?.isExpanded == true, "Notes leads, expanded")
-        expect(Array(rows.dropFirst().prefix(4)).map(\.title) == ["Untagged", "Todo", "Today", "Pinned"], "smart views under Notes: \(rows.map(\.title).prefix(6))")
+        expect(
+            rows.first?.id == "notes" && rows.first?.hasChildren == true && rows.first?.isExpanded == true,
+            "Notes leads, expanded")
+        expect(
+            Array(rows.dropFirst().prefix(4)).map(\.title) == ["Untagged", "Todo", "Today", "Pinned"],
+            "smart views under Notes: \(rows.map(\.title).prefix(6))")
         expect(rows.contains { $0.id == "trash" && $0.depth == 0 }, "Trash is top level")
         expect(rows.filter(\.startsSection).count == 1, "exactly one row opens the Tags section")
         let firstTag = rows.first { $0.startsSection }
@@ -100,7 +122,9 @@ extension SelfTest {
         let before = rows.count
         model.toggleGroup(rows[0])
         rows = model.sidebarRows
-        expect(rows.count == before - 4 && !rows[0].isExpanded, "collapsing Notes hides the four smart views: \(before) -> \(rows.count)")
+        expect(
+            rows.count == before - 4 && !rows[0].isExpanded,
+            "collapsing Notes hides the four smart views: \(before) -> \(rows.count)")
         model.toggleGroup(rows[0])
         expect(model.sidebarRows.count == before, "expanding restores them")
 
@@ -111,7 +135,9 @@ extension SelfTest {
         let expandedCount = model.sidebarRows.count
         expect(expandedCount > collapsedCount, "expand all shows nested tags: \(collapsedCount) -> \(expandedCount)")
         model.collapseAllTags()
-        expect(model.sidebarRows.filter { $0.id.hasPrefix("tag:") }.allSatisfy { $0.depth == 0 }, "collapse all leaves only top-level tags")
+        expect(
+            model.sidebarRows.filter { $0.id.hasPrefix("tag:") }.allSatisfy { $0.depth == 0 },
+            "collapse all leaves only top-level tags")
 
         // Counts are opt-in (Bear shows none).
         expect(model.sidebarRows.allSatisfy { $0.count == nil }, "no counts by default")
@@ -146,9 +172,11 @@ extension SelfTest {
         model.openSearch()
         model.setSearch("conflict")
         await settle()
-        expect(model.isSearching && model.notes.count < all, "searching narrows the list: \(model.notes.count) of \(all)")
+        expect(
+            model.isSearching && model.notes.count < all, "searching narrows the list: \(model.notes.count) of \(all)")
         model.closeSearch()
         await settle()
-        expect(!model.isSearching && model.search.isEmpty && model.notes.count == all, "closing search restores the list")
+        expect(
+            !model.isSearching && model.search.isEmpty && model.notes.count == all, "closing search restores the list")
     }
 }

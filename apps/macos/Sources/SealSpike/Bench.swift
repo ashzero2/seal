@@ -14,8 +14,10 @@ enum Bench {
         print("note: \(ns.length) UTF-16 units, \(tv.string.split(whereSeparator: \.isWhitespace).count) words")
         print("textLayoutManager: yes (TextKit 2), content storage delegate: \(tv.textContentStorage?.delegate != nil)")
 
-        print("geometry: window \(window.contentView?.bounds.size ?? .zero), scroll content \(controller.scrollView.contentSize), "
-              + "textView frame \(tv.frame.size), inset \(tv.textContainerInset), container \(tv.textContainer?.size ?? .zero)")
+        print(
+            "geometry: window \(window.contentView?.bounds.size ?? .zero), scroll content \(controller.scrollView.contentSize), "
+                + "textView frame \(tv.frame.size), inset \(tv.textContainerInset), container \(tv.textContainer?.size ?? .zero)"
+        )
 
         func ms(_ block: () -> Void) -> Double {
             let t0 = DispatchTime.now().uptimeNanoseconds
@@ -54,10 +56,11 @@ enum Bench {
             Profile.logging = false
             let locs = Profile.requested.map(\.location)
             let paragraphs = (tv.string as NSString).components(separatedBy: "\n").count
-            print("one keystroke at offset \(caret): \(Profile.requested.count) paragraph requests "
-                  + "(\(afterInsert) during insertText, \(Profile.requested.count - afterInsert) during layoutViewport); "
-                  + "locations \(locs.min() ?? -1)...\(locs.max() ?? -1); document has \(paragraphs) paragraphs; "
-                  + "distinct \(Set(locs).count)")
+            print(
+                "one keystroke at offset \(caret): \(Profile.requested.count) paragraph requests "
+                    + "(\(afterInsert) during insertText, \(Profile.requested.count - afterInsert) during layoutViewport); "
+                    + "locations \(locs.min() ?? -1)...\(locs.max() ?? -1); document has \(paragraphs) paragraphs; "
+                    + "distinct \(Set(locs).count)")
             let vp = tlm.textViewportLayoutController.viewportRange
             if let vp, let cm = tlm.textContentManager {
                 let a = cm.offset(from: tlm.documentRange.location, to: vp.location)
@@ -85,19 +88,28 @@ enum Bench {
         report("  displayIfNeeded", displayT)
         func perKey(_ ns: UInt64) -> String { String(format: "%.3f ms", Double(ns) / 1e6 / Double(runs)) }
         print("per keystroke, inside the phases above:")
-        print("  MarkdownStyler + delegate: \(perKey(Profile.styleNs)) over \(Double(Profile.styleCalls) / Double(runs)) paragraph(s)")
+        print(
+            "  MarkdownStyler + delegate: \(perKey(Profile.styleNs)) over \(Double(Profile.styleCalls) / Double(runs)) paragraph(s)"
+        )
         print("  fence scan:                \(perKey(Profile.fenceNs)) (\(Profile.fenceCalls / runs)x)")
-        print("  fragment draw incl. glyphs: \(perKey(Profile.pillNs)) over \(Double(Profile.pillCalls) / Double(runs)) fragment(s)")
+        print(
+            "  fragment draw incl. glyphs: \(perKey(Profile.pillNs)) over \(Double(Profile.pillCalls) / Double(runs)) fragment(s)"
+        )
 
         // Isolate the pure styling cost on the typing-target paragraph, outside the text system.
         let line = ns.substring(with: para)
         let reps = 2000
         let t0 = Profile.now()
         for _ in 0..<reps { _ = MarkdownStyler.style(paragraph: line, fence: .none) }
-        print(String(format: "MarkdownStyler.style alone on the target line: %.3f ms/call", Double(Profile.now() - t0) / 1e6 / Double(reps)))
+        print(
+            String(
+                format: "MarkdownStyler.style alone on the target line: %.3f ms/call",
+                Double(Profile.now() - t0) / 1e6 / Double(reps)))
 
         // Scenario A2: does cost depend on where in the note you type? (Scrolls the caret into view.)
-        for (label, location) in [("top of note", 5), ("middle of note", ns.length / 2), ("end of note", (tv.string as NSString).length)] {
+        for (label, location) in [
+            ("top of note", 5), ("middle of note", ns.length / 2), ("end of note", (tv.string as NSString).length),
+        ] {
             tv.setSelectedRange(NSRange(location: location, length: 0))
             tv.scrollRangeToVisible(tv.selectedRange())
             tlm.textViewportLayoutController.layoutViewport()
@@ -105,13 +117,17 @@ enum Bench {
             var t: [Double] = []
             for i in 0..<100 {
                 let letter = String(UnicodeScalar(UInt8(97 + i % 26)))
-                t.append(ms {
-                    tv.insertText(letter, replacementRange: tv.selectedRange())
-                    render()
-                })
+                t.append(
+                    ms {
+                        tv.insertText(letter, replacementRange: tv.selectedRange())
+                        render()
+                    })
             }
             report("typing at \(label)", t)
-            print(String(format: "    paragraph requests/keystroke: %.0f, styling %.2f ms/keystroke", Double(Profile.styleCalls) / 100, Double(Profile.styleNs) / 1e6 / 100))
+            print(
+                String(
+                    format: "    paragraph requests/keystroke: %.0f, styling %.2f ms/keystroke",
+                    Double(Profile.styleCalls) / 100, Double(Profile.styleNs) / 1e6 / 100))
         }
 
         // Scenario B: a keystroke that flips fence parity for the whole document.
@@ -124,7 +140,6 @@ enum Bench {
         print(String(format: "fence toggle (every later paragraph restyled): %.1f ms", fenceStart))
 
         print("fence state consistent after typing + fence toggle: \(controller.fenceStateIsConsistent())")
-
 
         // Scenario B2: incremental fence tracking vs a full rescan across awkward edits.
         var ok = true
@@ -170,10 +185,10 @@ enum Bench {
             guard let tcs = tv.textContentStorage else { return }
             let r = (tv.string as NSString).range(of: "## Lists")
             guard let start = tcs.location(tcs.documentRange.location, offsetBy: r.location),
-                  let end = tcs.location(start, offsetBy: 1),
-                  let range = NSTextRange(location: start, end: end),
-                  let element = tcs.textElements(for: range).first as? NSTextParagraph,
-                  let font = element.attributedString.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+                let end = tcs.location(start, offsetBy: 1),
+                let range = NSTextRange(location: start, end: end),
+                let element = tcs.textElements(for: range).first as? NSTextParagraph,
+                let font = element.attributedString.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
             else { print("fence restyle check: could not inspect element"); return }
             let mono = font.fontDescriptor.symbolicTraits.contains(.monoSpace)
             print("fence restyle check: heading inside newly opened fence is monospaced: \(mono) (expect true)")
@@ -186,7 +201,9 @@ enum Bench {
     private static func report(_ name: String, _ v: [Double]) {
         let s = v.sorted()
         func p(_ q: Double) -> Double { s[min(s.count - 1, Int(q * Double(s.count)))] }
-        print(String(format: "%@: avg %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, max %.2f",
-                     name, v.reduce(0, +) / Double(v.count), p(0.5), p(0.95), p(0.99), s.last!))
+        print(
+            String(
+                format: "%@: avg %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, max %.2f",
+                name, v.reduce(0, +) / Double(v.count), p(0.5), p(0.95), p(0.99), s.last!))
     }
 }

@@ -36,9 +36,10 @@ extension NSColor {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             let hex = isDark ? dark : light
-            return NSColor(srgbRed: CGFloat((hex >> 16) & 0xff) / 255,
-                           green: CGFloat((hex >> 8) & 0xff) / 255,
-                           blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+            return NSColor(
+                srgbRed: CGFloat((hex >> 16) & 0xff) / 255,
+                green: CGFloat((hex >> 8) & 0xff) / 255,
+                blue: CGFloat(hex & 0xff) / 255, alpha: 1)
         }
     }
 
@@ -99,7 +100,9 @@ struct QuietButtonStyle<S: Shape>: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? Color.controlHoverFill : (fill ? Color.controlFill : .clear), in: shape)
+            .background(
+                configuration.isPressed ? Color.controlHoverFill : (fill ? Color.controlFill : .clear), in: shape
+            )
             .background(HoverHighlight())
             .contentShape(shape)
     }
@@ -120,9 +123,10 @@ struct HoverHighlight: NSViewRepresentable {
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             trackingAreas.forEach(removeTrackingArea)
-            addTrackingArea(NSTrackingArea(
-                rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-                owner: self, userInfo: nil))
+            addTrackingArea(
+                NSTrackingArea(
+                    rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                    owner: self, userInfo: nil))
         }
 
         override func mouseEntered(with event: NSEvent) { hovering = true }

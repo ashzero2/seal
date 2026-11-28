@@ -79,7 +79,10 @@ func newDevices(_ server: ServerProcess, user: String = "alice") async throws ->
     let api = SealAPI(baseURL: server.url)
     let first = try await api.register(username: user, password: "correct horse battery", deviceName: "A")
     let second = try await api.login(username: user, password: "correct horse battery", deviceName: "B")
-    return (try Device(name: "A", server: server.url, token: first.token), try Device(name: "B", server: server.url, token: second.token))
+    return (
+        try Device(name: "A", server: server.url, token: first.token),
+        try Device(name: "B", server: server.url, token: second.token)
+    )
 }
 
 func scenario(_ name: String, _ body: () async throws -> Void) async {
@@ -144,11 +147,12 @@ func runAll() async throws {
 
         try a.edit(id, base.replacingOccurrences(of: "Friday", with: "Thursday"))
         try b.edit(id, base.replacingOccurrences(of: "Monday", with: "Tuesday"))
-        _ = try await a.sync()                 // A wins the race to the server
-        let s = try await b.sync()             // B pulls A's change, merges, pushes the result
+        _ = try await a.sync()  // A wins the race to the server
+        let s = try await b.sync()  // B pulls A's change, merges, pushes the result
         let want = "# Plan\n\nWe ship the editor on Thursday and the server on Tuesday.\n#work"
         expectEqual(try b.body(id), want, "B merged both edits")
-        expect(s.pull.conflictedCopies.isEmpty && s.pull.merged == 1 && s.pushed == 1, "merged and pushed, no copy: \(s)")
+        expect(
+            s.pull.conflictedCopies.isEmpty && s.pull.merged == 1 && s.pushed == 1, "merged and pushed, no copy: \(s)")
         _ = try await a.sync()
         expectEqual(try a.body(id), want, "A converged to the merged text")
         expectEqual(try a.library(), try b.library(), "libraries identical")
@@ -168,7 +172,9 @@ func runAll() async throws {
         expectEqual(try b.body(id), "# Release\n\nship on monday", "the server's version stands on B")
         let copyID = s.pull.conflictedCopies[0]
         let copy = try b.body(copyID) ?? ""
-        expect(copy.contains("ship on tuesday #beta") && copy.hasPrefix("# Conflicted copy: Release"), "B's text survives in the copy: \(copy.debugDescription)")
+        expect(
+            copy.contains("ship on tuesday #beta") && copy.hasPrefix("# Conflicted copy: Release"),
+            "B's text survives in the copy: \(copy.debugDescription)")
         expectEqual(s.pushed, 1, "the copy was pushed in the same cycle")
 
         _ = try await a.sync()
@@ -195,12 +201,13 @@ func runAll() async throws {
 
         try a.store.deleteForever(id: id)
         try b.edit(id, "# Keep me\n\noriginal, plus B's important edit")
-        _ = try await a.sync()                 // the delete reaches the server first
+        _ = try await a.sync()  // the delete reaches the server first
         let s = try await b.sync()
         expectEqual(s.pull.keptLocalOverDelete, 1, "B kept its edit over the delete")
         expectEqual(s.pushed, 1, "B resurrected the note")
         _ = try await a.sync()
-        expectEqual(try a.body(id), "# Keep me\n\noriginal, plus B's important edit", "A got the note back with B's edit")
+        expectEqual(
+            try a.body(id), "# Keep me\n\noriginal, plus B's important edit", "A got the note back with B's edit")
         expectEqual(try a.library(), try b.library(), "libraries identical")
     }
 
@@ -209,8 +216,8 @@ func runAll() async throws {
         _ = try await a.sync(); _ = try await b.sync()
         try b.store.deleteForever(id: id)
         try a.edit(id, "# Keep me too\nA's edit")
-        _ = try await a.sync()                 // the edit reaches the server first
-        let s = try await b.sync()             // B's delete is stale: its push loses, the edit wins
+        _ = try await a.sync()  // the edit reaches the server first
+        let s = try await b.sync()  // B's delete is stale: its push loses, the edit wins
         _ = try await a.sync()
         expectEqual(try b.body(id), "# Keep me too\nA's edit", "B restored the note with A's edit (\(s))")
         expectEqual(try a.library(), try b.library(), "libraries identical")
@@ -252,7 +259,7 @@ func runAll() async throws {
             expect(e.isTransient, "failure is reported as transient: \(e)")
         }
         expectEqual(try a.store.pendingPushes().count, 1, "the edit is still queued")
-        try await server.start()               // same port, same database
+        try await server.start()  // same port, same database
         let s = try await a.sync()
         expectEqual(s.pushed, 1, "delivered after the server came back")
         _ = try await b.sync()
@@ -286,7 +293,8 @@ func runAll() async throws {
         expectEqual(try b.body(id), "# Local only\nstill editing offline", "local text is intact")
         expectEqual(try b.store.pendingPushes().contains { $0.id == id }, true, "the edit is still queued")
         // Sign back in: the queued edit is delivered.
-        let again = try await SealAPI(baseURL: server.url).login(username: "alice", password: "correct horse battery", deviceName: "B2")
+        let again = try await SealAPI(baseURL: server.url).login(
+            username: "alice", password: "correct horse battery", deviceName: "B2")
         b = try Device(name: "B", server: server.url, token: again.token, store: b.store)
         let s = try await b.sync()
         expect(s.pushed >= 1, "queued edit delivered after signing in again")
@@ -295,17 +303,21 @@ func runAll() async throws {
     }
 
     // A second server, started with a tiny body limit.
-    let small = ServerProcess(binary: serverBinary, dbPath: workDir.appendingPathComponent("two.db").path, env: ["SEAL_MAX_BODY_BYTES": "2000"])
+    let small = ServerProcess(
+        binary: serverBinary, dbPath: workDir.appendingPathComponent("two.db").path,
+        env: ["SEAL_MAX_BODY_BYTES": "2000"])
     try await small.start()
     defer { small.stop() }
 
-    await scenario("moving a library to a different server uploads all of it; oversized notes are reported, not retried forever") {
+    await scenario(
+        "moving a library to a different server uploads all of it; oversized notes are reported, not retried forever"
+    ) {
         let api2 = SealAPI(baseURL: small.url)
         let session = try await api2.register(username: "carol", password: "correct horse battery", deviceName: "A")
         let before = try a.library()
         let moved = try Device(name: "A@2", server: small.url, token: session.token, store: a.store)
 
-        let huge = try a.create("# Huge\n" + String(repeating: "x", count: 3000))   // over the 2000-byte limit
+        let huge = try a.create("# Huge\n" + String(repeating: "x", count: 3000))  // over the 2000-byte limit
         let s = try await moved.sync()
         expectEqual(s.rejected.count, 1, "the oversized note is rejected")
         expectEqual(s.rejected.first?.noteID, huge, "...and identified")

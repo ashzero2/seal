@@ -5,7 +5,9 @@ import SealCore
 ///
 /// Styling is display-only: the text storage stays plain markdown and NSTextContentStorage asks us
 /// for a styled NSTextParagraph per paragraph, lazily and only for what is laid out.
-public final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayoutManagerDelegate, NSTextViewDelegate {
+public final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayoutManagerDelegate,
+    NSTextViewDelegate
+{
     public let scrollView = NSScrollView()
     public let textView: EditorTextView
 
@@ -47,7 +49,10 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
-        textView.linkTextAttributes = [.foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
+        textView.linkTextAttributes = [
+            .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .cursor: NSCursor.pointingHand,
+        ]
         // macOS edits text on its own unless told not to: spelling auto-correction, word
         // completion, smart insert/delete (adds and eats spaces around words) and inline predictions
         // (grey suggested text). Any of these rewrites markdown behind the styler's back, e.g. inside
@@ -78,7 +83,8 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
                 forName: NSTextStorage.didProcessEditingNotification, object: storage, queue: nil
             ) { [weak self] note in
                 guard let storage = note.object as? NSTextStorage,
-                      storage.editedMask.contains(.editedCharacters) else { return }
+                    storage.editedMask.contains(.editedCharacters)
+                else { return }
                 self?.storageDidEdit(storage)
             }
         }
@@ -97,8 +103,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
 
     public func load(_ text: String, documentID: String? = nil) {
         if let id = currentDocument {
-            documents[id] = DocumentState(text: textView.string, selection: textView.selectedRange(),
-                                          scrollY: scrollView.contentView.bounds.origin.y)
+            documents[id] = DocumentState(
+                text: textView.string, selection: textView.selectedRange(),
+                scrollY: scrollView.contentView.bounds.origin.y)
         }
         currentDocument = documentID
         if let id = documentID {
@@ -117,8 +124,10 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let saved = documentID.flatMap { documents[$0] }
         if let saved, saved.text == text {
             let len = (text as NSString).length
-            textView.setSelectedRange(NSRange(location: min(saved.selection.location, len),
-                                              length: min(saved.selection.length, len - min(saved.selection.location, len))))
+            textView.setSelectedRange(
+                NSRange(
+                    location: min(saved.selection.location, len),
+                    length: min(saved.selection.length, len - min(saved.selection.location, len))))
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.currentDocument == documentID else { return }
                 if let tlm = self.textView.textLayoutManager { tlm.ensureLayout(for: tlm.documentRange) }
@@ -131,7 +140,8 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
             // Recorded ranges refer to text that no longer exists.
             textView.undoManager?.removeAllActions()
         }
-        fenceStarts = Self.fenceLineStarts(in: textView.string as NSString, region: NSRange(location: 0, length: (textView.string as NSString).length))
+        fenceStarts = Self.fenceLineStarts(
+            in: textView.string as NSString, region: NSRange(location: 0, length: (textView.string as NSString).length))
         codeBlocks = Self.codeBlocks(in: textView.string as NSString, candidates: fenceStarts)
         titleStart = Self.firstNonBlankLineStart(in: textView.string as NSString)
     }
@@ -155,7 +165,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         while prefix < limit, old.character(at: prefix) == new.character(at: prefix) { prefix += 1 }
         if prefix > 0, isHigh(old.character(at: prefix - 1)) { prefix -= 1 }
         var suffix = 0
-        while suffix < limit - prefix, old.character(at: old.length - 1 - suffix) == new.character(at: new.length - 1 - suffix) { suffix += 1 }
+        while suffix < limit - prefix,
+            old.character(at: old.length - 1 - suffix) == new.character(at: new.length - 1 - suffix)
+        { suffix += 1 }
         if suffix > 0, isLow(old.character(at: old.length - suffix)) { suffix -= 1 }
 
         let removed = NSRange(location: prefix, length: old.length - prefix - suffix)
@@ -185,10 +197,12 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
     public func apply(_ command: FormatCommand) -> Bool {
         let tv = textView
         let sel = tv.selectedRange()
-        let codeSafe: Bool = { if case .indent = command { return true }; if case .outdent = command { return true }; return false }()
+        let codeSafe: Bool = {
+            if case .indent = command { return true }; if case .outdent = command { return true }; return false
+        }()
         if !codeSafe, isCode(at: sel.location) || isCode(at: sel.upperBound) { return false }
         guard tv.isEditable,
-              let edit = TextFormat.edit(for: command, in: tv.string, selection: sel)
+            let edit = TextFormat.edit(for: command, in: tv.string, selection: sel)
         else { return false }
         guard tv.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return false }
         tv.replaceCharacters(in: edit.range, with: edit.replacement)
@@ -253,9 +267,16 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         guard let storage = textView.textStorage, !textView.hasMarkedText() else { return }
         let ns = storage.string as NSString
         let sel = textView.selectedRange()
-        let caretParagraph = ns.paragraphRange(for: NSRange(location: min(sel.location, ns.length), length: min(sel.length, ns.length - min(sel.location, ns.length))))
-        let next: (paragraph: NSRange, local: NSRange)? = revealRange(for: caretParagraph, in: ns).map { (caretParagraph, $0) }
-        if let a = revealed, let b = next, NSEqualRanges(a.paragraph, b.paragraph), NSEqualRanges(a.local, b.local) { return }
+        let caretParagraph = ns.paragraphRange(
+            for: NSRange(
+                location: min(sel.location, ns.length),
+                length: min(sel.length, ns.length - min(sel.location, ns.length))))
+        let next: (paragraph: NSRange, local: NSRange)? = revealRange(for: caretParagraph, in: ns).map {
+            (caretParagraph, $0)
+        }
+        if let a = revealed, let b = next, NSEqualRanges(a.paragraph, b.paragraph), NSEqualRanges(a.local, b.local) {
+            return
+        }
         if revealed == nil && next == nil { return }
 
         var dirty: [NSRange] = []
@@ -328,12 +349,17 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let blocksChanged = expected != codeBlocks
 
         if !isLoading {
-            let before = region.location > 0 ? ns.lineRange(for: NSRange(location: region.location - 1, length: 0)) : region
-            let after = region.upperBound < ns.length ? ns.lineRange(for: NSRange(location: region.upperBound, length: 0)) : region
+            let before =
+                region.location > 0 ? ns.lineRange(for: NSRange(location: region.location - 1, length: 0)) : region
+            let after =
+                region.upperBound < ns.length
+                ? ns.lineRange(for: NSRange(location: region.upperBound, length: 0)) : region
             let near = NSUnionRange(before, NSUnionRange(region, after))
             if ns.substring(with: near).contains("|") { scheduleTableRestyle(around: region.location) }
             // A quote line's bottom spacing depends on whether the next line continues the quote.
-            if before.location != region.location, Self.isQuoteLine(ns.substring(with: before)) { scheduleRestyle(before) }
+            if before.location != region.location, Self.isQuoteLine(ns.substring(with: before)) {
+                scheduleRestyle(before)
+            }
         }
 
         // The title line can move (text typed above it, the first line deleted). Only an edit in
@@ -397,8 +423,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         var close: Int?  // nil: unclosed, runs to the end of the note
 
         func shifted(after location: Int, by delta: Int) -> CodeBlock {
-            CodeBlock(open: open >= location ? open + delta : open,
-                      close: close.map { $0 >= location ? $0 + delta : $0 })
+            CodeBlock(
+                open: open >= location ? open + delta : open,
+                close: close.map { $0 >= location ? $0 + delta : $0 })
         }
     }
     private var codeBlocks: [CodeBlock] = []
@@ -481,7 +508,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         var cursor = range.location
         while cursor > 0, starts.count < 400 {
             let prev = ns.lineRange(for: NSRange(location: cursor - 1, length: 0))
-            guard fenceRole(atLineStart: prev.location) == .none, Self.isPipeLine(ns.substring(with: prev)) else { break }
+            guard fenceRole(atLineStart: prev.location) == .none, Self.isPipeLine(ns.substring(with: prev)) else {
+                break
+            }
             starts.insert(prev.location, at: 0)
             cursor = prev.location
         }
@@ -497,7 +526,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
             return nil  // a lone line with pipes at the end of the note
         }
         let trimmed = second.trimmingCharacters(in: .newlines)
-        guard Self.delimiterRow.firstMatch(in: trimmed, range: NSRange(location: 0, length: (trimmed as NSString).length)) != nil
+        guard
+            Self.delimiterRow.firstMatch(in: trimmed, range: NSRange(location: 0, length: (trimmed as NSString).length))
+                != nil
         else { return nil }
         let columns = Self.tableCells(line(at: first))
         guard columns > 0, Self.tableCells(second) == columns else { return nil }
@@ -567,14 +598,15 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let n = ns.length
         while i < n {
             let c = ns.character(at: i)
-            if c == 0x0A { lineStart = i + 1 }
-            else if c != 0x20 && c != 0x09 && c != 0x0D { return lineStart }
+            if c == 0x0A { lineStart = i + 1 } else if c != 0x20 && c != 0x09 && c != 0x0D { return lineStart }
             i += 1
         }
         return nil
     }
 
-    public func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange) -> NSTextParagraph? {
+    public func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange)
+        -> NSTextParagraph?
+    {
         guard let storage = textContentStorage.textStorage else { return nil }
         if Profile.logging { Profile.requested.append(range) }
         let t0 = Profile.now()
@@ -585,10 +617,13 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let fence = fenceRole(atLineStart: range.location)
         let table = fence == .none ? tableContext(forLine: range, in: storage.string as NSString) : nil
         let endsQuote = !Self.nextLineIsQuote(after: range, in: storage.string as NSString)
-        let key = StyleKey(text: text, fence: fence, isTitle: range.location == titleStart,
-                           reveal: reveal.map { [$0.location, $0.length] }, table: table, endsQuote: endsQuote)
+        let key = StyleKey(
+            text: text, fence: fence, isTitle: range.location == titleStart,
+            reveal: reveal.map { [$0.location, $0.length] }, table: table, endsQuote: endsQuote)
         if let hit = styleCache[key] { return NSTextParagraph(attributedString: hit) }
-        let styled = MarkdownStyler.style(paragraph: key.text, fence: key.fence, isTitle: key.isTitle, reveal: reveal, table: table, endsQuote: endsQuote)
+        let styled = MarkdownStyler.style(
+            paragraph: key.text, fence: key.fence, isTitle: key.isTitle, reveal: reveal, table: table,
+            endsQuote: endsQuote)
         if styleCache.count > 4096 { styleCache.removeAll(keepingCapacity: true) }
         styleCache[key] = styled
         return NSTextParagraph(attributedString: styled)

@@ -6,41 +6,41 @@ enum SampleNote {
     static let typingTargetMarker = "Typing target:"
 
     static let showcase = """
-    Behaviour SDLC wiring
+        Behaviour SDLC wiring
 
-    #desk/AI-SDLC/behaviour
+        #desk/AI-SDLC/behaviour
 
-    - usecase -> plan -> design
-    - For a new behaviour
-      - usecase
-      - plan
-      - design
-      - Implementation
-        - bc - properties, constants, events, ehandler
-      - verify
-        - lint rule - properties jsconschema, default value in propers not in code
-    - [ ] sss
-    - [x] sssss
+        - usecase -> plan -> design
+        - For a new behaviour
+          - usecase
+          - plan
+          - design
+          - Implementation
+            - bc - properties, constants, events, ehandler
+          - verify
+            - lint rule - properties jsconschema, default value in propers not in code
+        - [ ] sss
+        - [x] sssss
 
-    ## Comments
-    - A class diagram for domain ?
-    - proper LLD and HLD for usecase, visual representation for all in design doc
-    - smaller chunks for proper implementation - for reveiw clarity, and long enough to wrap onto a second line so the hanging indent can be checked
-    1. numbered
-    2. numbered again
+        ## Comments
+        - A class diagram for domain ?
+        - proper LLD and HLD for usecase, visual representation for all in design doc
+        - smaller chunks for proper implementation - for reveiw clarity, and long enough to wrap onto a second line so the hanging indent can be checked
+        1. numbered
+        2. numbered again
 
-    A **bold** claim, some *italic*, ~~strike~~, ==highlight==, `inline code` and a [link](https://example.com), tagged #spike/editor and #multi word tag# for good measure.
+        A **bold** claim, some *italic*, ~~strike~~, ==highlight==, `inline code` and a [link](https://example.com), tagged #spike/editor and #multi word tag# for good measure.
 
-    > Ship the smallest thing that feels great. A quote with *emphasis*.
+        > Ship the smallest thing that feels great. A quote with *emphasis*.
 
-    ```swift
-    let x = 1 // #notatag
-    let y = x + 1
-    ```
+        ```swift
+        let x = 1 // #notatag
+        let y = x + 1
+        ```
 
-    \(typingTargetMarker) type here, ending the line with a #tag
+        \(typingTargetMarker) type here, ending the line with a #tag
 
-    """
+        """
 
     static func make(minimumWords: Int = 5000) -> String {
         var rng = SplitMix(seed: 0x5EA1)
@@ -53,7 +53,9 @@ enum SampleNote {
             for _ in 0..<(2 + Int(rng.next() % 3)) {
                 block += paragraph(&rng) + "\n\n"
                 if rng.next() % 4 == 0 {
-                    block += (0..<(3 + Int(rng.next() % 3))).map { _ in "- \(sentence(&rng, words: 6 + Int(rng.next() % 8)))" }.joined(separator: "\n") + "\n\n"
+                    block +=
+                        (0..<(3 + Int(rng.next() % 3))).map { _ in "- \(sentence(&rng, words: 6 + Int(rng.next() % 8)))"
+                        }.joined(separator: "\n") + "\n\n"
                 }
                 if rng.next() % 9 == 0 {
                     block += "```\n\(sentence(&rng, words: 8)) #inside/code\n```\n\n"
@@ -70,23 +72,31 @@ enum SampleNote {
 
     // MARK: Generation
 
-    private static let vocabulary = (
-        "note tag sync server editor markdown folder search offline native glass sidebar list preview pin trash draft "
+    private static let vocabulary =
+        ("note tag sync server editor markdown folder search offline native glass sidebar list preview pin trash draft "
         + "quick bright simple careful small steady local fast clean plain shared merge change revision cursor token "
-        + "write read type render layout frame glyph paragraph heading quote bullet checkbox link image table fold"
-    ).split(separator: " ").map(String.init)
+        + "write read type render layout frame glyph paragraph heading quote bullet checkbox link image table fold")
+        .split(separator: " ").map(String.init)
 
-    private static let tags = ["#work/projects/seal", "#ideas", "#reading/books", "#todo", "#personal/health", "#multi word tag#"]
+    private static let tags = [
+        "#work/projects/seal", "#ideas", "#reading/books", "#todo", "#personal/health", "#multi word tag#",
+    ]
 
     private static func sentence(_ rng: inout SplitMix, words n: Int) -> String {
         var parts: [String] = []
         for i in 0..<n {
             var w = vocabulary[Int(rng.next() % UInt64(vocabulary.count))]
-            if i > 0, rng.next() % 14 == 0 { w = "**\(w)**" }
-            else if i > 0, rng.next() % 16 == 0 { w = "*\(w)*" }
-            else if i > 0, rng.next() % 22 == 0 { w = "`\(w)`" }
-            else if i > 0, rng.next() % 30 == 0 { w = "==\(w)=="}
-            else if i > 0, rng.next() % 26 == 0 { w = tags[Int(rng.next() % UInt64(tags.count))] }
+            if i > 0, rng.next() % 14 == 0 {
+                w = "**\(w)**"
+            } else if i > 0, rng.next() % 16 == 0 {
+                w = "*\(w)*"
+            } else if i > 0, rng.next() % 22 == 0 {
+                w = "`\(w)`"
+            } else if i > 0, rng.next() % 30 == 0 {
+                w = "==\(w)=="
+            } else if i > 0, rng.next() % 26 == 0 {
+                w = tags[Int(rng.next() % UInt64(tags.count))]
+            }
             parts.append(w)
         }
         let s = parts.joined(separator: " ")
@@ -94,7 +104,8 @@ enum SampleNote {
     }
 
     private static func paragraph(_ rng: inout SplitMix) -> String {
-        (0..<(3 + Int(rng.next() % 3))).map { _ in sentence(&rng, words: 8 + Int(rng.next() % 12)) }.joined(separator: " ")
+        (0..<(3 + Int(rng.next() % 3))).map { _ in sentence(&rng, words: 8 + Int(rng.next() % 12)) }.joined(
+            separator: " ")
     }
 }
 

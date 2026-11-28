@@ -19,11 +19,17 @@ extension SelfTest {
 
         let both = style("x ***both*** y")
         expect(allHidden(both, 2..<5) && allHidden(both, 9..<12), "***both*** hides all six stars")
-        expect(traits(both, 6).contains(.boldFontMask) && traits(both, 6).contains(.italicFontMask), "***both*** is bold and italic")
+        expect(
+            traits(both, 6).contains(.boldFontMask) && traits(both, 6).contains(.italicFontMask),
+            "***both*** is bold and italic")
 
         let nested = style("**bold *it***")
-        expect(allHidden(nested, 0..<2) && hidden(nested, 7) && allHidden(nested, 10..<13), "**bold *it*** hides every marker")
-        expect(traits(nested, 8).contains(.italicFontMask) && traits(nested, 8).contains(.boldFontMask), "nested italic inside bold")
+        expect(
+            allHidden(nested, 0..<2) && hidden(nested, 7) && allHidden(nested, 10..<13),
+            "**bold *it*** hides every marker")
+        expect(
+            traits(nested, 8).contains(.italicFontMask) && traits(nested, 8).contains(.boldFontMask),
+            "nested italic inside bold")
 
         let snake = style("snake_case_name")
         expect(!hidden(snake, 5) && !traits(snake, 6).contains(.italicFontMask), "intraword underscores stay literal")
@@ -31,8 +37,9 @@ extension SelfTest {
         expect(!hidden(math, 2) && !hidden(math, 6), "spaced stars are not emphasis")
 
         let escaped = style(#"a \*literal\* b"#)
-        expect(hidden(escaped, 2) && !hidden(escaped, 3) && hidden(escaped, 11) && !hidden(escaped, 12),
-               "escapes hide the backslash and keep the star")
+        expect(
+            hidden(escaped, 2) && !hidden(escaped, 3) && hidden(escaped, 11) && !hidden(escaped, 12),
+            "escapes hide the backslash and keep the star")
         expect(!traits(escaped, 6).contains(.italicFontMask), "escaped stars do not italicise")
 
         let parens = style("see [Swift](https://en.wikipedia.org/wiki/Swift_(language)) now")
@@ -42,26 +49,42 @@ extension SelfTest {
         expect(!traits(parens, 50).contains(.italicFontMask), "underscores in a URL are not emphasis")
 
         let auto = style("go <https://x.io> and https://y.io/a_b.")
-        expect(hidden(auto, 3) && auto.attribute(.link, at: 5, effectiveRange: nil) != nil, "autolinks hide brackets and link")
+        expect(
+            hidden(auto, 3) && auto.attribute(.link, at: 5, effectiveRange: nil) != nil,
+            "autolinks hide brackets and link")
         expect(auto.attribute(.link, at: 26, effectiveRange: nil) != nil, "bare URLs are links")
-        expect(auto.attribute(.link, at: ("go <https://x.io> and https://y.io/a_b." as NSString).length - 1, effectiveRange: nil) == nil,
-               "trailing punctuation is not part of a bare URL")
+        expect(
+            auto.attribute(
+                .link, at: ("go <https://x.io> and https://y.io/a_b." as NSString).length - 1, effectiveRange: nil)
+                == nil,
+            "trailing punctuation is not part of a bare URL")
 
         let image = style("![cat](https://x.io/c.png)")
-        expect(hidden(image, 0) && !hidden(image, 2) && image.attribute(.sealImageForTest, at: 2, effectiveRange: nil) != nil,
-               "images show their alt text in a capsule")
+        expect(
+            hidden(image, 0) && !hidden(image, 2)
+                && image.attribute(.sealImageForTest, at: 2, effectiveRange: nil) != nil,
+            "images show their alt text in a capsule")
 
         let rule = style("---")
-        expect(allHidden(rule, 0..<3) && rule.attribute(.sealRuleForTest, at: 0, effectiveRange: nil) != nil, "--- is a rule")
-        expect(rule.attribute(.sealRuleForTest, at: 0, effectiveRange: nil) != nil && style("- - -").attribute(.sealRuleForTest, at: 0, effectiveRange: nil) != nil,
-               "spaced rules count too")
+        expect(
+            allHidden(rule, 0..<3) && rule.attribute(.sealRuleForTest, at: 0, effectiveRange: nil) != nil,
+            "--- is a rule")
+        expect(
+            rule.attribute(.sealRuleForTest, at: 0, effectiveRange: nil) != nil
+                && style("- - -").attribute(.sealRuleForTest, at: 0, effectiveRange: nil) != nil,
+            "spaced rules count too")
 
         let quote = style(">> deep")
-        expect(quote.attribute(.sealQuoteForTest, at: 3, effectiveRange: nil) as? Int == 2 && allHidden(quote, 0..<3), "nested quotes keep their depth")
+        expect(
+            quote.attribute(.sealQuoteForTest, at: 3, effectiveRange: nil) as? Int == 2 && allHidden(quote, 0..<3),
+            "nested quotes keep their depth")
 
         let notTask = style("- [ ]task")
-        expect(notTask.attribute(.sealCheckboxForTest, at: 2, effectiveRange: nil) == nil, "- [ ]task is not a checkbox")
-        expect(style("- [ ]").attribute(.sealCheckboxForTest, at: 2, effectiveRange: nil) != nil, "- [ ] at end of line is a checkbox")
+        expect(
+            notTask.attribute(.sealCheckboxForTest, at: 2, effectiveRange: nil) == nil, "- [ ]task is not a checkbox")
+        expect(
+            style("- [ ]").attribute(.sealCheckboxForTest, at: 2, effectiveRange: nil) != nil,
+            "- [ ] at end of line is a checkbox")
 
         func indent(_ s: NSAttributedString) -> CGFloat {
             (s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.firstLineHeadIndent ?? -1

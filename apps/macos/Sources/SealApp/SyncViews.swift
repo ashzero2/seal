@@ -98,12 +98,18 @@ struct NoticeBanner: View {
                     Text(notice.text).font(.callout).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     if notice.showsConflicts {
-                        Button("Show") { model.showConflictedCopies(); model.sync.dismiss(notice) }
+                        Button("Show") {
+                            model.showConflictedCopies(); model.sync.dismiss(notice)
+                        }
                     }
-                    Button { model.sync.dismiss(notice) } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain)
-                        .help("Dismiss")
-                        .accessibilityLabel("Dismiss")
+                    Button {
+                        model.sync.dismiss(notice)
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss")
+                    .accessibilityLabel("Dismiss")
                 }
                 .padding(10)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))

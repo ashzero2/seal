@@ -19,21 +19,27 @@ extension SelfTest {
         let tv = c.textView
 
         c.load("hello world")
-        tv.setSelectedRange(NSRange(location: 5, length: 0))           // hello| world
-        c.adoptExternalText("hello brave world")                        // inserted AFTER the caret
+        tv.setSelectedRange(NSRange(location: 5, length: 0))  // hello| world
+        c.adoptExternalText("hello brave world")  // inserted AFTER the caret
         expect(tv.string == "hello brave world", "text adopted: \(tv.string)")
-        expect(tv.selectedRange() == NSRange(location: 5, length: 0), "caret before the change stays put: \(tv.selectedRange())")
+        expect(
+            tv.selectedRange() == NSRange(location: 5, length: 0),
+            "caret before the change stays put: \(tv.selectedRange())")
 
-        tv.setSelectedRange(NSRange(location: tv.string.utf16.count, length: 0))   // caret at the end
-        c.adoptExternalText("Oh, hello brave world")                    // inserted BEFORE the caret
-        expect(tv.selectedRange().location == "Oh, hello brave world".utf16.count, "caret after the change moves with the text: \(tv.selectedRange())")
+        tv.setSelectedRange(NSRange(location: tv.string.utf16.count, length: 0))  // caret at the end
+        c.adoptExternalText("Oh, hello brave world")  // inserted BEFORE the caret
+        expect(
+            tv.selectedRange().location == "Oh, hello brave world".utf16.count,
+            "caret after the change moves with the text: \(tv.selectedRange())")
 
         c.load("one two three")
-        tv.setSelectedRange(NSRange(location: 5, length: 0))            // one t|wo three
-        c.adoptExternalText("one 2 three")                              // the word under the caret was replaced
-        expect(tv.string == "one 2 three" && tv.selectedRange().location <= "one 2".utf16.count, "caret inside replaced text lands at its end: \(tv.selectedRange())")
+        tv.setSelectedRange(NSRange(location: 5, length: 0))  // one t|wo three
+        c.adoptExternalText("one 2 three")  // the word under the caret was replaced
+        expect(
+            tv.string == "one 2 three" && tv.selectedRange().location <= "one 2".utf16.count,
+            "caret inside replaced text lands at its end: \(tv.selectedRange())")
 
-        c.load("a🌍b")                                                   // surrogate pairs must not be split
+        c.load("a🌍b")  // surrogate pairs must not be split
         tv.setSelectedRange(NSRange(location: 4, length: 0))
         c.adoptExternalText("a🌍🌍b")
         expect(tv.string == "a🌍🌍b", "emoji text adopted intact: \(tv.string)")
@@ -50,7 +56,8 @@ extension SelfTest {
         step("server address parsing")
         let n = SyncController.normalizedServerURL
         expect(n("notes.example.com")?.absoluteString == "https://notes.example.com", "bare host gets https")
-        expect(n("  http://localhost:8080/ ")?.absoluteString == "http://localhost:8080", "trims space and trailing slash")
+        expect(
+            n("  http://localhost:8080/ ")?.absoluteString == "http://localhost:8080", "trims space and trailing slash")
         expect(n("https://example.com/seal//")?.absoluteString == "https://example.com/seal", "keeps a path prefix")
         expect(n("") == nil && n("   ") == nil, "empty is rejected")
         expect(n("ftp://example.com") == nil, "non-http schemes are rejected")
@@ -64,7 +71,8 @@ extension SelfTest {
         let store = KeychainCredentialStore(service: "dev.seal.app.selftest")
         store.clear()
         defer { store.clear() }
-        let creds = Credentials(server: URL(string: "https://notes.example.com")!, username: "alice", token: "seal_test_token")
+        let creds = Credentials(
+            server: URL(string: "https://notes.example.com")!, username: "alice", token: "seal_test_token")
         do {
             try store.save(creds)
         } catch {
@@ -100,7 +108,8 @@ extension SelfTest {
             return
         }
         step("sync flows against the real server")
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("seal-app-selftest-\(UUID().uuidString)")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "seal-app-selftest-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
@@ -108,7 +117,8 @@ extension SelfTest {
         let server = Process()
         server.executableURL = URL(fileURLWithPath: binary)
         server.environment = ProcessInfo.processInfo.environment.merging([
-            "SEAL_ADDR": "127.0.0.1:\(port)", "SEAL_DB": dir.appendingPathComponent("s.db").path, "SEAL_REGISTRATION": "first",
+            "SEAL_ADDR": "127.0.0.1:\(port)", "SEAL_DB": dir.appendingPathComponent("s.db").path,
+            "SEAL_REGISTRATION": "first",
         ]) { _, new in new }
         server.standardOutput = FileHandle.nullDevice
         server.standardError = FileHandle.nullDevice
@@ -119,7 +129,9 @@ extension SelfTest {
         let api = SealAPI(baseURL: url)
         var up = false
         for _ in 0..<100 {
-            if (try? await URLSession.shared.data(from: url.appendingPathComponent("healthz"))) != nil { up = true; break }
+            if (try? await URLSession.shared.data(from: url.appendingPathComponent("healthz"))) != nil {
+                up = true; break
+            }
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
         guard up else { expect(false, "server did not start"); return }
@@ -136,13 +148,17 @@ extension SelfTest {
         sync.form.password = "whatever1"
         sync.form.mode = .signIn
         await sync.submit()
-        expect(sync.formError == "Wrong username or password." && sync.credentials == nil, "sign in to a server with no accounts: \(String(describing: sync.formError))")
+        expect(
+            sync.formError == "Wrong username or password." && sync.credentials == nil,
+            "sign in to a server with no accounts: \(String(describing: sync.formError))")
 
         // Create the account: signed in, library uploaded.
         sync.form.mode = .createAccount
         sync.form.password = "correct horse battery"
         await sync.submit()
-        expect(sync.credentials?.username == "alice" && !sync.showingSignIn && sync.form.password.isEmpty, "account created and signed in; password cleared from the form")
+        expect(
+            sync.credentials?.username == "alice" && !sync.showingSignIn && sync.form.password.isEmpty,
+            "account created and signed in; password cleared from the form")
         let uploaded = await eventually { sync.phase == .idle && sync.lastSync != nil }
         expect(uploaded, "first sync completed: \(sync.phase)")
 
@@ -156,7 +172,8 @@ extension SelfTest {
             }
             return all
         }
-        expectEqual2(await serverNotes().filter { !$0.deleted }.count, live.count, "every local note reached the server")
+        expectEqual2(
+            await serverNotes().filter { !$0.deleted }.count, live.count, "every local note reached the server")
 
         // A second account cannot register on a 'first' server.
         sync.presentSignIn()
@@ -168,7 +185,9 @@ extension SelfTest {
         sync.form.username = "mallory"
         sync.form.password = "correct horse battery"
         await sync.submit()
-        expect(sync.formError?.contains("isn't accepting new accounts") == true, "closed registration explained: \(String(describing: sync.formError))")
+        expect(
+            sync.formError?.contains("isn't accepting new accounts") == true,
+            "closed registration explained: \(String(describing: sync.formError))")
 
         // Sign back in as alice: no duplicates, nothing lost.
         sync.form.mode = .signIn
@@ -176,20 +195,25 @@ extension SelfTest {
         await sync.submit()
         expect(sync.credentials != nil, "signed back in: \(String(describing: sync.formError))")
         _ = await eventually { sync.phase == .idle }
-        expectEqual2(localNotes(model).filter { !$0.deleted }.count, live.count, "no notes duplicated or lost by signing out and in")
+        expectEqual2(
+            localNotes(model).filter { !$0.deleted }.count, live.count,
+            "no notes duplicated or lost by signing out and in")
 
         // A local edit reaches the server by itself (debounced auto-sync).
         guard let target = live.first(where: { $0.title == "Welcome to Seal" }) ?? live.first else { return }
         let base = model.note(target.id)!.body
         _ = model.commitEdit(target.id, base: base, text: base + "\nedited locally")
-        let pushed = await eventually { sync.phase == .idle && !((try? model.store.pendingPushes().contains { $0.id == target.id }) ?? true) }
+        let pushed = await eventually {
+            sync.phase == .idle && !((try? model.store.pendingPushes().contains { $0.id == target.id }) ?? true)
+        }
         expect(pushed, "edit auto-synced")
         let onServer = await serverNotes().first { $0.id == target.id }
         expect(onServer?.body == base + "\nedited locally", "server has the edit")
 
         // A remote edit arrives on the next sync and the note updates in place.
         if let remote = onServer {
-            var n = Note(id: remote.id, body: remote.body + "\nedited remotely", createdAt: remote.createdAt, updatedAt: Date())
+            var n = Note(
+                id: remote.id, body: remote.body + "\nedited remotely", createdAt: remote.createdAt, updatedAt: Date())
             n.pinned = remote.pinned
             _ = try? await api.put(token: verify.token, note: n, baseRev: remote.rev)
             sync.syncNow()
@@ -211,7 +235,9 @@ extension SelfTest {
             let noticed = await eventually { sync.notices.contains { $0.showsConflicts } }
             expect(noticed, "a conflict notice is shown: \(sync.notices)")
             let copies = localNotes(model).filter { $0.body.hasPrefix("# Conflicted copy:") }
-            expect(copies.count >= 1 && copies.contains { $0.body.contains("LOCALWORD") }, "the local text survives as a copy")
+            expect(
+                copies.count >= 1 && copies.contains { $0.body.contains("LOCALWORD") },
+                "the local text survives as a copy")
             expect(model.note(target.id)?.body.contains("REMOTEWORD") == true, "the server's text stands")
             if let notice = sync.notices.first { sync.dismiss(notice) }
         }

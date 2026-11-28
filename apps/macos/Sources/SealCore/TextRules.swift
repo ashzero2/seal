@@ -11,7 +11,9 @@ public struct TagMatch: Equatable, Sendable {
 public enum TextRules {
     private typealias Scalars = [Unicode.Scalar]
 
-    private static let trailingPunctuation: Set<Unicode.Scalar> = [".", ",", ";", ":", "!", "?", ")", "]", "}", "'", "\""]
+    private static let trailingPunctuation: Set<Unicode.Scalar> = [
+        ".", ",", ";", ":", "!", "?", ")", "]", "}", "'", "\"",
+    ]
 
     // MARK: Public API
 
@@ -74,8 +76,12 @@ public enum TextRules {
             for marker in ["**", "__", "~~", "==", "*", "_", "`"] {
                 text = text.replacingOccurrences(of: marker, with: "")
             }
-            text = text.replacingOccurrences(of: #"\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)"#, with: "$1", options: .regularExpression)
-            text = string(text.unicodeScalars.map { $0.value >= 0xF0000 && $0.value < 0xF0080 ? Unicode.Scalar($0.value - 0xF0000)! : $0 })
+            text = text.replacingOccurrences(
+                of: #"\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)"#, with: "$1", options: .regularExpression)
+            text = string(
+                text.unicodeScalars.map {
+                    $0.value >= 0xF0000 && $0.value < 0xF0080 ? Unicode.Scalar($0.value - 0xF0000)! : $0
+                })
             parts.append(text)
         }
         let collapsed = parts.joined(separator: " ")
@@ -114,8 +120,8 @@ public enum TextRules {
         var i = 0
         while i < n {
             guard b[i] == "#",
-                  i == 0 || isSpace(b[i - 1]),
-                  i + 1 < n, !isSpace(b[i + 1]), b[i + 1] != "#"
+                i == 0 || isSpace(b[i - 1]),
+                i + 1 < n, !isSpace(b[i + 1]), b[i + 1] != "#"
             else { i += 1; continue }
 
             var text: Scalars?
@@ -167,7 +173,8 @@ public enum TextRules {
 
     private static func isSpace(_ s: Unicode.Scalar) -> Bool { s.properties.isWhitespace }
     private static func isASCIIPunctuation(_ s: Unicode.Scalar) -> Bool {
-        (0x21...0x2F).contains(s.value) || (0x3A...0x40).contains(s.value) || (0x5B...0x60).contains(s.value) || (0x7B...0x7E).contains(s.value)
+        (0x21...0x2F).contains(s.value) || (0x3A...0x40).contains(s.value) || (0x5B...0x60).contains(s.value)
+            || (0x7B...0x7E).contains(s.value)
     }
 
     private static func string(_ scalars: Scalars) -> String {
