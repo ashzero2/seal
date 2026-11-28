@@ -10,6 +10,12 @@ extension SelfTest {
             let frameView = content.superview
         else { expect(false, "main window with ColumnsController exists"); return }
 
+        // AppKit restores the saved split state, so exercise the shell from a known visible layout.
+        columns.listItem.isCollapsed = false
+        columns.sidebarItem.isCollapsed = false
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        content.layoutSubtreeIfNeeded()
+
         let height = frameView.bounds.height
         expect(
             abs(content.frame.maxY - height) < 0.5,

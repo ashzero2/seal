@@ -46,10 +46,15 @@ extension SelfTest {
             "caret in the link reveals it")
 
         let tag = style("x #getting started# y")
-        expect(hidden(tag, 18) && !hidden(tag, 2), "closing # of a multi-word tag hidden, leading # kept")
+        expect(hidden(tag, 18) && hidden(tag, 2), "tag syntax hides away from the caret")
+        let tagGap = tag.attribute(.kern, at: 1, effectiveRange: nil) as? CGFloat ?? 0
+        expect(tagGap > 9, "inline tags retain a visible gap before their capsule")
+        let tagParagraph = tag.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        expect((tagParagraph?.headIndent ?? 0) >= 9, "wrapped tag capsules stay within the text column")
         expect(
-            !hidden(style("x #getting started# y", reveal: NSRange(location: 10, length: 0)), 18),
-            "caret on the tag shows its closing #")
+            !hidden(style("x #getting started# y", reveal: NSRange(location: 10, length: 0)), 2)
+                && !hidden(style("x #getting started# y", reveal: NSRange(location: 10, length: 0)), 18),
+            "caret on the tag shows both markers")
     }
 
     static func markerRevealLive() async {
@@ -113,6 +118,7 @@ extension SelfTest {
         defer { model.editorSettings = savedSettings; model.showsFormatBar = savedBar }
 
         guard let editor = model.activeEditor else { expect(false, "editor is mounted"); return }
+        expect(!editor.scrollView.automaticallyAdjustsContentInsets, "the editor does not add a second title bar inset")
         model.editorSettings = EditorSettings(font: .serif, size: 20, lineWidth: 640)
         let font = editor.textView.font
         expect(font?.pointSize == 20, "text size applies to the open editor: \(String(describing: font?.pointSize))")

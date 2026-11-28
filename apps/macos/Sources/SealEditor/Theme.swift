@@ -40,7 +40,7 @@ public struct EditorSettings: Equatable, Sendable {
     public var font: EditorFont = .system
     public var size: CGFloat = 17
     /// Width of the text column; wider windows centre it.
-    public var lineWidth: CGFloat = 720
+    public var lineWidth: CGFloat = 680
     public init() {}
     public init(font: EditorFont, size: CGFloat, lineWidth: CGFloat) {
         self.font = font; self.size = size; self.lineWidth = lineWidth
@@ -53,27 +53,27 @@ enum Theme {
 
     // Derived from the body size so headings keep their proportions at any size.
     static var bodySize: CGFloat { settings.size }
-    static var titleSize: CGFloat { (settings.size * 1.75).rounded() }
+    static var titleSize: CGFloat { (settings.size * 1.85).rounded() }
     static var headingSizes: [CGFloat] { [26, 22, 19, 17, 17, 17].map { ($0 * settings.size / 17).rounded() } }
 
     // Each markdown line is a paragraph: `paragraphGap` spaces prose and list items alike, while
     // lines of one block (quote, code) use `blockLineSpacing` so the block reads as one piece.
-    static let lineSpacing: CGFloat = 5
-    static let paragraphGap: CGFloat = 7
+    static let lineSpacing: CGFloat = 4
+    static let paragraphGap: CGFloat = 5
     static var blockLineSpacing: CGFloat { lineSpacing + paragraphGap }
     static func headingSpaceBefore(level: Int) -> CGFloat { level <= 2 ? 22 : 14 }
     static var columnWidth: CGFloat { settings.lineWidth }
 
     // Item text starts at `listOffset` so bullets, numbers and checkboxes line their text up.
     static let listIndent: CGFloat = 24
-    static let listOffset: CGFloat = 26
+    static let listOffset: CGFloat = 30
     /// Deeper list levels still indent (bullet shapes cycle); capped so the text keeps some room.
     static let maxListLevel = 8
     static let quoteIndent: CGFloat = 20
     static let tableCellPad: CGFloat = 8
     static let tableRowSpacing: CGFloat = 10
-    static let checkboxSize: CGFloat = 16
-    static let bulletSize: CGFloat = 6
+    static let checkboxSize: CGFloat = 17
+    static let bulletSize: CGFloat = 5
 
     static func font(size: CGFloat = bodySize, bold: Bool = false, italic: Bool = false, mono: Bool = false) -> NSFont {
         var f: NSFont
@@ -124,7 +124,7 @@ enum Theme {
     }
 
     /// Tag capsule, code block and inline-code fills: neutral, so they work on any background.
-    static var capsuleFill: NSColor { translucentLabel(0.10) }
+    static var capsuleFill: NSColor { translucentLabel(0.17) }
     static var codeBlockFill: NSColor { translucentLabel(0.06) }
     static var inlineCodeFill: NSColor { translucentLabel(0.09) }
 

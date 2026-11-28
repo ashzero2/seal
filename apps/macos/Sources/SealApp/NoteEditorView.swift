@@ -24,6 +24,7 @@ struct NoteEditorView: NSViewRepresentable {
         let c = context.coordinator
         // The text starts below the top row (the capsule lives there) and scrolls up under it.
         c.controller.textView.textContainerInset = NSSize(width: 0, height: Chrome.headerHeight + 12)
+        c.controller.scrollView.automaticallyAdjustsContentInsets = false
         c.controller.textView.backgroundColor = .sealEditor
         c.controller.apply(settings: model.editorSettings)
 

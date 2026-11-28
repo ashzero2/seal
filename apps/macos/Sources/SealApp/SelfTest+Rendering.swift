@@ -86,6 +86,14 @@ extension SelfTest {
             style("- [ ]").attribute(.sealCheckboxForTest, at: 2, effectiveRange: nil) != nil,
             "- [ ] at end of line is a checkbox")
 
+        let editor = EditorController()
+        editor.apply(settings: EditorSettings(font: .monospaced, size: 17, lineWidth: 680))
+        let tagged = style("text #tag")
+        let bodyFont = tagged.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        let tagFont = tagged.attribute(.font, at: 6, effectiveRange: nil) as? NSFont
+        expect(bodyFont?.familyName == tagFont?.familyName, "tags use the selected editor font")
+        editor.apply(settings: EditorSettings())
+
         func indent(_ s: NSAttributedString) -> CGFloat {
             (s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.firstLineHeadIndent ?? -1
         }

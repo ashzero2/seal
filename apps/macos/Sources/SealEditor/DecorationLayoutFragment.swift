@@ -4,7 +4,8 @@ import AppKit
 /// The syntax they replace is zero-width (see `MarkdownStyler`), so this fragment paints over it.
 final class DecorationLayoutFragment: NSTextLayoutFragment {
     /// Must match the spacing MarkdownStyler adds around tags, or neighbouring capsules touch.
-    static let capsulePadX: CGFloat = 5
+    static let capsulePadX: CGFloat = 9
+    static var tagIconWidth: CGFloat { Theme.bodySize * 1.18 }
 
     override var renderingSurfaceBounds: CGRect {
         // Room for the quote bar, which is drawn half a line spacing below the fragment.
@@ -160,7 +161,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             }
         }
         text.enumerateAttribute(.sealTag, in: whole) { value, run, _ in
-            if value != nil { drawCapsule(run, at: point, in: context) }
+            if let icon = value as? Bool { drawCapsule(run, icon: icon, at: point, in: context) }
         }
         text.enumerateAttribute(.sealBullet, in: whole) { value, run, _ in
             if let level = value as? Int { drawBullet(run, level: level, at: point, in: context) }
@@ -170,31 +171,59 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         }
     }
 
-    private func drawCapsule(_ run: NSRange, at point: CGPoint, in context: CGContext) {
-        context.setFillColor(Theme.capsuleFill.cgColor)
+    private func drawCapsule(_ run: NSRange, icon: Bool, at point: CGPoint, in context: CGContext) {
         for line in textLineFragments {
             let part = NSIntersectionRange(line.characterRange, run)
             guard part.length > 0 else { continue }
             let x0 = line.locationForCharacter(at: part.location).x
-            // The kern after a tag would widen the capsule, so a trailing tag ends at its text plus padding.
-            // TextKit drops a hidden closing "#"'s negative kern on a line's last glyph, so measure to its start.
+            // TextKit can drop the trailing kern at line ends; measure the visible glyph instead.
             let lastHidden =
                 part.upperBound == run.upperBound && part.length > 1
                 && (line.attributedString.attribute(.foregroundColor, at: part.upperBound - 1, effectiveRange: nil)
                     as? NSColor) == .clear
-            let x1 =
-                lastHidden
-                ? line.locationForCharacter(at: part.upperBound - 1).x
-                : line.locationForCharacter(at: part.location + part.length).x
-                    - (part.upperBound == run.upperBound ? Self.capsulePadX : 0)
+            let x1: CGFloat
+            if lastHidden {
+                x1 = line.locationForCharacter(at: part.upperBound - 1).x
+            } else {
+                let ns = line.attributedString.string as NSString
+                let last = ns.rangeOfComposedCharacterSequence(at: part.upperBound - 1)
+                let font =
+                    line.attributedString.attribute(.font, at: last.location, effectiveRange: nil) as? NSFont
+                    ?? Theme.font()
+                let width = (ns.substring(with: last) as NSString).size(withAttributes: [.font: font]).width
+                x1 = line.locationForCharacter(at: last.location).x + width
+            }
             let b = line.typographicBounds
             let rect = CGRect(
-                x: point.x + b.minX + x0 - Self.capsulePadX, y: point.y + b.minY + 1,
-                width: (x1 - x0) + 2 * Self.capsulePadX, height: b.height - Theme.lineSpacing + 1)
+                x: point.x + b.minX + x0 - Self.capsulePadX, y: point.y + b.minY - 2,
+                width: (x1 - x0) + 2 * Self.capsulePadX, height: b.height - Theme.lineSpacing + 6)
             let radius = rect.height / 2
+            context.setFillColor(Theme.capsuleFill.cgColor)
             context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
             context.fillPath()
+            if icon && part.location == run.location {
+                drawTagIcon(at: CGPoint(x: point.x + b.minX + x0, y: rect.midY), in: context)
+            }
         }
+    }
+
+    private func drawTagIcon(at point: CGPoint, in context: CGContext) {
+        let scale = Theme.bodySize / 17
+        let x = point.x + 1 * scale, y = point.y
+        context.setStrokeColor(NSColor.secondaryLabelColor.cgColor)
+        context.setLineWidth(1.6 * scale)
+        context.setLineCap(.round)
+        for offset: CGFloat in [4, 10] {
+            for (start, end): (CGFloat, CGFloat) in [(-7, -5), (-2, 2), (5, 7)] {
+                context.move(to: CGPoint(x: x + offset * scale, y: y + start * scale))
+                context.addLine(to: CGPoint(x: x + offset * scale, y: y + end * scale))
+            }
+        }
+        for offset: CGFloat in [-3, 3] {
+            context.move(to: CGPoint(x: x + scale, y: y + offset * scale))
+            context.addLine(to: CGPoint(x: x + 13 * scale, y: y + offset * scale))
+        }
+        context.strokePath()
     }
 
     /// One rounded background per wrapped line. The right edge is the last visible glyph's end, since
@@ -270,10 +299,11 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         let path = CGPath(
             roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), cornerWidth: 4.5, cornerHeight: 4.5, transform: nil)
         if checked {
-            context.setFillColor(Theme.accent.cgColor)
+            context.setStrokeColor(NSColor.secondaryLabelColor.withAlphaComponent(0.65).cgColor)
+            context.setLineWidth(1.2)
             context.addPath(path)
-            context.fillPath()
-            context.setStrokeColor(NSColor.white.cgColor)
+            context.strokePath()
+            context.setStrokeColor(NSColor.secondaryLabelColor.cgColor)
             context.setLineWidth(1.8)
             context.setLineCap(.round)
             context.setLineJoin(.round)

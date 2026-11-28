@@ -136,11 +136,7 @@ public enum MarkdownStyler {
                 padListPrefix(from: box.location, to: box.upperBound, kernAt: box.location + 2)  // on "]"
                 if checked {
                     let rest = NSRange(location: m.range.upperBound, length: lineLen - m.range.upperBound)
-                    out.addAttributes(
-                        [
-                            .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                            .foregroundColor: NSColor.secondaryLabelColor,
-                        ], range: rest)
+                    out.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: rest)
                 }
             } else if !ordered {
                 out.addAttributes([.foregroundColor: NSColor.clear, .sealBullet: level % 3], range: marker)
@@ -472,15 +468,21 @@ public enum MarkdownStyler {
         let pad = DecorationLayoutFragment.capsulePadX
         for tag in TextRules.scanTags(inLine: scalars) {
             let lo = offsets[tag.range.lowerBound], hi = offsets[tag.range.upperBound]
+            let range = NSRange(location: lo, length: hi - lo)
+            let editing = touches(reveal, range)
             out.addAttributes(
                 [
                     .foregroundColor: NSColor.labelColor,
-                    .font: NSFont.systemFont(ofSize: min(baseSize, Theme.bodySize), weight: .medium),
-                    .sealTag: true,
-                ], range: NSRange(location: lo, length: hi - lo))
+                    .font: Theme.font(size: min(baseSize, Theme.bodySize)),
+                    .sealTag: !editing,
+                ], range: range)
+            if !editing {
+                MarkdownStyler.hide(
+                    NSRange(location: lo, length: 1), in: out, extraKern: DecorationLayoutFragment.tagIconWidth)
+            }
             let last = NSRange(location: hi - 1, length: 1)
             let ns = out.string as NSString
-            if hi - lo > 2, ns.character(at: hi - 1) == 0x23, !touches(reveal, NSRange(location: lo, length: hi - lo)) {
+            if hi - lo > 2, ns.character(at: hi - 1) == 0x23, !editing {
                 // Closing "#" of a multi-word tag is syntax; its kern still carries the capsule pad.
                 hide(last, in: out, extraKern: pad)
             } else {
@@ -488,13 +490,15 @@ public enum MarkdownStyler {
             }
             if lo > 0 {
                 let existing = out.attribute(.kern, at: lo - 1, effectiveRange: nil) as? CGFloat ?? 0
-                out.addAttribute(.kern, value: max(existing, 0) + pad, range: NSRange(location: lo - 1, length: 1))
-            } else if let style = out.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
-                style.firstLineHeadIndent == 0, style.headIndent == 0
+                out.addAttribute(.kern, value: max(existing, 0) + pad + 4, range: NSRange(location: lo - 1, length: 1))
+            }
+            if let style = out.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
+                style.headIndent == 0
             {
-                // Inset a line-leading tag so the capsule edge, not its text, aligns with the column.
+                // Leave room for the capsule when a tag begins a visual line.
                 let m = style.mutableCopy() as! NSMutableParagraphStyle
-                m.firstLineHeadIndent = pad
+                if lo == 0 && m.firstLineHeadIndent == 0 { m.firstLineHeadIndent = pad }
+                m.headIndent = pad
                 out.addAttribute(.paragraphStyle, value: m, range: NSRange(location: 0, length: out.length))
             }
         }

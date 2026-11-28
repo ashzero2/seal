@@ -13,6 +13,9 @@ extension SelfTest {
         window.contentView = c.scrollView
         c.scrollView.frame = window.contentView!.bounds
         let tv = c.textView
+        expect(
+            tv.selectedTextAttributes[.foregroundColor] == nil,
+            "selection preserves hidden markdown marker colors")
 
         func turn() async { try? await Task.sleep(nanoseconds: 80_000_000) }
         func key(_ chars: String, _ code: UInt16) {
@@ -40,6 +43,11 @@ extension SelfTest {
         expect(
             tv.string == "- one \n- ",
             "Return over selected list text continues the list: \(tv.string.debugDescription)")
+
+        let list = "- [ ] one\n- [x] two\n- [ ] three"
+        await setUp(list, caret: 0, length: (list as NSString).length)
+        tv.insertText(list, replacementRange: tv.selectedRange())
+        expect(tv.string == list, "replacing a selected checklist preserves its lines")
 
         await setUp("- item", caret: 2); backspace()
         expect(tv.string == "item", "Backspace at a bullet's text removes the marker: \(tv.string.debugDescription)")

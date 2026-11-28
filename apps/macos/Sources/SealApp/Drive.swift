@@ -52,6 +52,9 @@ enum Drive {
         await type("- one\n", e)
         await key("\t", code: 48, e)
         await type("nested\n", e); await snap("checklist-6-bullets", e)
+        e.textView.setSelectedRange(NSRange(location: 10, length: (e.textView.string as NSString).length - 10))
+        await pause(0.3)
+        await snap("checklist-7-selected", e)
     }
 
     static func formatting(_ model: AppModel) async {
