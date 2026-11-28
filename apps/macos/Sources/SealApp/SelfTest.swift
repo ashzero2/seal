@@ -91,6 +91,8 @@ enum SelfTest {
         noteStats()
         editorFormatting()
         markerHiding()
+        markdownRendering()
+        await editingBehaviour()
         await markerRevealLive()
         await editorChrome(model)
         await sidebarAndNavigation(model)

@@ -12,8 +12,12 @@ A note's tags are derived from its body; they are never stored as separate truth
 
 ### Scanning
 
-1. Split the body into lines on `\n` or `\r\n`. Skip lines inside **fenced code blocks** (a line that, after leading
-   whitespace, starts with ```` ``` ```` or `~~~` toggles the fence; the fence lines themselves are skipped too).
+1. Split the body into lines on `\n` or `\r\n`. Skip lines inside **fenced code blocks**; the fence lines
+   themselves are skipped too. A fence **opens** on a line that, after leading whitespace, starts with
+   three or more backticks or three or more tildes (a backtick fence's remaining text may not contain a
+   backtick). It **closes** only on a line of the *same* character, at least as many of them, followed by
+   nothing but whitespace. Any other line inside, including a fence of the other kind or a shorter
+   one, is code. An unclosed fence runs to the end of the note.
 2. Within remaining lines, blank out **inline code spans** (a backtick run plus the next run of the
    same length on the same line, with at least one character between them) before looking for tags.
 3. Scan each line left to right for an **opening `#`**. A `#` opens a tag only if:
@@ -65,7 +69,8 @@ The preview is the note text *after* the title line, flattened for list rows.
    checkbox marker that ends the (trimmed) line counts too, so an empty item (`-`, `- [ ]`)
    contributes nothing.
 4. Remove inline emphasis markers (`**`, `__`, `*`, `_`, `~~`, `==`) and backticks; replace
-   `[text](url)` with `text`.
+   `[text](url)` with `text` (the url may contain one level of balanced parentheses). A backslash
+   before ASCII punctuation is dropped and that character kept literally, never stripped as a marker.
 5. Join the lines with a single space, collapse whitespace runs to one space, trim.
 6. Truncate to **140 Unicode scalar values** (no ellipsis; the UI adds one if wanted).
 
@@ -119,12 +124,18 @@ text-change path (so undo and sync see a normal edit).
   insert an empty pair with the caret between the markers.
 - Already wrapped, by markers just outside the selection or at the selection's own ends: unwrap
   (toggle). Otherwise wrap.
+- A selection is trimmed of leading and trailing spaces and tabs before wrapping.
+- A selection across lines wraps each line separately, after any list, quote or heading marker
+  (blank results are skipped). If every line is already wrapped, all are unwrapped instead. The
+  result selects the whole affected lines.
 - Bold and italic share `*` and nest. Bold counts as present with >= 2 stars each side; italic with
   an *odd* number (1 or 3). So `**x**` is bold only and italicising it gives `***x***`; removing
   bold from `***x***` leaves `*x*`.
 
 **Link.** Selected text `t` becomes `[t](url)` with `url` selected. A selected URL becomes
 `[](URL)` with the caret in the label. Nothing selected: `[](url)` with the caret in the label.
+A selection inside an existing `[label](destination)` selects its destination instead (the text is
+unchanged).
 
 **Line commands** act on every line the selection touches; a selection that ends exactly at the
 start of a line does not include that line. Line endings (`\n`, `\r\n`) are preserved; blank lines
@@ -134,6 +145,7 @@ are skipped when more than one line is selected.
   level a block already has removes it. Level 0 removes the marker.
 - **Bullet `- `, numbered `1. ` (renumbered from 1), todo `- [ ] `:** converts the line, keeping its
   indent. If every selected line already has that kind, the list syntax is removed instead.
+  Converting to todo keeps a checked box checked (`1. [x] a` becomes `- [x] a`).
 - **Quote `> `:** adds, or removes if every line is already quoted.
 - **Indent / outdent:** two spaces per level; outdent removes up to two leading spaces (or one tab)
   and does nothing if there is nothing to remove.

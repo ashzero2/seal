@@ -21,6 +21,7 @@
     { "name": "mid-line checkbox", "input": "text - [ ] x", "hasTodo": false },
     { "name": "inside fenced code", "input": "```\n- [ ] x\n```", "hasTodo": false },
     { "name": "open after a closed fence", "input": "```\ncode\n```\n- [ ] x", "hasTodo": true },
+    { "name": "other fence kind does not close", "input": "```\n~~~\n- [ ] x\n```", "hasTodo": false },
     { "name": "CRLF line endings", "input": "a\r\n- [ ] b\r\n", "hasTodo": true }
   ]
 }

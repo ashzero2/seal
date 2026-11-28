@@ -93,7 +93,7 @@ enum Bench {
         let line = ns.substring(with: para)
         let reps = 2000
         let t0 = Profile.now()
-        for _ in 0..<reps { _ = MarkdownStyler.style(paragraph: line, inFence: false) }
+        for _ in 0..<reps { _ = MarkdownStyler.style(paragraph: line, fence: .none) }
         print(String(format: "MarkdownStyler.style alone on the target line: %.3f ms/call", Double(Profile.now() - t0) / 1e6 / Double(reps)))
 
         // Scenario A2: does cost depend on where in the note you type? (Scrolls the caret into view.)

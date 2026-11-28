@@ -9,11 +9,19 @@ extension NSAttributedString.Key {
     static let sealCheckbox = NSAttributedString.Key("seal.checkbox")
     /// On a block-quote line: draws the quote bar.
     static let sealQuote = NSAttributedString.Key("seal.quote")
+    static let sealRule = NSAttributedString.Key("seal.rule")
+    static let sealImage = NSAttributedString.Key("seal.image")
+    static let sealTableRow = NSAttributedString.Key("seal.tableRow")
     /// On a fenced-code line: its position in the block, so the block is drawn as one rounded rectangle.
     static let sealCodeBlock = NSAttributedString.Key("seal.codeBlock")
     /// Inline `code` and ==marked== runs: drawn as rounded backgrounds by the layout fragment.
     static let sealInlineCode = NSAttributedString.Key("seal.inlineCode")
     static let sealMark = NSAttributedString.Key("seal.mark")
+}
+
+/// A line's role in a fenced code block, as decided by the shared fence rule (`SealCore.Fence`).
+public enum FenceLine: Int, Hashable, Sendable {
+    case none, open, code, close
 }
 
 /// Where a line sits in a fenced code block.
@@ -68,6 +76,13 @@ enum Theme {
     // indent, so bullets, numbers and checkboxes all line their text up.
     static let listIndent: CGFloat = 24
     static let listOffset: CGFloat = 26
+    /// Deeper list levels still indent (bullet shapes cycle); capped so the text keeps some room.
+    static let maxListLevel = 8
+    /// Each quote level's indent; its bar sits at the start of it.
+    static let quoteIndent: CGFloat = 20
+    /// Table cells: inner padding and the extra spacing between rows.
+    static let tableCellPad: CGFloat = 8
+    static let tableRowSpacing: CGFloat = 10
     static let checkboxSize: CGFloat = 16
     static let bulletSize: CGFloat = 6
 

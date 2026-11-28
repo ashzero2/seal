@@ -66,7 +66,7 @@ enum AppRuntime {
 
     /// Prefer a real screen capture of the window (it includes materials, glass and the window
     /// buttons); fall back to drawing the view hierarchy when screen recording is not allowed.
-    private static func captureWindow(_ window: NSWindow, to path: String) {
+    static func captureWindow(_ window: NSWindow, to path: String) {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         task.arguments = ["-x", "-o", "-l\(window.windowNumber)", path]

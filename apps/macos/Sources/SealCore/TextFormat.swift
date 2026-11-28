@@ -76,7 +76,12 @@ public enum TextFormat {
     /// selection is "already bold" if it has at least two stars on each side, "already italic" if
     /// it has an odd number (so `**x**` is bold but not italic, and italicising it adds a star).
     private static func wrap(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character? = nil, level: Int = 0) -> TextEdit? {
+        if sel.length > 0, ns.substring(with: sel).contains(where: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
+            return wrapLines(ns, sel, marker: marker, runChar: runChar, level: level)
+        }
         let m = marker.utf16.count
+        // Markers hugging whitespace ("** word **") don't render, so wrap the trimmed text.
+        let sel = trimmed(ns, sel)
         let caret = sel.length == 0
         var target = sel
         if caret {
@@ -137,9 +142,56 @@ public enum TextFormat {
         return TextEdit(range: target, replacement: marker + inner + marker, selection: selection)
     }
 
+    private static func trimmed(_ ns: NSString, _ r: NSRange) -> NSRange {
+        guard r.length > 0 else { return r }
+        func space(_ i: Int) -> Bool { [0x20, 0x09].contains(ns.character(at: i)) }
+        var lo = r.location, hi = r.upperBound
+        while lo < hi, space(lo) { lo += 1 }
+        while hi > lo, space(hi - 1) { hi -= 1 }
+        return lo == hi ? NSRange(location: r.location, length: 0) : NSRange(location: lo, length: hi - lo)
+    }
+
+    private static func wrapLines(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character?, level: Int) -> TextEdit? {
+        let (range, _) = affectedLines(ns, sel)
+        var segments: [NSRange] = []
+        ns.enumerateSubstrings(in: range, options: [.byLines, .substringNotRequired]) { _, lineRange, _, _ in
+            let line = ns.substring(with: lineRange)
+            let prefixLen = [listPrefix, quotePrefix, headingPrefix]
+                .compactMap { $0.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length))?.range.length }
+                .max() ?? 0
+            let start = max(sel.location, lineRange.location + prefixLen)
+            let end = min(sel.upperBound, lineRange.upperBound)
+            guard end > start else { return }
+            let seg = trimmed(ns, NSRange(location: start, length: end - start))
+            if seg.length > 0 { segments.append(seg) }
+        }
+        guard !segments.isEmpty else { return nil }
+        func isUnwrap(_ e: TextEdit) -> Bool { e.replacement.utf16.count < e.range.length }
+        let edits = segments.map { wrap(ns, $0, marker: marker, runChar: runChar, level: level) }
+        let allWrapped = edits.allSatisfy { $0.map(isUnwrap) ?? false }
+
+        let work = NSMutableString(string: ns.substring(with: range))
+        for edit in edits.reversed() {
+            guard let edit, isUnwrap(edit) == allWrapped else { continue }
+            work.replaceCharacters(in: NSRange(location: edit.range.location - range.location, length: edit.range.length),
+                                   with: edit.replacement)
+        }
+        var length = work.length
+        if work.hasSuffix("\r\n") { length -= 2 } else if work.hasSuffix("\n") { length -= 1 }
+        return TextEdit(range: range, replacement: work as String, selection: NSRange(location: range.location, length: length))
+    }
+
     // MARK: Link
 
+    private static let existingLink = try! NSRegularExpression(pattern: #"\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))*)\)"#)
+
     private static func link(_ ns: NSString, _ sel: NSRange) -> TextEdit? {
+        let lineRange = ns.lineRange(for: NSRange(location: sel.location, length: 0))
+        for m in existingLink.matches(in: ns as String, range: lineRange)
+        where sel.location >= m.range.location && sel.upperBound <= m.range.upperBound {
+            let url = m.range(at: 2)
+            return TextEdit(range: url, replacement: ns.substring(with: url), selection: url)
+        }
         var target = sel
         if sel.length == 0, let word = wordRange(ns, at: sel.location) { target = word }
         let s = ns.substring(with: target)
@@ -200,7 +252,7 @@ public enum TextFormat {
     }
 
     private static let headingPrefix = try! NSRegularExpression(pattern: #"^#{1,6}[ \t]+"#)
-    private static let listPrefix = try! NSRegularExpression(pattern: #"^([ \t]*)(?:([-*+])|([0-9]+)\.)[ \t]+(\[[ xX]\][ \t]+)?"#)
+    private static let listPrefix = try! NSRegularExpression(pattern: #"^([ \t]*)(?:([-*+])|([0-9]+)\.)[ \t]+(\[[ xX]\](?:[ \t]+|$))?"#)
     private static let quotePrefix = try! NSRegularExpression(pattern: #"^([ \t]*)>[ \t]?"#)
 
     private static func headingLevel(_ line: String) -> Int {
@@ -229,7 +281,7 @@ public enum TextFormat {
 
     private enum ListKind { case bullet, numbered, todo }
 
-    private struct ListInfo { var indent: String; var kind: ListKind; var rest: String }
+    private struct ListInfo { var indent: String; var kind: ListKind; var rest: String; var checked: Bool }
 
     /// Splits a line into indent, list kind and the text after the marker (and checkbox).
     private static func parseList(_ line: String) -> ListInfo? {
@@ -238,7 +290,8 @@ public enum TextFormat {
         let indent = ns.substring(with: m.range(at: 1))
         let hasBox = m.range(at: 4).location != NSNotFound
         let kind: ListKind = m.range(at: 3).location != NSNotFound ? .numbered : (hasBox ? .todo : .bullet)
-        return ListInfo(indent: indent, kind: kind, rest: ns.substring(from: m.range.upperBound))
+        let checked = hasBox && ns.substring(with: m.range(at: 4)).lowercased().contains("x")
+        return ListInfo(indent: indent, kind: kind, rest: ns.substring(from: m.range.upperBound), checked: checked)
     }
 
     private static func list(_ ns: NSString, _ sel: NSRange, kind: ListKind) -> TextEdit? {
@@ -257,7 +310,7 @@ public enum TextFormat {
             let marker: String
             switch kind {
             case .bullet: marker = "- "
-            case .todo: marker = "- [ ] "
+            case .todo: marker = info?.checked == true ? "- [x] " : "- [ ] "
             case .numbered: number += 1; marker = "\(number). "
             }
             return Line(text: indent + marker + rest, newline: line.newline)

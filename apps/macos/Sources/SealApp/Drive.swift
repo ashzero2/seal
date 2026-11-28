@@ -25,6 +25,7 @@ enum Drive {
         if scenario == "all" || scenario == "formatting" { await formatting(model) }
         if scenario == "all" || scenario == "caret" { await caret(model) }
         if scenario == "all" || scenario == "tagnote" { await tagNote(model) }
+        if scenario == "all" || scenario == "blocks" { await blocks(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -94,6 +95,25 @@ enum Drive {
         await type("\nsecond", e); await snap("tag-4-second", e)
     }
 
+    static func blocks(_ model: AppModel) async {
+        guard let e = await freshNote(model) else { return }
+        await type("Blocks\n", e)
+        await type("| Name | Role | Notes |\n|---|---|---|\n| Ana | Design | Leads the *UI* |\n| Bo | Code | `swift` |\n\n", e)
+        await type("---\n", e)
+        await type("> outer quote\n", e)
+        await type(">> inner quote\n\n", e)
+        await type("***both*** and **bold *nested*** and \\*literal\\* and snake_case\n", e)
+        await type("[Swift](https://en.wikipedia.org/wiki/Swift_(language)) <https://x.io> https://y.io/path\n", e)
+        await type("![a cat](https://x.io/cat.png)\n", e)
+        await type("- one\n", e)
+        await key("\t", code: 48, e); await type("two\n", e)
+        await key("\t", code: 48, e); await type("three\n", e)
+        await key("\t", code: 48, e); await type("four\n", e)
+        await key("\t", code: 48, e); await type("five", e)
+        window.makeFirstResponder(nil)
+        await snap("blocks", e)
+    }
+
     static func caret(_ model: AppModel) async {
         guard let e = await freshNote(model) else { return }
         await type("Caret\nplain **bold** tail", e)
@@ -160,7 +180,8 @@ enum Drive {
         }
         guard let view = e.scrollView.superview?.superview ?? e.scrollView.superview else { return }
         let path = "\(dir)/\(String(format: "%02d", shot))-\(name).png"
-        write(view, to: path)
+        AppRuntime.captureWindow(window, to: path)
+        if !FileManager.default.fileExists(atPath: path) { write(view, to: path) }
     }
 
     /// Where the insertion point is drawn, in text-view coordinates (to spot a caret inside a box).

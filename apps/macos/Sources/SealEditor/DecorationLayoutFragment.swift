@@ -22,6 +22,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0,
               text.attribute(.sealCodeBlock, at: 0, effectiveRange: nil) != nil
                 || text.attribute(.sealQuote, at: 0, effectiveRange: nil) != nil
+                || text.attribute(.sealRule, at: 0, effectiveRange: nil) != nil
+                || text.attribute(.sealTableRow, at: 0, effectiveRange: nil) != nil
         else { return base }
         let (left, right) = columnEdges
         return base.union(CGRect(x: left - 8, y: base.minY, width: right - left + 16, height: base.height))
@@ -59,12 +61,25 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         return (point.y + before, max(0, layoutFragmentFrame.height - before - after))
     }
 
+    private func lineSpacing(of text: NSAttributedString) -> CGFloat {
+        (text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.lineSpacing ?? Theme.lineSpacing
+    }
+
     private func lineCenterY(_ line: NSTextLineFragment, at point: CGPoint) -> CGFloat {
         // The line box includes the extra line spacing below the glyphs; centre on the glyphs,
         // then nudge down: x-height text looks centred a little below the geometric middle of
         // the ascender-to-descender box.
         let b = line.typographicBounds
         return point.y + b.minY + (b.height - Theme.lineSpacing) / 2 + 2
+    }
+
+    /// The same rectangle used for drawing, in the text container's coordinates.
+    func checkboxRect(at offset: Int) -> CGRect? {
+        guard let line = textLineFragments.first(where: { NSLocationInRange(offset, $0.characterRange) }) else { return nil }
+        let origin = layoutFragmentFrame.origin
+        let x = origin.x + line.typographicBounds.minX + line.locationForCharacter(at: offset).x
+        let y = lineCenterY(line, at: origin)
+        return CGRect(x: x, y: y - Theme.checkboxSize / 2, width: Theme.checkboxSize, height: Theme.checkboxSize)
     }
 
     // MARK: Drawing
@@ -86,19 +101,48 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             context.fillPath()
         }
 
-        // Block quote bar.
-        if text.attribute(.sealQuote, at: 0, effectiveRange: nil) != nil {
+        if let depth = text.attribute(.sealQuote, at: 0, effectiveRange: nil) as? Int, depth > 0 {
             let (left, _) = columnEdges
             // TextKit 2 puts a line's spacing *above* its glyphs, so the fragment's full height,
             // shifted down by half the spacing, centres the bar on the text. Quote lines have no
             // paragraph spacing, so each bar starts exactly where the one above ends.
-            let style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-            let spacing = style?.lineSpacing ?? Theme.lineSpacing
             let (y, h) = contentSpan(text, at: point)
-            let bar = CGRect(x: point.x + left, y: y + spacing / 2, width: 3, height: h)
+            let spacing = lineSpacing(of: text)
             context.setFillColor(NSColor.tertiaryLabelColor.cgColor)
-            context.addPath(CGPath(rect: bar, transform: nil))  // square ends: stacked lines join without a notch
+            for level in 0..<depth {
+                let bar = CGRect(x: point.x + left + CGFloat(level) * Theme.quoteIndent, y: y + spacing / 2, width: 3, height: h)
+                context.addPath(CGPath(rect: bar, transform: nil))  // square ends: stacked lines join without a notch
+            }
             context.fillPath()
+        }
+
+        if text.attribute(.sealRule, at: 0, effectiveRange: nil) != nil {
+            let (left, right) = columnEdges
+            let (y, h) = contentSpan(text, at: point)
+            let spacing = lineSpacing(of: text)
+            let mid = (y + spacing + y + h) / 2
+            context.setFillColor(NSColor.separatorColor.cgColor)
+            context.fill(CGRect(x: point.x + left, y: mid.rounded() - 0.5, width: right - left, height: 1))
+        }
+
+        if let row = text.attribute(.sealTableRow, at: 0, effectiveRange: nil) as? TableRowContext, row.kind != .delimiter {
+            let (left, _) = columnEdges
+            let (y, h) = contentSpan(text, at: point)
+            let spacing = lineSpacing(of: text)
+            let top = y + spacing / 2, bottom = y + h + spacing / 2
+            let width = CGFloat(row.columns) * row.columnWidth
+            let x0 = point.x + left
+            if row.kind == .header {
+                context.setFillColor(Theme.codeBlockFill.cgColor)
+                context.fill(CGRect(x: x0, y: top, width: width, height: bottom - top))
+                context.setFillColor(NSColor.separatorColor.cgColor)
+                context.fill(CGRect(x: x0, y: top, width: width, height: 1))
+            }
+            context.setFillColor(NSColor.separatorColor.cgColor)
+            context.fill(CGRect(x: x0, y: bottom - 1, width: width, height: 1))
+            for k in 0...row.columns {
+                context.fill(CGRect(x: x0 + CGFloat(k) * row.columnWidth - (k == row.columns ? 1 : 0), y: top, width: 1, height: bottom - top))
+            }
         }
 
         // Per-attribute enumeration (not `enumerateAttributes`): that API splits ranges wherever
@@ -106,6 +150,11 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         // tag would be drawn as two overlapping capsules.
         text.enumerateAttribute(.sealMark, in: whole) { value, run, _ in
             if value != nil { drawRun(run, in: text, fill: Theme.highlightBackground, padX: 2, radius: 4, at: point, context: context) }
+        }
+        text.enumerateAttribute(.sealImage, in: whole) { value, run, _ in
+            if value != nil {
+                drawRun(run, in: text, fill: NSColor.controlAccentColor.withAlphaComponent(0.16), padX: 4, radius: 5, at: point, context: context)
+            }
         }
         text.enumerateAttribute(.sealInlineCode, in: whole) { value, run, _ in
             if value != nil { drawRun(run, in: text, fill: Theme.inlineCodeFill, padX: 4, radius: 5, at: point, context: context) }

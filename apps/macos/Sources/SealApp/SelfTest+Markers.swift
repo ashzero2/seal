@@ -12,7 +12,7 @@ extension SelfTest {
             (s.attribute(.foregroundColor, at: i, effectiveRange: nil) as? NSColor) == NSColor.clear
         }
         func style(_ text: String, reveal: NSRange? = nil, title: Bool = false) -> NSAttributedString {
-            MarkdownStyler.style(paragraph: text, inFence: false, isTitle: title, reveal: reveal)
+            MarkdownStyler.style(paragraph: text, fence: .none, isTitle: title, reveal: reveal)
         }
 
         // "a **b** c": markers at 2,3 and 5,6.

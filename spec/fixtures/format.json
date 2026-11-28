@@ -43,6 +43,13 @@
     { "name": "quote toggles off", "text": "> a\n> b", "selection": [0, 7], "command": "quote", "result": { "text": "a\nb", "selection": [0, 3] } },
     { "name": "indent adds two spaces", "text": "- a", "selection": [3, 0], "command": "indent", "result": { "text": "  - a", "selection": [5, 0] } },
     { "name": "outdent removes two spaces", "text": "    - a", "selection": [7, 0], "command": "outdent", "result": { "text": "  - a", "selection": [5, 0] } },
-    { "name": "outdent with nothing to remove does nothing", "text": "a", "selection": [1, 0], "command": "outdent", "result": null }
+    { "name": "outdent with nothing to remove does nothing", "text": "a", "selection": [1, 0], "command": "outdent", "result": null },
+    { "name": "bold trims selected whitespace", "text": "a word  b", "selection": [1, 6], "command": "bold", "result": { "text": "a **word**  b", "selection": [4, 4] } },
+    { "name": "bold across lines wraps each line after its marker", "text": "- one\n- two", "selection": [0, 11], "command": "bold", "result": { "text": "- **one**\n- **two**", "selection": [0, 19] } },
+    { "name": "bold across wrapped lines unwraps them", "text": "- **one**\n- **two**", "selection": [0, 19], "command": "bold", "result": { "text": "- one\n- two", "selection": [0, 11] } },
+    { "name": "bold across lines skips blank lines", "text": "a\n\nb", "selection": [0, 4], "command": "bold", "result": { "text": "**a**\n\n**b**", "selection": [0, 12] } },
+    { "name": "link inside an existing link selects its destination", "text": "see [a](https://x.io) b", "selection": [5, 0], "command": "link", "result": { "text": "see [a](https://x.io) b", "selection": [8, 12] } },
+    { "name": "todo keeps a checked numbered task checked", "text": "1. [x] done", "selection": [0, 0], "command": "todo", "result": { "text": "- [x] done", "selection": [0, 0] } },
+    { "name": "an empty task at end of line is a task", "text": "- [ ]", "selection": [5, 0], "command": "todo", "result": { "text": "", "selection": [0, 0] } }
   ]
 }

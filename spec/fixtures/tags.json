@@ -120,6 +120,34 @@
       ]
     },
     {
+      "name": "the other fence kind inside a block is code",
+      "input": "```\n~~~\n#notatag\n```\n#real",
+      "tags": [
+        "real"
+      ]
+    },
+    {
+      "name": "a shorter fence does not close a longer one",
+      "input": "````\n```\n#notatag\n````\n#real",
+      "tags": [
+        "real"
+      ]
+    },
+    {
+      "name": "a closing fence takes nothing after it",
+      "input": "```\n``` not a close\n#notatag\n```\n#real",
+      "tags": [
+        "real"
+      ]
+    },
+    {
+      "name": "backticks on one line do not open a fence",
+      "input": "```code``` #real",
+      "tags": [
+        "real"
+      ]
+    },
+    {
       "name": "inline code span",
       "input": "`#no` #yes",
       "tags": [

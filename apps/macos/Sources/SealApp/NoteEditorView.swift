@@ -76,7 +76,7 @@ struct NoteEditorView: NSViewRepresentable {
             c.loadedID = id
             if let id, let note = model.note(id) {
                 c.knownBody = note.body
-                c.controller.load(note.body)
+                c.controller.load(note.body, documentID: id)
                 c.controller.textView.isEditable = true
             } else {
                 c.knownBody = ""

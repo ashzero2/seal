@@ -56,11 +56,26 @@ public enum TextRules {
             for match in scanTags(inLine: scalars).reversed() {
                 scalars.replaceSubrange(match.range, with: [" "])
             }
-            text = string(scalars)
+            // Escaped punctuation becomes a private-use stand-in so the marker stripping below
+            // can't touch it, then is restored as the plain character.
+            var escaped: [Unicode.Scalar] = []
+            var i = 0
+            let raw = scalars
+            while i < raw.count {
+                if raw[i] == "\\", i + 1 < raw.count, isASCIIPunctuation(raw[i + 1]) {
+                    escaped.append(Unicode.Scalar(0xF0000 + raw[i + 1].value)!)
+                    i += 2
+                } else {
+                    escaped.append(raw[i])
+                    i += 1
+                }
+            }
+            text = string(escaped)
             for marker in ["**", "__", "~~", "==", "*", "_", "`"] {
                 text = text.replacingOccurrences(of: marker, with: "")
             }
-            text = text.replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+            text = text.replacingOccurrences(of: #"\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)"#, with: "$1", options: .regularExpression)
+            text = string(text.unicodeScalars.map { $0.value >= 0xF0000 && $0.value < 0xF0080 ? Unicode.Scalar($0.value - 0xF0000)! : $0 })
             parts.append(text)
         }
         let collapsed = parts.joined(separator: " ")
@@ -151,6 +166,9 @@ public enum TextRules {
     }
 
     private static func isSpace(_ s: Unicode.Scalar) -> Bool { s.properties.isWhitespace }
+    private static func isASCIIPunctuation(_ s: Unicode.Scalar) -> Bool {
+        (0x21...0x2F).contains(s.value) || (0x3A...0x40).contains(s.value) || (0x5B...0x60).contains(s.value) || (0x7B...0x7E).contains(s.value)
+    }
 
     private static func string(_ scalars: Scalars) -> String {
         var view = String.UnicodeScalarView()
@@ -181,15 +199,15 @@ public enum TextRules {
 
     /// Lines outside fenced code blocks. Fence lines themselves are dropped.
     private static func unfencedLines(_ lines: [Scalars]) -> [Scalars] {
-        var inside = false
+        var open: Fence?
         var out: [Scalars] = []
         for line in lines {
-            let trimmed = line.drop(while: isSpace)
-            if trimmed.starts(with: ["`", "`", "`"]) || trimmed.starts(with: ["~", "~", "~"]) {
-                inside.toggle()
+            if let f = open {
+                if f.isClosed(by: line) { open = nil }
                 continue
             }
-            if !inside { out.append(line) }
+            if let f = Fence.opening(line) { open = f; continue }
+            out.append(line)
         }
         return out
     }

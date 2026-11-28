@@ -70,6 +70,18 @@
       "preview": "one two three"
     },
     {
+      "name": "escaped punctuation stays literal",
+      "input": "T\n\\*not italic\\* and \\_x\\_",
+      "title": "T",
+      "preview": "*not italic* and _x_"
+    },
+    {
+      "name": "link with parentheses in the url",
+      "input": "T\nsee [Swift](https://en.wikipedia.org/wiki/Swift_(language)) now",
+      "title": "T",
+      "preview": "see Swift now"
+    },
+    {
       "name": "empty list and checkbox items leave nothing",
       "input": "T\n- [ ]\n- [x]\n-\nreal",
       "title": "T",
