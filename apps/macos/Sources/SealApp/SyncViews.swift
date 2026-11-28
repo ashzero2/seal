@@ -1,8 +1,5 @@
 import SwiftUI
 
-// MARK: Sync UI
-
-/// Header icon: shows the sync state; clicking syncs (or opens sign-in).
 struct SyncMenu: View {
     @Environment(AppModel.self) private var model
 
@@ -86,7 +83,6 @@ struct SignInSheet: View {
     }
 }
 
-/// Messages from sync that the user should see (conflicted copies, notes the server refused).
 struct NoticeBanner: View {
     @Environment(AppModel.self) private var model
 

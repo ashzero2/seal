@@ -1,9 +1,7 @@
 import SealStore
 import SwiftUI
 
-/// The middle column: a header (title menu, new note, search), an optional search field, and the
-/// notes. Rows are custom (not a system `List`) for the neutral selection and the Bear-style
-/// anatomy: bold title, two lines of preview, a quiet date.
+/// Custom rows, not a system `List`: the selection must be a neutral fill, not accent blue.
 struct NoteListView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var listFocused: Bool
@@ -48,7 +46,7 @@ struct NoteListView: View {
                 }
             }
             .onChange(of: model.selectedNoteID) { _, id in
-                if let id { proxy.scrollTo(id) }  // minimal scroll: only if it is off screen
+                if let id { proxy.scrollTo(id) }
             }
         }
         .overlay { if model.notes.isEmpty { EmptyListState() } }
@@ -63,7 +61,7 @@ struct NoteListView: View {
         }
         .onKeyPress(.return) {
             guard let id = model.selectedNoteID else { return .ignored }
-            model.focusRequest = id  // Return moves into the note
+            model.focusRequest = id
             return .handled
         }
         .accessibilityLabel("Notes")
@@ -101,14 +99,12 @@ struct NoteListHeader: View {
                         .disabled(model.notes.isEmpty)
                 }
             } label: {
-                // Only the title goes in the label: a Menu flattens its label to image + title, so
-                // a trailing chevron drawn here would end up on the wrong side. The system
-                // indicator supplies the "⌄".
+                // A Menu flattens its label to image + title, so no chevron here: the system indicator adds it.
                 Text(model.title)
                     .font(.system(size: TypeScale.listHeader, weight: .bold))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .frame(maxWidth: 170, alignment: .leading)  // long tag paths truncate instead of pushing the buttons out
+                    .frame(maxWidth: 170, alignment: .leading)  // long tag paths truncate, not push the buttons
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.visible)
@@ -141,7 +137,7 @@ struct NoteSearchField: View {
             TextField("Search", text: Binding(get: { model.search }, set: { model.setSearch($0) }))
                 .textFieldStyle(.plain)
                 .focused($focused)
-                .onExitCommand { model.closeSearch() }  // Esc
+                .onExitCommand { model.closeSearch() }
                 .onSubmit { if let id = model.selectedNoteID { model.focusRequest = id } }
             if !model.search.isEmpty {
                 Button {
@@ -164,7 +160,6 @@ struct NoteSearchField: View {
 
 // MARK: Rows
 
-/// The note list's display options ("Notes ⌄" menu).
 struct NoteRowStyle: Equatable {
     var previewLines = 2
     var showsDate = true
@@ -188,8 +183,7 @@ struct NoteRowView: View {
                 if note.pinned && !style.showsDate { pin }
             }
             if style.previewLines > 0 {
-                // Always the same number of lines, so every row is the same height and the list
-                // does not jump.
+                // Reserve the lines so every row is the same height and the list does not jump.
                 Text(note.preview.isEmpty ? " " : note.preview)
                     .font(.system(size: TypeScale.notePreview))
                     .foregroundStyle(.secondary)

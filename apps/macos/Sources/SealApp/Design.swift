@@ -1,9 +1,6 @@
 import AppKit
 import SwiftUI
 
-// Design tokens: spacing, radii, type sizes and colours, in one place so the sidebar, the note
-// list and the editor chrome stay consistent. Light and dark mode come from dynamic colours.
-
 enum Space {
     static let xs: CGFloat = 4
     static let s: CGFloat = 8
@@ -18,7 +15,6 @@ enum Radius {
     static let field: CGFloat = 8
 }
 
-/// UI type sizes. The editor's own scale lives in SealEditor's `Theme`.
 enum TypeScale {
     static let sidebar: CGFloat = 14
     static let sidebarRow: CGFloat = 32
@@ -28,10 +24,7 @@ enum TypeScale {
     static let noteDate: CGFloat = 12
 }
 
-// MARK: Colours
-
 extension NSColor {
-    /// A colour with separate light and dark values (Increase Contrast falls back to these too).
     static func seal(light: UInt32, dark: UInt32) -> NSColor {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -43,12 +36,9 @@ extension NSColor {
         }
     }
 
-    // The column ramp: each column a step darker (in dark mode) or lighter (in light mode) than
-    // the one to its left, so the editor reads as the page and the rest as furniture.
     static let sealSidebar = seal(light: 0xEEEEEF, dark: 0x2A2A2C)
     static let sealList = seal(light: 0xF7F7F7, dark: 0x242425)
     static let sealEditor = seal(light: 0xFFFFFF, dark: 0x1E1E1E)
-    /// The lines between columns.
     static let sealDivider = seal(light: 0xDEDEE0, dark: 0x141415)
 }
 
@@ -57,23 +47,16 @@ extension Color {
     static let listBackground = Color(nsColor: .sealList)
     static let editorBackground = Color(nsColor: .sealEditor)
 
-    /// Selected row, in the sidebar and the note list. Neutral on purpose: accent blue is reserved
-    /// for things you can act on (checkboxes, links, tags), never for "where am I".
+    /// Neutral on purpose: accent blue is reserved for things you can act on, never for "where am I".
     static var selectionFill: Color { Color.primary.opacity(0.09) }
-    /// Row separators.
     static var hairline: Color { Color.primary.opacity(0.07) }
-    /// Text fields and other recessed surfaces.
     static var fieldFill: Color { Color.primary.opacity(0.07) }
-    /// Resting fill of the round header buttons and the editor capsule.
     static var controlFill: Color { Color.primary.opacity(0.06) }
     static var controlHoverFill: Color { Color.primary.opacity(0.13) }
 }
 
-// MARK: Glass
-
 extension View {
-    /// Liquid Glass on macOS 26; a material with a hairline edge before that. Used only for things
-    /// that float over text (the format bar), never for the fixed chrome.
+    /// Only for things that float over text, never for the fixed chrome.
     @ViewBuilder
     func glass<S: InsettableShape>(_ shape: S, interactive: Bool = true) -> some View {
         if #available(macOS 26.0, *) {
@@ -89,11 +72,6 @@ extension View {
     }
 }
 
-// MARK: Controls
-
-/// The quiet button look shared by the header actions: a faint fill that firms up while pressed.
-/// `fill` false keeps the resting state clear (sidebar header icons). No hover state: `@State`
-/// is a macro whose plugin ships only with full Xcode.
 struct QuietButtonStyle<S: Shape>: ButtonStyle {
     let shape: S
     var fill = true
@@ -108,9 +86,7 @@ struct QuietButtonStyle<S: Shape>: ButtonStyle {
     }
 }
 
-/// A faint fill under the pointer. Hover state can't live in SwiftUI here (`@State` needs the
-/// Xcode-only macro plugin), so an AppKit view tracks the mouse and draws the fill itself. It never
-/// takes clicks. The shape is a rounded rect with `cornerRadius`, or a circle/capsule when nil.
+/// AppKit hover tracking, because `@State` needs the Xcode-only macro plugin.
 struct HoverHighlight: NSViewRepresentable {
     var cornerRadius: CGFloat? = nil
 
@@ -154,7 +130,6 @@ struct HoverHighlight: NSViewRepresentable {
     }
 }
 
-/// A round header button (new note, search).
 struct HeaderIconButton: View {
     let systemName: String
     let help: String

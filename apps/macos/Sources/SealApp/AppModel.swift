@@ -6,7 +6,6 @@ import SealCore
 import SealEditor
 import SealStore
 
-/// A row in the sidebar. Tags are identified by their lower-cased path (`TagNode.id`).
 enum SidebarItem: Hashable {
     case all, untagged, todo, today, pinned, trash
     case tag(String)
@@ -53,7 +52,6 @@ extension TagNode {
     var optionalChildren: [TagNode]? { children.isEmpty ? nil : children }
 }
 
-/// One visible row of the sidebar, already flattened from the Notes group and the tag tree.
 struct SidebarRow: Identifiable, Equatable {
     /// Stable across refreshes; also the key for expand/collapse state.
     let id: String
@@ -63,14 +61,11 @@ struct SidebarRow: Identifiable, Equatable {
     let depth: Int
     let hasChildren: Bool
     let isExpanded: Bool
-    /// Shown only when the user turns on counts.
     let count: Int?
-    /// First row of the Tags section: drawn with extra space above it.
     var startsSection = false
 }
 
-/// App state: sidebar selection, search, the visible notes, and the selected note. Lists are driven
-/// by GRDB observations, so every write (including from sync later) updates the UI.
+// Lists are driven by GRDB observations, so every write (sync included) updates the UI.
 @MainActor @Observable
 final class AppModel {
     let store: NoteStore
@@ -84,48 +79,34 @@ final class AppModel {
     private(set) var tagTree: [TagNode] = []
 
     var selectedNoteID: String?
-    /// Set when a note was just created so the editor takes keyboard focus once.
     var focusRequest: String?
 
-    /// The editor that formatting commands go to (set by the editor view).
     @ObservationIgnored weak var activeEditor: EditorController?
-    /// True while the editor has keyboard focus; the format bar is shown only then.
     private(set) var editorFocused = false
-    /// The note-info popover is open.
     var showingInfo = false
-    /// Mirrors the window's sidebar split item. When it is hidden the note list becomes the
-    /// leftmost column and its header makes room for the window buttons.
     var sidebarCollapsed = false
-    /// Mirrors the note list's split item (hidden in focus mode).
     var listCollapsed = false
-    /// Focus mode: only the editor shows, so its header makes room for the window buttons.
     var isFocusMode: Bool { listCollapsed && sidebarCollapsed }
 
-    // Note list display options (the "Notes ⌄" menu). Remembered.
-    /// Lines of preview under each title: 0 (title only) to 3.
     var listPreviewLines = UserDefaults.standard.object(forKey: "listPreviewLines") as? Int ?? 2 {
         didSet { UserDefaults.standard.set(listPreviewLines, forKey: "listPreviewLines") }
     }
     var listShowsDate = UserDefaults.standard.object(forKey: "listShowsDate") as? Bool ?? true {
         didSet { UserDefaults.standard.set(listShowsDate, forKey: "listShowsDate") }
     }
-    /// Tighter rows: less padding, for long lists.
     var listCompact = UserDefaults.standard.bool(forKey: "listCompact") {
         didSet { UserDefaults.standard.set(listCompact, forKey: "listCompact") }
     }
 
-    /// The floating format bar, shown and hidden with the capsule's BIU button. Remembered.
     var showsFormatBar = UserDefaults.standard.bool(forKey: Keys.formatBar) {
         didSet { UserDefaults.standard.set(showsFormatBar, forKey: Keys.formatBar) }
     }
-    /// Editor font, size and line width (Settings › Editor). Remembered; applied live.
     var editorSettings = AppModel.loadEditorSettings() {
         didSet {
             AppModel.save(editorSettings)
             activeEditor?.apply(settings: editorSettings)
         }
     }
-    /// The note's first line has scrolled up out of view, so the top bar shows the title instead.
     var titleScrolledAway = false
 
     private enum Keys {
@@ -163,11 +144,9 @@ final class AppModel {
         d.set(Double(s.lineWidth), forKey: Keys.width)
     }
 
-    /// The note list's search field is open.
     var isSearching = false
-    /// Sidebar option: show note counts next to each row.
     var showCounts = false
-    /// Expand/collapse choices by row id. Absent = the default (Notes and top-level tags open).
+    /// Absent = the default (Notes and top-level tags open).
     private(set) var toggledGroups: [String: Bool] = [:]
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
@@ -197,8 +176,6 @@ final class AppModel {
 
     private func isExpanded(_ id: String, default value: Bool) -> Bool { toggledGroups[id] ?? value }
 
-    /// The sidebar, flattened: Notes (with its smart views), Trash, then the tag tree. Collapsed
-    /// groups contribute no children.
     var sidebarRows: [SidebarRow] {
         func count(_ n: Int) -> Int? { showCounts ? n : nil }
         var rows: [SidebarRow] = []
@@ -262,7 +239,6 @@ final class AppModel {
 
     // MARK: Keyboard navigation
 
-    /// Moves the note selection by `offset` rows (clamped). Returns the newly selected id.
     @discardableResult
     func selectAdjacentNote(_ offset: Int) -> String? {
         guard !notes.isEmpty else { return nil }
@@ -272,7 +248,6 @@ final class AppModel {
         return selectedNoteID
     }
 
-    /// Moves the sidebar selection through the *visible* rows.
     func selectAdjacentSidebarRow(_ offset: Int) {
         let rows = sidebarRows
         guard !rows.isEmpty else { return }
@@ -316,24 +291,20 @@ final class AppModel {
         // Inside a tag, new notes start tagged (Bear behaviour).
         var body = ""
         if case .tag(let path)? = sidebar { body = "\n#\(path)" }
-        // Make sure the new note will be visible: views that cannot contain an empty, untagged
-        // note fall back to Notes, and an active search is cleared.
+        // Views that cannot contain an empty, untagged note fall back to Notes so it stays visible.
         switch sidebar {
         case .trash?, .untagged?, .todo?, .pinned?, nil: selectSidebar(.all)
         default: break
         }
         setSearch("")
         guard let note = try? store.createNote(body: body) else { return }
-        // Selected when the list delivers the row (see `apply`), never before: selecting a row
-        // that does not exist yet makes SwiftUI's NSTableView re-enter its delegate.
+        // Selected in `apply`: selecting a row not yet listed makes SwiftUI's NSTableView re-enter its delegate.
         pendingSelectionID = note.id
         focusRequest = note.id
         sync.noteChanged()
     }
 
-    /// Saves what the user typed. `base` is the body the editor last agreed on with the store; if
-    /// a sync changed the note since, the store merges rather than overwrites (see
-    /// `NoteStore.commitEdit`), and the editor must adopt the returned text.
+    /// If a sync changed the note since `base`, the store merges, and the editor must adopt the returned text.
     func commitEdit(_ id: String, base: String, text: String) -> EditOutcome {
         let outcome = (try? store.commitEdit(id: id, base: base, text: text)) ?? .saved
         if case .conflicted = outcome {
@@ -345,7 +316,7 @@ final class AppModel {
         return outcome
     }
 
-    /// Replaces a note's body outright (no merge). For callers that are not an editor.
+    /// No merge: for callers that are not an editor.
     func edit(_ id: String, _ body: String) {
         _ = try? store.updateBody(id: id, body)
         sync.noteChanged()
@@ -368,7 +339,6 @@ final class AppModel {
         if editorFocused != focused { editorFocused = focused }
     }
 
-    /// Applies a formatting command (bold, list, heading...) in the editor.
     func format(_ command: FormatCommand) { activeEditor?.apply(command) }
 
     func copyMarkdown(_ id: String) {
@@ -377,7 +347,6 @@ final class AppModel {
         NSPasteboard.general.setString(body, forType: .string)
     }
 
-    /// Shows the conflicted copies: switches to Notes and searches for them.
     func showConflictedCopies() {
         selectSidebar(.all)
         setSearch("Conflicted copy")

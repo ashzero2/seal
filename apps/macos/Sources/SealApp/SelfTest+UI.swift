@@ -3,10 +3,6 @@ import Foundation
 import SealEditor
 import SealStore
 
-// Self-test additions for the interface logic that does not need a screen: the sidebar's flattened
-// rows, keyboard navigation, search state, date formatting, note stats, and the editor's
-// formatting / list-indent behaviour.
-
 extension SelfTest {
     static func relativeDates() {
         step("relative dates")
@@ -26,7 +22,6 @@ extension SelfTest {
             s(3600) == "1 hour ago" && s(6 * 3600) == "6 hours ago" && s(86_399) == "23 hours ago",
             "hours: \(s(3600)) / \(s(6 * 3600)) / \(s(86_399))")
 
-        // 12:00 now, so 30 hours ago is yesterday 06:00 and 40 hours ago is the day before.
         expect(s(30 * 3600) == "Yesterday", "yesterday: \(s(30 * 3600))")
         let earlier = now.addingTimeInterval(-5 * 86_400)
         expect(
@@ -83,7 +78,6 @@ extension SelfTest {
         expect(c.apply(.todoList) && tv.string == "- [ ] a", "todo list: \(tv.string)")
         expect(!c.apply(.outdent), "outdent with nothing to remove reports no change")
 
-        // Tab nests a list item; Shift-Tab un-nests it; Tab elsewhere is an ordinary tab.
         c.load("- item")
         tv.setSelectedRange(NSRange(location: 6, length: 0))
         tv.insertTab(nil)
@@ -95,7 +89,6 @@ extension SelfTest {
         tv.insertTab(nil)
         expect(tv.string.hasPrefix("\t"), "Tab outside a list inserts a tab: \(tv.string.debugDescription)")
 
-        // A read-only editor (no note selected) ignores commands.
         c.load("x")
         tv.isEditable = false
         expect(!c.apply(.bold), "read-only editor ignores formatting")
@@ -118,7 +111,6 @@ extension SelfTest {
         let firstTag = rows.first { $0.startsSection }
         expect(firstTag?.symbol == "number" && firstTag?.depth == 0, "tags follow, at depth 0")
 
-        // Collapsing Notes hides its children (and nothing else).
         let before = rows.count
         model.toggleGroup(rows[0])
         rows = model.sidebarRows
@@ -128,7 +120,6 @@ extension SelfTest {
         model.toggleGroup(rows[0])
         expect(model.sidebarRows.count == before, "expanding restores them")
 
-        // Nested tags: collapsed by default below the top level, and expand/collapse all.
         model.collapseAllTags()
         let collapsedCount = model.sidebarRows.count
         model.expandAllTags()
@@ -145,7 +136,6 @@ extension SelfTest {
         expect(model.sidebarRows.first?.count == model.counts.all, "counts appear when enabled")
         model.showCounts = false
 
-        // Keyboard navigation through the visible sidebar rows and through notes, clamped at the ends.
         model.selectSidebar(.all)
         model.selectAdjacentSidebarRow(1)
         await settle()
@@ -167,7 +157,6 @@ extension SelfTest {
         model.selectedNoteID = nil
         expect(model.selectAdjacentNote(1) == model.notes.first?.id, "Down with no selection picks the first note")
 
-        // Search: opening is UI state only; closing clears the query and restores the full list.
         let all = model.notes.count
         model.openSearch()
         model.setSearch("conflict")

@@ -3,13 +3,6 @@ import SealEditor
 import SealStore
 import SwiftUI
 
-// SealApp: the macOS app shell.
-//
-//   swift run -c release SealApp                      your notes (~/Library/Application Support/Seal/seal.db)
-//   swift run -c release SealApp --demo               in-memory demo notes, nothing is saved
-//   swift run -c release SealApp --db path/to.db      use a specific database file
-//   swift run -c release SealApp --demo --snapshot out.png   render the window to a PNG and exit
-
 private func argument(after flag: String) -> String? {
     let args = CommandLine.arguments
     guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
@@ -48,7 +41,7 @@ enum AppRuntime {
     // Xcode, and AppModel is a reference type that lives for the whole process anyway.
     static let model = makeModel()
 
-    /// Called once the main window is on screen: starts the headless modes.
+    /// Headless modes need the window on screen, so they start here.
     static func didShowWindow(_ window: NSWindow) {
         if CommandLine.arguments.contains("--selftest") {
             Task { @MainActor in await SelfTest.run(model) }
@@ -64,8 +57,7 @@ enum AppRuntime {
         }
     }
 
-    /// Prefer a real screen capture of the window (it includes materials, glass and the window
-    /// buttons); fall back to drawing the view hierarchy when screen recording is not allowed.
+    /// screencapture includes materials and the window buttons; drawing the view is the fallback.
     static func captureWindow(_ window: NSWindow, to path: String) {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -89,7 +81,7 @@ struct SealApp: App {
     init() {
         // `swift run` launches an unbundled executable; make it a regular, activatable app.
         NSApplication.shared.setActivationPolicy(.regular)
-        AppRuntime.model.sync.start()  // resumes a saved session and starts the sync schedule
+        AppRuntime.model.sync.start()
     }
 
     var body: some Scene {

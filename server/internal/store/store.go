@@ -18,12 +18,11 @@ var (
 	ErrUsernameTaken = errors.New("username taken")
 )
 
-// Store wraps the database. All methods are safe for concurrent use.
+// Store is safe for concurrent use.
 type Store struct {
 	db *sql.DB
 }
 
-// Open opens (creating if needed) the SQLite database at path and applies migrations.
 func Open(ctx context.Context, path string) (*Store, error) {
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(5000)")
@@ -34,9 +33,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	// SQLite has a single writer. One connection serialises all access, which makes the
-	// read-then-write transactions in PutNote trivially race-free. A self-hosted notes server is
-	// nowhere near the throughput where this matters.
+	// One connection serialises access (SQLite has one writer), keeping PutNote's read-then-write race-free.
 	db.SetMaxOpenConns(1)
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
@@ -51,7 +48,6 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Ping checks that the database is reachable.
 func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 
 func formatTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

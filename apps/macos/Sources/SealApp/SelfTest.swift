@@ -1,9 +1,7 @@
 import Foundation
 import SealStore
 
-/// `SealApp --demo --selftest`: drives AppModel through the main user flows (sidebar, search, new
-/// note, edit, trash) against the demo database and exits non-zero on any failure. It exercises
-/// selection and observation logic that a static snapshot cannot.
+/// Run by `SealApp --demo --selftest`; exits non-zero if any check fails.
 @MainActor
 enum SelfTest {
     static var failures = 0
@@ -48,7 +46,6 @@ enum SelfTest {
             model.notes.map(\.title) == ["Sync conflict strategy"], "search inside a tag: \(model.notes.map(\.title))")
         model.setSearch("")
 
-        // New note inside a tag starts tagged, becomes selected, and takes focus.
         step("new note in tag")
         model.newNote()
         await settle()
@@ -57,10 +54,8 @@ enum SelfTest {
             model.note(id)?.body == "\n#work",
             "new note in a tag starts tagged: \(String(describing: model.note(id)?.body))")
         expect(model.notes.contains { $0.id == id }, "new note appears in the tag list")
-        // The mounted editor takes the request (and focus) on the next run-loop turn.
         expect(model.focusRequest == nil, "editor consumed the focus request for the new note")
 
-        // Typing flows editor -> store -> list without losing selection.
         step("edit")
         model.edit(id, "# Self test\n#work/selftest")
         await settle()
@@ -70,7 +65,6 @@ enum SelfTest {
             model.tagTree.first { $0.id == "work" }?.children.map(\.id).contains("work/selftest") == true,
             "tag tree gets the new nested tag")
 
-        // Trash it: selection moves on, and the note shows up in Trash.
         step("trash")
         model.trash(id)
         await settle()
@@ -83,7 +77,6 @@ enum SelfTest {
         await settle()
         expect(!model.notes.contains { $0.id == id }, "restored note leaves Trash")
 
-        // New note from Trash switches to Notes so it is visible.
         step("new note from Trash")
         model.selectSidebar(.trash)
         model.newNote()

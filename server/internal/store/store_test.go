@@ -33,7 +33,7 @@ func TestMigrationsAreIdempotentAndDataSurvivesReopen(t *testing.T) {
 	}
 	s.Close()
 
-	s2 := open(t, path) // re-runs migrate() against an up-to-date database
+	s2 := open(t, path)
 	n, err := s2.GetNote(ctx, u.ID, "n1")
 	if err != nil || n.Body != "hello" || n.Rev != 1 || !n.CreatedAt.Equal(now) {
 		t.Fatalf("after reopen: %+v, %v", n, err)

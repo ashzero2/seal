@@ -1,7 +1,6 @@
 import Foundation
 
-/// The quiet timestamps in the note list: "Just now", "6 hours ago", "Yesterday", "24 Nov",
-/// "15 Oct 2024". Exact times belong in the note's info panel, not in a list you scan.
+/// Exact times belong in the note info panel; the list shows only these quiet forms.
 enum RelativeDate {
     static func string(for date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         let seconds = now.timeIntervalSince(date)

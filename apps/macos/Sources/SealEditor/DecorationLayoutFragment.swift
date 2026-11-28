@@ -1,25 +1,16 @@
 import AppKit
 
-/// Draws everything the design adds around the text, then the text on top:
-///  - a rounded block behind fenced code
-///  - the bar beside a block quote
-///  - capsules behind tags
-///  - dots / rings / diamonds in place of `-` list markers
-///  - rounded checkboxes in place of `[ ]` / `[x]`
-///
-/// The text storage stays plain markdown; the syntax characters those replace are invisible and
-/// zero-width (see `MarkdownStyler`), and this fragment paints over them.
+/// Paints code blocks, quote bars, tag capsules, bullets and checkboxes over plain markdown text.
+/// The syntax they replace is zero-width (see `MarkdownStyler`), so this fragment paints over it.
 final class DecorationLayoutFragment: NSTextLayoutFragment {
-    /// Horizontal padding of a tag capsule. `MarkdownStyler` adds the same amount of spacing around
-    /// tags so neighbouring capsules do not touch.
+    /// Must match the spacing MarkdownStyler adds around tags, or neighbouring capsules touch.
     static let capsulePadX: CGFloat = 5
 
     override var renderingSurfaceBounds: CGRect {
-        // dy: room for a quote bar drawn half a line spacing below the fragment (see the quote bar).
+        // Room for the quote bar, which is drawn half a line spacing below the fragment.
         let base = super.renderingSurfaceBounds.insetBy(
             dx: -(Self.capsulePadX + 2), dy: -(Theme.blockLineSpacing / 2 + 2))
-        // Code blocks and quote bars are drawn across the whole text column, wider than the
-        // fragment's own (text-sized) frame, so the surface has to cover the column too.
+        // Code blocks and quote bars span the whole column, wider than this fragment's frame.
         guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0,
             text.attribute(.sealCodeBlock, at: 0, effectiveRange: nil) != nil
                 || text.attribute(.sealQuote, at: 0, effectiveRange: nil) != nil
@@ -41,11 +32,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
 
     // MARK: Geometry helpers
 
-    /// The text column's left and right edges in this fragment's coordinate space.
-    ///
-    /// A fragment draws in its own space (origin 0,0), but its frame is only as wide as its text and
-    /// starts at `lineFragmentPadding + the paragraph's indent` in the container. So the column
-    /// edges relative to the fragment are measured from `frame.origin.x`, not from zero.
+    /// Column edges relative to the fragment: its frame starts past the padding, so subtract its origin.
     private var columnEdges: (left: CGFloat, right: CGFloat) {
         let container = textLayoutManager?.textContainer
         let padding = container?.lineFragmentPadding ?? 0
@@ -68,9 +55,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
     }
 
     private func lineCenterY(_ line: NSTextLineFragment, at point: CGPoint) -> CGFloat {
-        // The line box includes the extra line spacing below the glyphs; centre on the glyphs,
-        // then nudge down: x-height text looks centred a little below the geometric middle of
-        // the ascender-to-descender box.
+        // The line box has extra spacing below the glyphs: centre on the glyphs, nudged down for x-height text.
         let b = line.typographicBounds
         return point.y + b.minY + (b.height - Theme.lineSpacing) / 2 + 2
     }
@@ -91,7 +76,6 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
     private func drawDecorations(_ text: NSAttributedString, at point: CGPoint, in context: CGContext) {
         let whole = NSRange(location: 0, length: text.length)
 
-        // Fenced code block: one rounded rectangle across the lines of the block.
         if let raw = text.attribute(.sealCodeBlock, at: 0, effectiveRange: nil) as? Int,
             let position = CodeBlockPosition(rawValue: raw)
         {
@@ -109,9 +93,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
 
         if let depth = text.attribute(.sealQuote, at: 0, effectiveRange: nil) as? Int, depth > 0 {
             let (left, _) = columnEdges
-            // TextKit 2 puts a line's spacing *above* its glyphs, so the fragment's full height,
-            // shifted down by half the spacing, centres the bar on the text. Quote lines have no
-            // paragraph spacing, so each bar starts exactly where the one above ends.
+            // TextKit 2 puts line spacing above the glyphs, so shifting down by half of it centres the bar.
+            // Quote lines have no paragraph spacing, so consecutive bars join without a gap.
             let (y, h) = contentSpan(text, at: point)
             let spacing = lineSpacing(of: text)
             context.setFillColor(NSColor.tertiaryLabelColor.cgColor)
@@ -157,9 +140,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             }
         }
 
-        // Per-attribute enumeration (not `enumerateAttributes`): that API splits ranges wherever
-        // *any* attribute changes, e.g. at the spacing kern on a tag's last character, and a split
-        // tag would be drawn as two overlapping capsules.
+        // Per-attribute enumeration: enumerateAttributes splits runs at the kern after a tag's last character,
+        // which would draw one capsule as two overlapping ones.
         text.enumerateAttribute(.sealMark, in: whole) { value, run, _ in
             if value != nil {
                 drawRun(run, in: text, fill: Theme.highlightBackground, padX: 2, radius: 4, at: point, context: context)
@@ -194,10 +176,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             let part = NSIntersectionRange(line.characterRange, run)
             guard part.length > 0 else { continue }
             let x0 = line.locationForCharacter(at: part.location).x
-            // The end location includes the spacing kern the styler adds after the tag; the capsule
-            // should wrap the text plus its own padding only.
-            // A hidden closing "#" ends the visible tag at its *start*: measuring to its end relies
-            // on its negative kern, which TextKit drops on the last glyph of a line.
+            // The kern after a tag would widen the capsule, so a trailing tag ends at its text plus padding.
+            // TextKit drops a hidden closing "#"'s negative kern on a line's last glyph, so measure to its start.
             let lastHidden =
                 part.upperBound == run.upperBound && part.length > 1
                 && (line.attributedString.attribute(.foregroundColor, at: part.upperBound - 1, effectiveRange: nil)
@@ -217,9 +197,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         }
     }
 
-    /// A rounded background behind a run (inline code, highlight), one piece per line it wraps
-    /// onto. The right edge is the last *visible* glyph's end, measured directly rather than from
-    /// the next character's position, which would include kern that TextKit sometimes drops.
+    /// One rounded background per wrapped line. The right edge is the last visible glyph's end, since
+    /// TextKit sometimes drops the kern that the next character's position would include.
     private func drawRun(
         _ run: NSRange, in text: NSAttributedString, fill: NSColor, padX: CGFloat, radius: CGFloat,
         at point: CGPoint, context: CGContext
@@ -229,7 +208,6 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         for line in textLineFragments {
             let part = NSIntersectionRange(line.characterRange, run)
             guard part.length > 0 else { continue }
-            // Skip hidden characters at the end (a closing ` that is invisible and zero-width).
             var last = part.upperBound - 1
             while last > part.location,
                 (text.attribute(.foregroundColor, at: last, effectiveRange: nil) as? NSColor) == .clear
@@ -253,7 +231,6 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         }
     }
 
-    /// Level 0: filled dot. Level 1: ring. Level 2+: diamond.
     private func drawBullet(_ run: NSRange, level: Int, at point: CGPoint, in context: CGContext) {
         guard let line = textLineFragments.first(where: { NSLocationInRange(run.location, $0.characterRange) }) else {
             return
@@ -312,7 +289,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         }
     }
 
-    /// A rounded rectangle with independently rounded corners (y grows downward in layout space).
+    /// Layout space is flipped: the top corners sit at minY.
     private static func roundedRect(
         _ r: CGRect, topLeft: CGFloat, topRight: CGFloat, bottomRight: CGFloat, bottomLeft: CGFloat
     ) -> CGPath {

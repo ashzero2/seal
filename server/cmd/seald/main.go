@@ -1,4 +1,3 @@
-// Command seald is the Seal sync server.
 package main
 
 import (
@@ -42,8 +41,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer st.Close()
-	// The database holds password hashes and every note: owner-only, wherever SEAL_DB points.
-	// (SQLite gives the -wal/-shm files the same mode as the main file.)
+	// Owner-only: the DB holds password hashes and notes (SQLite copies the mode to -wal/-shm).
 	if err := os.Chmod(cfg.DBPath, 0o600); err != nil {
 		log.Warn("could not restrict database permissions", "err", err)
 	}

@@ -51,7 +51,6 @@ func (s *Store) UserByUsername(ctx context.Context, username string) (User, erro
 	return u, err
 }
 
-// CreateDevice registers a device. tokenHash is the hash of the bearer token handed to the client.
 func (s *Store) CreateDevice(ctx context.Context, userID, name, tokenHash string) (Device, error) {
 	now := time.Now()
 	d := Device{ID: uuid.NewString(), UserID: userID, Name: name, LastSeen: now}
@@ -61,7 +60,7 @@ func (s *Store) CreateDevice(ctx context.Context, userID, name, tokenHash string
 	return d, err
 }
 
-// DeviceByTokenHash resolves a bearer token to its device. It refreshes last_seen_at at most hourly.
+// last_seen_at is refreshed at most hourly, so authenticated requests do not each write.
 func (s *Store) DeviceByTokenHash(ctx context.Context, tokenHash string) (Device, error) {
 	var d Device
 	var seen string

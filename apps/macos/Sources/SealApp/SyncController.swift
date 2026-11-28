@@ -4,8 +4,7 @@ import Observation
 import SealStore
 import SealSync
 
-/// The sign-in sheet's fields. A separate observable object (rather than view-local `@State`,
-/// which is unavailable without full Xcode) that the sheet binds to.
+/// Separate observable object: view-local `@State` needs the Xcode-only macro plugin.
 @MainActor @Observable
 final class SignInForm {
     enum Mode: String, CaseIterable { case signIn = "Sign In", createAccount = "Create Account" }
@@ -15,23 +14,19 @@ final class SignInForm {
     var password = ""
 }
 
-/// Owns sign-in state and decides *when* to sync: at launch, when the app becomes active, every
-/// minute, and shortly after local edits. The engine does the actual syncing; all the rules about
-/// what happens to each note live in `NoteStore`.
+/// Decides when to sync (launch, activation, each minute, after edits); SyncEngine only moves data.
 @MainActor @Observable
 final class SyncController {
     enum Phase: Equatable {
         case signedOut
         case idle
         case syncing
-        /// Last attempt failed; will retry. The text is user-facing.
         case failed(String)
     }
 
     struct Notice: Identifiable, Equatable {
         let id = UUID()
         var text: String
-        /// Offer a "Show" button that lists the conflicted copies.
         var showsConflicts = false
     }
 
@@ -40,7 +35,6 @@ final class SyncController {
     private(set) var lastSync: Date?
     private(set) var notices: [Notice] = []
 
-    // Sign-in sheet
     var showingSignIn = false
     let form = SignInForm()
     private(set) var formError: String?
@@ -102,7 +96,6 @@ final class SyncController {
 
     // MARK: Sign in / out
 
-    /// Opens the sign-in sheet, pre-filled with whatever we remember.
     func presentSignIn() {
         if form.server.isEmpty { form.server = credentials?.server.absoluteString ?? "" }
         if form.username.isEmpty { form.username = credentials?.username ?? "" }
@@ -116,7 +109,6 @@ final class SyncController {
         formError = nil
     }
 
-    /// Signs in or creates an account, then syncs.
     func submit() async {
         guard !isSubmitting else { return }
         guard let server = Self.normalizedServerURL(form.server) else {
@@ -159,7 +151,7 @@ final class SyncController {
         pollTask?.cancel()
         debounceTask?.cancel()
         if let c = credentials {
-            // Best effort: revoke this device's token on the server (short timeout, ignore failure).
+            // Best effort: revoke this device's token; a failure is ignored.
             let api = SealAPI(baseURL: c.server, session: urlSession)
             try? await api.logout(token: c.token)
         }
@@ -208,11 +200,10 @@ final class SyncController {
         }
     }
 
-    /// Cancels the pending "sync shortly after edits" (tests use this to make races deterministic).
+    /// Cancels the pending debounced sync; tests use it to make races deterministic.
     func cancelScheduledSync() { debounceTask?.cancel() }
 
-    /// Starts a cycle now. If one is running, runs another when it finishes (changes may have
-    /// arrived mid-cycle).
+    /// If a cycle is running, one more runs after it: changes may have arrived mid-cycle.
     func syncNow() {
         guard let engine else {
             if credentials == nil { phase = .signedOut }
@@ -258,8 +249,7 @@ final class SyncController {
         inFlight = false
         runAgain = false
         if error == .unauthorized {
-            // The token was revoked (e.g. removed from the server's device list). Keep notes and
-            // queued edits; ask the user to sign in again.
+            // Token revoked (e.g. removed on the server): keep notes and queued edits; ask to sign in again.
             credentialStore.clear()
             if let c = credentials { form.server = c.server.absoluteString; form.username = c.username }
             credentials = nil

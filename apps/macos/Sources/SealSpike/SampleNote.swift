@@ -1,7 +1,6 @@
 import Foundation
 
-/// A deterministic ~5k-word markdown note: a hand-written showcase on top (everything the styler
-/// supports, visible in the first screen), then generated filler to reach the size budget.
+/// Deterministic ~5k-word note: a hand-written showcase, then generated filler.
 enum SampleNote {
     static let typingTargetMarker = "Typing target:"
 
@@ -69,8 +68,6 @@ enum SampleNote {
         }
         return out
     }
-
-    // MARK: Generation
 
     private static let vocabulary =
         ("note tag sync server editor markdown folder search offline native glass sidebar list preview pin trash draft "

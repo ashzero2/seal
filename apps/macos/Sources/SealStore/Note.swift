@@ -1,8 +1,6 @@
 import Foundation
 import GRDB
 
-/// A note as stored locally. `body` is the source of truth; `title`, `preview`, `hasOpenTodo` and
-/// the `note_tag` rows are derived from it by `NoteStore` on every write (see spec/RULES.md).
 public struct Note: Codable, Equatable, Sendable, Identifiable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "note"
 
@@ -13,17 +11,16 @@ public struct Note: Codable, Equatable, Sendable, Identifiable, FetchableRecord,
     public var pinned: Bool
     public var archived: Bool
     public var trashed: Bool
-    /// Tombstone: the note was permanently deleted and the deletion has not been synced away yet.
+    // Tombstone until the deletion is pushed.
     public var deleted: Bool
     public var hasOpenTodo: Bool
     public var createdAt: Date
     public var updatedAt: Date
     public var trashedAt: Date?
-    /// Server revision this note was last synced at (0 = never synced).
+    // 0 = never synced.
     public var rev: Int
-    /// Body as of `rev`, kept for the 3-way merge on conflict. Nil until first synced.
+    // Body as of `rev`: the merge base on conflict.
     public var baseBody: String?
-    /// Local changes not yet pushed.
     public var dirty: Bool
 
     enum CodingKeys: String, CodingKey {
@@ -62,22 +59,19 @@ public struct Note: Codable, Equatable, Sendable, Identifiable, FetchableRecord,
     }
 }
 
-/// A sidebar entry in the nested tag tree.
 public struct TagNode: Identifiable, Equatable, Sendable {
-    /// Lower-cased full path (`work/projects`); stable across spelling differences.
+    // Lower-cased so #Work and #work share one node.
     public let id: String
-    /// Last path segment as displayed (`projects`).
     public let name: String
-    /// Full path as displayed (`work/projects`).
     public let path: String
-    /// Distinct live notes carrying this tag or any descendant tag.
+    // Distinct notes, including those tagged only with a descendant.
     public var count: Int
     public var children: [TagNode]
 }
 
 public enum NoteFilter: Equatable, Sendable {
     case all, untagged, todo, today, pinned, archive, trash
-    /// A tag and all of its descendants (`.tag("work")` includes `work/projects`).
+    // Includes descendants: `.tag("work")` matches `work/projects`.
     case tag(String)
 }
 

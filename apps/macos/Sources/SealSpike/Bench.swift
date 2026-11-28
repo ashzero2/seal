@@ -1,9 +1,7 @@
 import AppKit
 import SealEditor
 
-/// Approximates keystroke-to-render cost: insert a character, restyle, lay out the viewport and
-/// force a display pass. It measures CPU/layout work, not GPU presentation or input latency, so
-/// treat it as a lower bound for the 8 ms budget in docs/PLAN.md.
+/// CPU/layout cost only, not GPU presentation or input latency: a lower bound for the 8 ms budget.
 enum Bench {
     @MainActor
     static func run(controller: EditorController, window: NSWindow) {
@@ -38,14 +36,12 @@ enum Bench {
             print("skipping full-document layout (SEAL_BENCH_NOFULL)")
         }
 
-        // Caret at the end of the "Typing target" line, which is on screen.
         let target = ns.range(of: SampleNote.typingTargetMarker)
         let para = ns.paragraphRange(for: NSRange(location: target.location, length: 0))
         var end = para.location + para.length
         while end > para.location, [10, 13].contains(ns.character(at: end - 1)) { end -= 1 }
         tv.setSelectedRange(NSRange(location: end, length: 0))
 
-        // Scenario A: plain typing in a styled line.
         // Which paragraphs does TextKit ask us to restyle for ONE keystroke?
         do {
             Profile.requested = []; Profile.logging = true
@@ -168,19 +164,16 @@ enum Bench {
         step("delete everything") { tv.insertText("", replacementRange: NSRange(location: 0, length: len())) }
         print("fence tracking across awkward edits: \(ok ? "consistent" : "INCONSISTENT")")
 
-        // Scenario C: Return in a list.
         tv.string = "- [ ] a\n- b"
         tv.setSelectedRange(NSRange(location: 11, length: 0))
         tv.insertNewline(nil)
         print("list continuation: \(tv.string.debugDescription)")
 
-        // Scenario D: opening a fence must restyle later paragraphs via the *deferred* invalidation.
-        // This bench runs inside a main-queue block, so the flush can only run in a later turn:
-        // `deferred` is executed by main.swift after this function returns.
+        // Restyling after a fence opens is deferred, so this check must run from `deferred`.
         controller.load(SampleNote.make())
         render()
         tv.setSelectedRange(NSRange(location: 0, length: 0))
-        tv.insertText("```\n", replacementRange: tv.selectedRange())  // "## Lists" now sits inside a fence
+        tv.insertText("```\n", replacementRange: tv.selectedRange())
         deferred = {
             guard let tcs = tv.textContentStorage else { return }
             let r = (tv.string as NSString).range(of: "## Lists")

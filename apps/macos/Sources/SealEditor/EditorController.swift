@@ -1,10 +1,7 @@
 import AppKit
 import SealCore
 
-/// Owns the scroll view + text view and wires TextKit 2 delegates.
-///
-/// Styling is display-only: the text storage stays plain markdown and NSTextContentStorage asks us
-/// for a styled NSTextParagraph per paragraph, lazily and only for what is laid out.
+/// Styling is display-only: storage stays plain markdown, and TextKit asks for styled paragraphs lazily.
 public final class EditorController: NSObject, NSTextContentStorageDelegate, NSTextLayoutManagerDelegate,
     NSTextViewDelegate
 {
@@ -15,8 +12,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
     public var onTextChange: ((String) -> Void)?
     private var isLoading = false
 
-    /// UTF-16 offsets of every fence-marker line. A paragraph is inside a fence when an odd number
-    /// of markers precede it. Rebuilt after each edit (a cheap linear scan).
+    /// UTF-16 offsets of fence-marker lines; a paragraph is inside a fence after an odd number of them.
     private var fenceStarts: [Int] = []
     private var fenceInvalidationPending = false
     private var editObserver: NSObjectProtocol?
@@ -53,18 +49,15 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
             .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue,
             .cursor: NSCursor.pointingHand,
         ]
-        // macOS edits text on its own unless told not to: spelling auto-correction, word
-        // completion, smart insert/delete (adds and eats spaces around words) and inline predictions
-        // (grey suggested text). Any of these rewrites markdown behind the styler's back, e.g. inside
-        // "- [ ]". Spelling is still underlined, just never changed without asking.
+        // Auto-correction, completion, smart insert/delete and inline predictions would rewrite markdown
+        // behind the styler's back (e.g. inside "- [ ]"); spelling stays underlined but is never changed.
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.isAutomaticTextCompletionEnabled = false
         textView.smartInsertDeleteEnabled = false
         textView.isGrammarCheckingEnabled = false
         if #available(macOS 14.0, *) { textView.inlinePredictionType = .no }
 
-        // Same initial size as the text view: the .width autoresizing mask applies the scroll view's
-        // size *delta*, so a zero-size scroll view would add the full window width to the text view.
+        // Start at the text view's size: .width autoresizing applies a size delta, so zero would inflate it.
         scrollView.frame = textView.frame
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
@@ -146,11 +139,8 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         titleStart = Self.firstNonBlankLineStart(in: textView.string as NSString)
     }
 
-    /// Replaces the document with text that changed outside the editor (a sync merged a remote edit)
-    /// while keeping the caret, selection and scroll position. Only the differing middle is
-    /// replaced, so anything the user is looking at stays put. Does not call `onTextChange`.
-    ///
-    /// The undo history is cleared: its recorded ranges refer to text that no longer exists.
+    /// Replaces only the differing middle (no `onTextChange`), so caret and scroll stay put.
+    /// Clears undo, since its recorded ranges no longer exist.
     public func adoptExternalText(_ text: String) {
         guard let storage = textView.textStorage else { return }
         let old = storage.string as NSString
@@ -174,7 +164,6 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let inserted = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
         let insertedLength = (inserted as NSString).length
 
-        // Map the selection through the edit.
         func mapped(_ location: Int) -> Int {
             if location <= removed.location { return location }
             if location >= removed.location + removed.length { return location + insertedLength - removed.length }
@@ -191,8 +180,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.undoManager?.removeAllActions()
     }
 
-    /// Applies a formatting command (bold, list, heading...) to the selection as an ordinary,
-    /// undoable edit. Returns false if there was nothing to do.
+    /// Applies a command as an ordinary undoable edit; false if nothing changed.
     @discardableResult
     public func apply(_ command: FormatCommand) -> Bool {
         let tv = textView
@@ -211,20 +199,17 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         return true
     }
 
-    /// Called when the editor gains (true) or loses (false) keyboard focus.
     public var onFocusChange: ((Bool) -> Void)?
 
-    /// The current editor settings (font, size, line width), shared by every editor.
     public static var settings: EditorSettings { Theme.settings }
 
-    /// Changes font, size or line width and restyles the whole note in place.
     public func apply(settings: EditorSettings) {
         guard settings != Theme.settings || textView.font != Theme.font() else { return }
         Theme.settings = settings
         styleCache.removeAll()
         textView.font = Theme.font()
         textView.typingAttributes = Theme.baseAttributes()
-        textView.setFrameSize(textView.frame.size)  // re-centre the column for the new width
+        textView.setFrameSize(textView.frame.size)
         guard let storage = textView.textStorage, storage.length > 0 else { return }
         storage.beginEditing()
         storage.edited(.editedAttributes, range: NSRange(location: 0, length: storage.length), changeInLength: 0)
@@ -233,21 +218,18 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
 
     // MARK: Marker reveal
 
-    /// Markdown markers show only around the selection, and only while the editor has focus.
-    /// This is the paragraph (and the paragraph-local selection) last styled with markers showing;
-    /// when the selection moves, that paragraph and the new one are restyled.
+    /// Markers show only around the selection while focused. The paragraph last styled with markers
+    /// showing is restyled when the selection moves.
     private var revealed: (paragraph: NSRange, local: NSRange)?
     private var revealUpdatePending = false
 
     private var isFocused: Bool { textView.window?.firstResponder === textView }
 
-    /// The selection relative to `paragraph` if it touches it (and the editor has focus).
     private func revealRange(for paragraph: NSRange, in ns: NSString) -> NSRange? {
         guard isFocused else { return nil }
         let sel = textView.selectedRange()
-        // A paragraph owns its own line break, so a caret just after it belongs to the next line,
-        // even at the very end of the text ("```\n" with the caret on the empty last line). Only a
-        // paragraph with no line break (the last one) reaches its own end.
+        // A caret just after a paragraph's line break belongs to the next line, even at the end of the text.
+        // Only a last paragraph without a break reaches its own end.
         let endsWithBreak = paragraph.length > 0 && [10, 13].contains(ns.character(at: paragraph.upperBound - 1))
         let end = endsWithBreak ? paragraph.upperBound - 1 : paragraph.upperBound
         guard sel.location <= end, sel.upperBound >= paragraph.location else { return nil }
@@ -362,8 +344,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
             }
         }
 
-        // The title line can move (text typed above it, the first line deleted). Only an edit in
-        // the first few paragraphs can change it, so this is a short scan.
+        // The title can move with edits above it; the scan stays short because the title is near the top.
         let newTitle = Self.firstNonBlankLineStart(in: ns)
         let titleMoved = newTitle != titleStart
         titleStart = newTitle
@@ -375,7 +356,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         }
     }
 
-    /// Debug check used by the bench: incremental state must equal a full rescan.
+    /// Bench check: incremental fence state must equal a full rescan.
     public func fenceStateIsConsistent() -> Bool {
         let ns = textView.string as NSString
         let starts = Self.fenceLineStarts(in: ns, region: NSRange(location: 0, length: ns.length))
@@ -514,7 +495,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
             starts.insert(prev.location, at: 0)
             cursor = prev.location
         }
-        let index = starts.count - 1  // this line's position in the run
+        let index = starts.count - 1
         let first = starts[0]
         let firstLine = ns.lineRange(for: NSRange(location: first, length: 0))
         let second: String
@@ -584,14 +565,12 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let table: TableRowContext?
         let endsQuote: Bool
     }
-    /// TextKit re-requests every non-blank paragraph after an edit point (their offsets shifted),
-    /// but their text is unchanged, so styled results are memoized by content.
+    /// TextKit re-requests unchanged paragraphs after an edit, so styled results are memoized by content.
     private var styleCache: [StyleKey: NSAttributedString] = [:]
 
     /// UTF-16 offset of the first non-blank line: the note's title, styled large whatever it says.
     private var titleStart: Int?
 
-    /// Start of the first line that has anything but whitespace on it.
     private static func firstNonBlankLineStart(in ns: NSString) -> Int? {
         var lineStart = 0
         var i = 0

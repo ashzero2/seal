@@ -1,20 +1,13 @@
 import Foundation
 
-/// Three-way text merge for note bodies. Implements `spec/RULES.md` section 5.
-///
-/// Texts are split into tokens (words, whitespace runs, newlines) and compared with a Myers diff,
-/// so two devices editing different words of the same paragraph merge cleanly. Whenever the two
-/// sides touch the same region the merge returns `nil` and the caller keeps both versions (a
-/// "Conflicted copy"). It never guesses and never drops text.
+/// Three-way merge of note bodies (`spec/RULES.md` section 5). Overlapping or touching edits, or
+/// more than `maxEdits` changes, return nil so the caller keeps both copies.
 public enum TextMerge {
-    /// - Returns: the merged text, or `nil` if the edits overlap or touch (or the texts are too
-    ///   different to diff within `maxEdits`).
     public static func merge(base: String, local: String, remote: String, maxEdits: Int = 1000) -> String? {
         if local == remote { return local }
         if local == base { return remote }
         if remote == base { return local }
 
-        // Intern tokens as integers so comparisons are cheap.
         var ids: [Substring: Int] = [:]
         func tokens(_ s: String) -> (ids: [Int], text: [Substring]) {
             let parts = tokenize(s)
@@ -39,12 +32,11 @@ public enum TextMerge {
         else { return nil }
 
         var out: [Substring] = []
-        var pos = 0  // position in base
+        var pos = 0
         var ia = 0, ib = 0
 
         while ia < hunksA.count || ib < hunksB.count {
-            // Start a group with the earliest remaining hunk, then absorb every hunk (from either
-            // side) that overlaps or touches the group so far.
+            // Hunks from both sides that overlap or touch must merge as one region.
             var lo: Int, hi: Int
             var groupA: [Hunk] = [], groupB: [Hunk] = []
             if ib >= hunksB.count || (ia < hunksA.count && hunksA[ia].oLo <= hunksB[ib].oLo) {
@@ -83,8 +75,7 @@ public enum TextMerge {
 
     // MARK: Tokenizing
 
-    /// Splits into newline tokens (`\n`, `\r\n`, `\r`), runs of other whitespace, and runs of
-    /// non-whitespace. Concatenating the tokens reproduces the input exactly.
+    /// Concatenating the tokens reproduces the input exactly.
     static func tokenize(_ s: String) -> [Substring] {
         enum Kind { case newline, space, word }
         func kind(_ c: Character) -> Kind { c.isNewline ? .newline : (c.isWhitespace ? .space : .word) }
@@ -96,7 +87,6 @@ public enum TextMerge {
         while i < s.endIndex {
             let k = kind(s[i])
             if let c = current, c == k, k != .newline {
-                // extend run
             } else {
                 if current != nil { tokens.append(s[start..<i]) }
                 start = i
@@ -110,7 +100,6 @@ public enum TextMerge {
 
     // MARK: Diff
 
-    /// Replace `base[oLo..<oHi]` with `new[nLo..<nHi]`.
     struct Hunk {
         var oLo: Int, oHi: Int
         var nLo: Int, nHi: Int
@@ -132,9 +121,7 @@ public enum TextMerge {
 
     private enum Op { case keep, del, ins }
 
-    /// Minimal edit script as hunks (Myers O(ND)). Common prefix and suffix are trimmed first, which
-    /// makes the usual case (a small local edit) nearly free. Returns nil if more than `maxEdits`
-    /// edits are needed.
+    /// Myers O(ND) diff, nil past `maxEdits`; trimming the common prefix and suffix keeps local edits cheap.
     static func diff(_ o: [Int], _ n: [Int], maxEdits: Int) -> [Hunk]? {
         var prefix = 0
         while prefix < o.count, prefix < n.count, o[prefix] == n[prefix] { prefix += 1 }
@@ -175,7 +162,6 @@ public enum TextMerge {
         }
         guard found >= 0 else { return nil }
 
-        // Walk back from (N, M) to recover the edit script.
         var ops: [Op] = []
         var x = N, y = M
         var d = found

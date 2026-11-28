@@ -25,8 +25,7 @@ type sessionJSON struct {
 	UserID   string `json:"user_id"`
 }
 
-// clientKey identifies the caller for rate limiting. Only the socket address is trusted: behind a
-// reverse proxy every client shares the proxy's address (a documented limitation for now).
+// Only the socket address is trusted: behind a reverse proxy, all clients share one key.
 func clientKey(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -35,7 +34,6 @@ func clientKey(r *http.Request) string {
 	return host
 }
 
-// validate normalises and checks credentials, returning a message for the client on failure.
 func (c *credentials) validate() (problem string) {
 	c.Username = strings.TrimSpace(c.Username)
 	c.DeviceName = strings.TrimSpace(c.DeviceName)
@@ -81,8 +79,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Policy check and user creation must be atomic, or two concurrent "first" registrations
-	// could both succeed.
+	// Policy check and user creation must be atomic, or two concurrent first registrations both succeed.
 	s.registerMu.Lock()
 	defer s.registerMu.Unlock()
 
@@ -130,7 +127,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many failed logins; try again later")
 		return
 	}
-	// Same shape rules as register, except the password length floor: never reveal policy via login.
+	// Same shape rules as register minus the password length floor, so login does not reveal policy.
 	c.Username = strings.TrimSpace(c.Username)
 	c.DeviceName = strings.TrimSpace(c.DeviceName)
 	if c.DeviceName == "" {

@@ -2,11 +2,10 @@ import AppKit
 import SealEditor
 import SwiftUI
 
-/// Settings › Editor: typeface, text size and line width. Changes apply to the open note at once.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
 
-    /// Installed families, minus the hidden system ones (".SF NS" and friends).
+    /// Hidden system families start with a dot (".SF NS"); skip them.
     private static let families: [String] = NSFontManager.shared.availableFontFamilies
         .filter { !$0.hasPrefix(".") }
         .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }

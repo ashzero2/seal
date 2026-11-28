@@ -34,7 +34,6 @@ func (l *limiter) prune(key string) []time.Time {
 	return kept
 }
 
-// allow reports whether key may attempt another login.
 func (l *limiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

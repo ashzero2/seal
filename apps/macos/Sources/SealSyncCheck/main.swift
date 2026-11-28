@@ -3,9 +3,6 @@ import GRDB
 import SealStore
 import SealSync
 
-// End-to-end sync check: two simulated devices (separate stores) against the real Go server binary.
-// Every scenario is one that could lose or duplicate a note if the sync client were wrong.
-//
 // Usage: swift run SealSyncCheck [--server-bin path/to/seald]
 // Without --server-bin the server is built from ../../server (needs Go on PATH).
 
@@ -42,7 +39,6 @@ if let i = CommandLine.arguments.firstIndex(of: "--server-bin"), i + 1 < Command
     try ServerProcess.build(repoRoot: repoRoot, output: serverBinary)
 }
 
-/// One simulated device: its own local database and sync engine.
 struct Device {
     let name: String
     let store: NoteStore
@@ -63,7 +59,6 @@ struct Device {
     func body(_ id: String) throws -> String? { try store.note(id: id).flatMap { $0.deleted ? nil : $0.body } }
     func sync() async throws -> SyncSummary { try await engine.sync() }
 
-    /// Everything the user could see: id -> body + flags, ignoring tombstones.
     func library() throws -> [String: String] {
         try store.dbWriter.read { db in
             var out: [String: String] = [:]
@@ -147,8 +142,8 @@ func runAll() async throws {
 
         try a.edit(id, base.replacingOccurrences(of: "Friday", with: "Thursday"))
         try b.edit(id, base.replacingOccurrences(of: "Monday", with: "Tuesday"))
-        _ = try await a.sync()  // A wins the race to the server
-        let s = try await b.sync()  // B pulls A's change, merges, pushes the result
+        _ = try await a.sync()
+        let s = try await b.sync()
         let want = "# Plan\n\nWe ship the editor on Thursday and the server on Tuesday.\n#work"
         expectEqual(try b.body(id), want, "B merged both edits")
         expect(
@@ -201,7 +196,7 @@ func runAll() async throws {
 
         try a.store.deleteForever(id: id)
         try b.edit(id, "# Keep me\n\noriginal, plus B's important edit")
-        _ = try await a.sync()  // the delete reaches the server first
+        _ = try await a.sync()
         let s = try await b.sync()
         expectEqual(s.pull.keptLocalOverDelete, 1, "B kept its edit over the delete")
         expectEqual(s.pushed, 1, "B resurrected the note")
@@ -216,8 +211,8 @@ func runAll() async throws {
         _ = try await a.sync(); _ = try await b.sync()
         try b.store.deleteForever(id: id)
         try a.edit(id, "# Keep me too\nA's edit")
-        _ = try await a.sync()  // the edit reaches the server first
-        let s = try await b.sync()  // B's delete is stale: its push loses, the edit wins
+        _ = try await a.sync()
+        let s = try await b.sync()
         _ = try await a.sync()
         expectEqual(try b.body(id), "# Keep me too\nA's edit", "B restored the note with A's edit (\(s))")
         expectEqual(try a.library(), try b.library(), "libraries identical")
@@ -292,7 +287,6 @@ func runAll() async throws {
         }
         expectEqual(try b.body(id), "# Local only\nstill editing offline", "local text is intact")
         expectEqual(try b.store.pendingPushes().contains { $0.id == id }, true, "the edit is still queued")
-        // Sign back in: the queued edit is delivered.
         let again = try await SealAPI(baseURL: server.url).login(
             username: "alice", password: "correct horse battery", deviceName: "B2")
         b = try Device(name: "B", server: server.url, token: again.token, store: b.store)
@@ -302,7 +296,6 @@ func runAll() async throws {
         expectEqual(try a.body(id), "# Local only\nstill editing offline", "and it reached A")
     }
 
-    // A second server, started with a tiny body limit.
     let small = ServerProcess(
         binary: serverBinary, dbPath: workDir.appendingPathComponent("two.db").path,
         env: ["SEAL_MAX_BODY_BYTES": "2000"])

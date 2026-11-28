@@ -1,12 +1,7 @@
 import AppKit
 import SealEditor
 
-// SealSpike: Phase 1 editor spike (TextKit 2).
-//
-//   swift run SealSpike                       open the editor on a generated ~5k-word note
-//   swift run SealSpike --file note.md        open an existing markdown file
-//   swift run SealSpike --snapshot out.png    render the window to a PNG and exit (add --dark or --light)
-//   swift run SealSpike --bench               time keystrokes on the 5k-word note and exit
+// Phase 1 editor spike (TextKit 2). Flags: --file, --snapshot out.png [--dark|--light], --bench.
 
 struct Options {
     var file: String?

@@ -50,12 +50,10 @@ func TestRevisionConflict(t *testing.T) {
 	if num(server["rev"]) != 2 || server["body"] != "v2 from device one" {
 		t.Fatalf("conflict must carry the server note: %v", server)
 	}
-	// Nothing was written by the rejected call.
 	if _, got := e.call("GET", "/v1/notes/"+idA, tok, nil); got["body"] != "v2 from device one" || num(got["rev"]) != 2 {
 		t.Fatalf("rejected write changed the note: %v", got)
 	}
 
-	// Client merges and retries on top of the server revision.
 	if s, n := e.put(tok, idA, noteBody(2, "merged")); s != 200 || num(n["rev"]) != 3 {
 		t.Fatalf("retry after merge: %d %v", s, n)
 	}
@@ -110,7 +108,7 @@ func TestNoteValidation(t *testing.T) {
 		t.Errorf("malformed JSON: want 400, got %d", s)
 	}
 
-	// Body limit (1000 bytes here), counted in bytes not characters.
+	// Body limit (1000 here) counts bytes, not characters.
 	if s, _ := e.put(tok, idA, noteBody(0, strings.Repeat("a", 1000))); s != 200 {
 		t.Errorf("body at the limit should be accepted: %d", s)
 	}
@@ -188,7 +186,6 @@ func TestChangesFeed(t *testing.T) {
 		e.put(tok, ids[i], noteBody(0, fmt.Sprintf("note %d", i)))
 	}
 
-	// Page through two at a time: every note exactly once, in write order.
 	var seen []string
 	cursor := ""
 	pages := 0

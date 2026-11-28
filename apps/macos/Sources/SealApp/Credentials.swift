@@ -1,8 +1,7 @@
 import Foundation
 import Security
 
-/// Who we are signed in as. The token is a secret: it lives in the Keychain, never in the
-/// notes database, UserDefaults or logs.
+/// The token is a secret: Keychain only, never the notes database, UserDefaults or logs.
 struct Credentials: Codable, Equatable {
     var server: URL
     var username: String
@@ -15,7 +14,6 @@ protocol CredentialStore: AnyObject {
     func clear()
 }
 
-/// Stores credentials as one generic-password Keychain item.
 final class KeychainCredentialStore: CredentialStore {
     struct KeychainError: Error, LocalizedError {
         let status: OSStatus
@@ -62,7 +60,6 @@ final class KeychainCredentialStore: CredentialStore {
     func clear() { SecItemDelete(identity as CFDictionary) }
 }
 
-/// For demo mode and tests: nothing touches the Keychain.
 final class MemoryCredentialStore: CredentialStore {
     private var stored: Credentials?
     func load() -> Credentials? { stored }

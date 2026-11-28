@@ -1,8 +1,7 @@
 import SealStore
 import SwiftUI
 
-/// Notes (with its smart views), Trash, then the nested tag tree. Custom rows rather than a
-/// system `List` so selection is a quiet neutral fill (not accent blue) and matches the note list.
+/// Custom rows, not a system `List`: selection is a neutral fill, not accent blue.
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
@@ -92,7 +91,6 @@ struct SidebarRowView: View {
     }
 }
 
-/// Top of the sidebar: room for the window controls on the left, sync and options on the right.
 struct SidebarHeader: View {
     @Environment(AppModel.self) private var model
 
@@ -118,7 +116,7 @@ struct SidebarHeader: View {
             .help("Sidebar options")
             .accessibilityLabel("Sidebar options")
         }
-        .padding(.leading, Chrome.trafficLightsWidth)  // the window buttons sit here
+        .padding(.leading, Chrome.trafficLightsWidth)
         .padding(.trailing, Space.m)
         .frame(height: Chrome.headerHeight, alignment: .center)
         .background(WindowDragArea())

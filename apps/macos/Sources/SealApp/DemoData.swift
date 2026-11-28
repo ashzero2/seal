@@ -1,7 +1,6 @@
 import Foundation
 import SealStore
 
-/// Seed notes for `--demo` (in-memory) so the shell has something to show.
 enum DemoData {
     static func notes(now: Date = Date()) -> [Note] {
         func ago(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3600) }

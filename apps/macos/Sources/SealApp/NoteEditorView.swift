@@ -3,15 +3,9 @@ import SealEditor
 import SealStore
 import SwiftUI
 
-/// Hosts the TextKit 2 editor.
-///
-/// The editor and the store can both change a note: the user types, and a sync may merge a remote
-/// edit. To keep either from overwriting the other, the coordinator tracks `knownBody`, the body
-/// the editor last agreed on with the store:
-///  - on every keystroke the store compares against `knownBody` (compare-and-swap) and merges if it
-///    moved underneath us;
-///  - whenever the stored body differs from `knownBody` (a sync changed it), the editor adopts it
-///    in place, keeping the caret.
+/// The editor and the store can both change a note. `knownBody` is the body they last agreed on:
+/// each keystroke compare-and-swaps against it (the store merges if it moved), and a stored body
+/// that differs from it (a sync merged a remote edit) is adopted in place, keeping the caret.
 struct NoteEditorView: NSViewRepresentable {
     @Environment(AppModel.self) private var model
 
@@ -33,7 +27,6 @@ struct NoteEditorView: NSViewRepresentable {
         c.controller.textView.backgroundColor = .sealEditor
         c.controller.apply(settings: model.editorSettings)
 
-        // Once the title line has scrolled up under the top row, the top row shows the title.
         let clip = c.controller.scrollView.contentView
         clip.postsBoundsChangedNotifications = true
         c.scrollObserver = NotificationCenter.default.addObserver(
@@ -86,15 +79,12 @@ struct NoteEditorView: NSViewRepresentable {
         } else if let id, !c.controller.textView.hasMarkedText(),
             let stored = model.note(id), !stored.deleted, stored.body != c.knownBody
         {
-            // The store changed this note outside the editor (a sync merged a remote edit).
-            // Reading the store, not the list, avoids adopting a stale delivery. Skipped during
-            // IME composition so we never disturb text being entered.
+            // Read the store, not the list (a list delivery can be stale); never during IME composition.
             c.knownBody = stored.body
             c.controller.adoptExternalText(stored.body)
         }
 
-        // Focus a just-created note, but only once its row exists in the list: taking first
-        // responder while the table is still inserting the row re-enters NSTableView's delegate.
+        // Take focus only once the row exists: first responder mid-insert re-enters NSTableView's delegate.
         if let id, model.focusRequest == id, model.notes.contains(where: { $0.id == id }) {
             DispatchQueue.main.async { [weak model, weak controller = c.controller] in
                 guard let model, model.focusRequest == id else { return }

@@ -1,6 +1,5 @@
 import AppKit
 
-/// Lightweight accumulating timers used by the spike's `--bench`. Two clock reads per call site.
 public enum Profile {
     nonisolated(unsafe) public static var styleNs: UInt64 = 0
     nonisolated(unsafe) public static var styleCalls = 0
@@ -16,7 +15,6 @@ public enum Profile {
     public static func reset() { styleNs = 0; styleCalls = 0; fenceNs = 0; fenceCalls = 0; pillNs = 0; pillCalls = 0 }
 }
 
-/// Renders a window's content view to a PNG (used by `--snapshot` in the spike and the app).
 public enum Snapshot {
     @MainActor
     public static func write(window: NSWindow, to path: String) {
@@ -25,9 +23,7 @@ public enum Snapshot {
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
 
-        // cacheDisplay renders only the view hierarchy, not the window's own background, so areas
-        // that rely on it (SwiftUI lists with a hidden scroll background, toolbar strips) come out
-        // transparent. Composite onto the window background so the PNG matches what is on screen.
+        // cacheDisplay skips the window background; composite onto it or those areas come out transparent.
         let size = view.bounds.size
         let composed = NSImage(size: size)
         window.effectiveAppearance.performAsCurrentDrawingAppearance {

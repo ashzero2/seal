@@ -23,7 +23,7 @@ import (
 	"seal/server/internal/store"
 )
 
-// env is a running server plus a client that checks every response against spec/openapi.yaml.
+// env runs the server and validates every response against spec/openapi.yaml.
 type env struct {
 	t      *testing.T
 	srv    *httptest.Server
@@ -46,7 +46,6 @@ func newEnv(t *testing.T, tweak ...func(*config.Config)) *env {
 	srv := httptest.NewServer(api.New(cfg, st, nil).Handler())
 	t.Cleanup(srv.Close)
 
-	// The spec is the contract: load it once per env.
 	doc, err := openapi3.NewLoader().LoadFromFile("../../../spec/openapi.yaml")
 	if err != nil {
 		t.Fatalf("load spec: %v", err)
@@ -61,15 +60,13 @@ func newEnv(t *testing.T, tweak ...func(*config.Config)) *env {
 	return &env{t: t, srv: srv, router: router}
 }
 
-// call performs a request and validates the response against the OpenAPI document.
 func (e *env) call(method, path, token string, body any) (int, obj) {
 	e.t.Helper()
 	status, out, _ := e.callRaw(method, path, token, body, true)
 	return status, out
 }
 
-// callUnchecked is for requests that intentionally violate the spec (malformed input); the
-// response is still checked against the spec when validate is true.
+// validate=false is for requests that deliberately break the spec.
 func (e *env) callRaw(method, path, token string, body any, validate bool) (int, obj, http.Header) {
 	e.t.Helper()
 	var rdr io.Reader
@@ -120,9 +117,8 @@ func (e *env) validateResponse(method, path string, resp *http.Response, raw []b
 	}
 }
 
-// checkResponse returns nil if the response conforms to the spec.
 func (e *env) checkResponse(method, path string, resp *http.Response, raw []byte) error {
-	// Route lookup uses the spec's server URL; the request itself went to the test server.
+	// Routes are matched against the spec's server URL, not the test server's.
 	u, _ := url.Parse("http://localhost:8080" + path)
 	specReq, _ := http.NewRequest(method, u.String(), nil)
 	route, params, err := e.router.FindRoute(specReq)
@@ -161,7 +157,7 @@ func (e *env) login(username, password, device string) (int, obj) {
 
 var base = time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 
-// noteBody builds a valid PUT body. Override fields by passing a map.
+// noteBody builds a valid PUT body; extra maps override its fields.
 func noteBody(baseRev int, body string, extra ...obj) obj {
 	n := obj{
 		"base_rev": baseRev, "body": body, "body_format": "markdown",

@@ -1,13 +1,11 @@
 import AppKit
 
 extension NSAttributedString.Key {
-    /// Marks a tag run so the layout fragment can draw a capsule behind it.
     static let sealTag = NSAttributedString.Key("seal.tag")
     /// On a (hidden) unordered-list marker: the nesting level (0, 1, 2). Drawn as a dot, ring or diamond.
     static let sealBullet = NSAttributedString.Key("seal.bullet")
     /// On the `[ ]` / `[x]` of a task item: whether it is checked. Drawn as a rounded box.
     static let sealCheckbox = NSAttributedString.Key("seal.checkbox")
-    /// On a block-quote line: draws the quote bar.
     static let sealQuote = NSAttributedString.Key("seal.quote")
     static let sealRule = NSAttributedString.Key("seal.rule")
     static let sealImage = NSAttributedString.Key("seal.image")
@@ -24,14 +22,12 @@ public enum FenceLine: Int, Hashable, Sendable {
     case none, open, code, close
 }
 
-/// Where a line sits in a fenced code block.
 enum CodeBlockPosition: Int {
-    case first = 1  // the opening ``` line
-    case middle = 2  // code
-    case last = 3  // the closing ``` line
+    case first = 1
+    case middle = 2
+    case last = 3
 }
 
-/// The editor's typeface choice (Settings › Editor).
 public enum EditorFont: Hashable, Sendable {
     case system
     case serif  // New York
@@ -39,7 +35,7 @@ public enum EditorFont: Hashable, Sendable {
     case family(String)
 }
 
-/// What the user can change about the editor. Apply with `EditorController.apply(settings:)`.
+/// Apply with `EditorController.apply(settings:)`.
 public struct EditorSettings: Equatable, Sendable {
     public var font: EditorFont = .system
     public var size: CGFloat = 17
@@ -52,35 +48,28 @@ public struct EditorSettings: Equatable, Sendable {
 }
 
 enum Theme {
-    /// Current settings. Main thread only (styling runs on the main thread with the text system).
+    /// Main thread only: styling runs with the text system.
     nonisolated(unsafe) static var settings = EditorSettings()
 
-    // Type scale, derived from the body size so headings keep their proportions at any size.
-    // Body is a notch larger than UI text: this is a reading and writing surface.
+    // Derived from the body size so headings keep their proportions at any size.
     static var bodySize: CGFloat { settings.size }
     static var titleSize: CGFloat { (settings.size * 1.75).rounded() }
     static var headingSizes: [CGFloat] { [26, 22, 19, 17, 17, 17].map { ($0 * settings.size / 17).rounded() } }
 
-    // Vertical rhythm. Every markdown line is its own paragraph, so `paragraphGap` is the space
-    // between consecutive lines of prose and between list items alike (Bear spaces them evenly).
-    // Lines that belong to one block (a quote, code) close the gap and use `blockLineSpacing`
-    // instead, so the block reads as one piece at the same pitch.
+    // Each markdown line is a paragraph: `paragraphGap` spaces prose and list items alike, while
+    // lines of one block (quote, code) use `blockLineSpacing` so the block reads as one piece.
     static let lineSpacing: CGFloat = 5
     static let paragraphGap: CGFloat = 7
     static var blockLineSpacing: CGFloat { lineSpacing + paragraphGap }
-    /// Space above a heading: more for the big ones, so sections separate.
     static func headingSpaceBefore(level: Int) -> CGFloat { level <= 2 ? 22 : 14 }
     static var columnWidth: CGFloat { settings.lineWidth }
 
-    // Lists: each nesting level indents by `listIndent`; item text starts `listOffset` after the
-    // indent, so bullets, numbers and checkboxes all line their text up.
+    // Item text starts at `listOffset` so bullets, numbers and checkboxes line their text up.
     static let listIndent: CGFloat = 24
     static let listOffset: CGFloat = 26
     /// Deeper list levels still indent (bullet shapes cycle); capped so the text keeps some room.
     static let maxListLevel = 8
-    /// Each quote level's indent; its bar sits at the start of it.
     static let quoteIndent: CGFloat = 20
-    /// Table cells: inner padding and the extra spacing between rows.
     static let tableCellPad: CGFloat = 8
     static let tableRowSpacing: CGFloat = 10
     static let checkboxSize: CGFloat = 16
@@ -120,8 +109,7 @@ enum Theme {
 
     static var dim: NSColor { .tertiaryLabelColor }
     static var accent: NSColor { .controlAccentColor }
-    /// Drawn as a rounded run behind ==marked== text (see `.sealMark`). Amber rather than pure
-    /// yellow: yellow over a dark page turns olive.
+    /// Amber rather than yellow: yellow over a dark page turns olive.
     static var highlightBackground: NSColor {
         NSColor(name: nil) { a in
             a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -129,10 +117,8 @@ enum Theme {
                 : NSColor(srgbRed: 1.0, green: 0.84, blue: 0.20, alpha: 0.50)
         }
     }
-    /// A translucent version of the label colour that is resolved when it is *drawn*, using the
-    /// appearance of the view being drawn. (`NSColor.labelColor.withAlphaComponent(_:)` resolves
-    /// immediately against whatever appearance is current when it is called, which bakes dark-mode
-    /// white into text styled for a light-mode window.)
+    /// Resolved at draw time: `labelColor.withAlphaComponent` alone would bake in the current
+    /// appearance, so dark-mode white leaks into light-mode text.
     static func translucentLabel(_ alpha: CGFloat) -> NSColor {
         NSColor(name: nil) { _ in NSColor.labelColor.withAlphaComponent(alpha) }
     }

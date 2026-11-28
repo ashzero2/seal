@@ -2,16 +2,11 @@ import SealCore
 import SealStore
 import SwiftUI
 
-// The controls around the editor. Kept deliberately small, as in Bear: the top row holds the note's
-// title (once it has scrolled away) and a capsule (format bar toggle, info, more); the format bar
-// floats at the bottom while the BIU toggle is on.
-
 struct EditorChrome: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 0) {
-            // The editor's share of the top row: level with the other column headers.
             HStack(spacing: Space.m) {
                 if model.selectedNoteID != nil, model.titleScrolledAway, let note = model.selectedNote {
                     Text(note.title.isEmpty ? "Untitled" : note.title)
@@ -29,8 +24,7 @@ struct EditorChrome: View {
             .animation(.easeOut(duration: 0.15), value: model.titleScrolledAway)
             .frame(height: Chrome.headerHeight)
             .background(WindowDragArea())
-            // Text scrolls up under the row: a solid band with a short fade keeps it from
-            // colliding with the capsule.
+            // Solid band with a short fade: scrolled text must not collide with the capsule.
             .background(alignment: .top) {
                 VStack(spacing: 0) {
                     Color.editorBackground.frame(height: Chrome.headerHeight - 6)
@@ -59,7 +53,6 @@ private struct TopCapsule: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            // "BIU", as in Bear: shows or hides the floating format bar.
             Button {
                 model.showsFormatBar.toggle()
             } label: {
@@ -184,34 +177,9 @@ private struct FormatBar: View {
     }
 }
 
-/// The formatting commands as menu items (used by the top capsule; the app's Format menu mirrors them).
-struct FormatMenuItems: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Button("Title") { model.format(.heading(1)) }
-        Button("Heading") { model.format(.heading(2)) }
-        Button("Subheading") { model.format(.heading(3)) }
-        Button("Body") { model.format(.heading(0)) }
-        Divider()
-        Button("Bold") { model.format(.bold) }
-        Button("Italic") { model.format(.italic) }
-        Button("Strikethrough") { model.format(.strikethrough) }
-        Button("Highlight") { model.format(.highlight) }
-        Button("Code") { model.format(.code) }
-        Divider()
-        Button("Bulleted List") { model.format(.bulletList) }
-        Button("Numbered List") { model.format(.numberedList) }
-        Button("Checklist") { model.format(.todoList) }
-        Button("Quote") { model.format(.quote) }
-        Divider()
-        Button("Link") { model.format(.link) }
-    }
-}
-
 // MARK: Note info
 
-/// Word and character counts, reading time. Pure, so it is tested without UI.
+/// Pure, so SelfTest checks it without UI.
 struct NoteStats: Equatable {
     let words: Int
     let characters: Int

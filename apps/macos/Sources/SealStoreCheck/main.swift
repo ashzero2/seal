@@ -2,7 +2,6 @@ import Foundation
 import GRDB
 import SealStore
 
-// Behavioural checks + performance run for SealStore. Exits non-zero on any failure.
 // Usage: swift run -c release SealStoreCheck [--no-perf]
 
 var failures = 0
@@ -124,7 +123,7 @@ func run() throws {
     func rows(_ sql: String, _ id: String) throws -> Int {
         try store.dbWriter.read { db in try Int.fetchOne(db, sql: sql, arguments: [id]) ?? -1 }
     }
-    try store.deleteForever(id: n4.id)  // never synced
+    try store.deleteForever(id: n4.id)
     expect(try store.note(id: n4.id) == nil, "unsynced note removed outright")
     expectEqual(try rows("SELECT COUNT(*) FROM note_tag WHERE note_id = ?", n4.id), 0, "tags cascade")
     expectEqual(try list(.all, "delta"), [], "FTS entry removed")
@@ -176,7 +175,7 @@ func run() throws {
     expect(seen.last == 2 && seen.first == 0, "observation delivers initial value and changes: \(seen)")
 }
 
-// MARK: Sync rules (what happens to each remote note; every rule exists to never lose an edit)
+// MARK: Sync rules (no rule may lose an edit)
 
 func syncRules() throws {
     func fresh() throws -> NoteStore { try NoteStore.inMemory() }
@@ -187,7 +186,6 @@ func syncRules() throws {
             id: id, body: body, pinned: pinned, trashed: trashed, deleted: deleted, createdAt: now,
             updatedAt: now.addingTimeInterval(Double(rev)), rev: rev)
     }
-    /// A note that is in sync with the server at rev 1.
     func synced(_ s: NoteStore, _ id: String, _ body: String) throws {
         var n = Note(id: id, body: body, createdAt: now, updatedAt: now)
         n.dirty = true
@@ -196,7 +194,6 @@ func syncRules() throws {
     }
     let id = "aaaaaaaa-0000-4000-8000-000000000001"
 
-    // Unknown remote note is inserted clean, derived data and search included; cursor stored.
     do {
         let s = try fresh()
         let r = try s.applyRemote([remote(id, "# Hi\n#sync/tag ship it", rev: 3)], cursor: "c1")
@@ -214,7 +211,6 @@ func syncRules() throws {
         expectEqual(try s.syncCursor(), "c2", "cursor advances even when everything is skipped")
     }
 
-    // Clean local: server wins; stale or duplicate deliveries are ignored; deletes remove the row.
     do {
         let s = try fresh()
         try synced(s, id, "old")
@@ -231,7 +227,6 @@ func syncRules() throws {
         expect(try s.note(id: id) == nil, "row is gone")
     }
 
-    // Both sides edited different words: merged, based on the remote body, still to be pushed.
     do {
         let s = try fresh()
         try synced(s, id, "The quick brown fox\n#base")
@@ -247,7 +242,6 @@ func syncRules() throws {
         expect(r.conflictedCopies.isEmpty, "no conflicted copy for a clean merge")
     }
 
-    // Both sides made the same edit: nothing left to push.
     do {
         let s = try fresh()
         try synced(s, id, "a b c")
@@ -257,7 +251,6 @@ func syncRules() throws {
         expect(!n.dirty && n.rev == 2, "identical edits converge without a push")
     }
 
-    // Unmergeable: server version stands AND the local text survives as a Conflicted copy.
     do {
         let s = try fresh()
         try synced(s, id, "# Plan\n\nship on friday")
@@ -275,7 +268,6 @@ func syncRules() throws {
         expectEqual(try s.notes(in: .tag("local")).count, 1, "copy keeps the local tags")
     }
 
-    // Edit beats delete, in both directions.
     do {
         let s = try fresh()
         try synced(s, id, "keep me")
@@ -289,7 +281,7 @@ func syncRules() throws {
 
         let s2 = try fresh()
         try synced(s2, id, "mine")
-        try s2.deleteForever(id: id)  // synced note -> tombstone, dirty
+        try s2.deleteForever(id: id)
         let r2 = try s2.applyRemote([remote(id, "edited elsewhere", rev: 2)], cursor: nil)
         let n2 = try s2.note(id: id)!
         expectEqual(r2.restoredOverDelete, 1, "local delete overridden by a remote edit")
@@ -304,7 +296,6 @@ func syncRules() throws {
         expect(try s3.note(id: id) == nil, "tombstone dropped once the server agrees")
     }
 
-    // Local flags win while a local change is unsynced; a flag-only difference stays dirty.
     do {
         let s = try fresh()
         try synced(s, id, "same text")
@@ -315,7 +306,6 @@ func syncRules() throws {
         expect(n.pinned && n.body == "same text edited" && n.dirty, "local pin and edit survive")
     }
 
-    // Pushing: recordPushed.
     do {
         let s = try fresh()
         try synced(s, id, "v1")
@@ -325,7 +315,6 @@ func syncRules() throws {
         let n = try s.note(id: id)!
         expect(!n.dirty && n.rev == 2 && n.baseBody == "v2", "push acknowledged")
 
-        // Edited again while the request was in flight: stays dirty, re-based on what the server has.
         try s.updateBody(id: id, "v3")
         let inFlight = try s.note(id: id)!
         try s.updateBody(id: id, "v4 typed during the request")
@@ -335,16 +324,13 @@ func syncRules() throws {
             m.dirty && m.body == "v4 typed during the request" && m.rev == 3 && m.baseBody == "v3",
             "in-flight edit is not lost or marked clean")
 
-        // Tombstone acknowledged: row removed. Tombstones are pushed like any change.
         try s.deleteForever(id: id)
         expect(try s.pendingPushes().first?.deleted == true, "tombstone is pending")
         try s.recordPushed(sent: try s.note(id: id)!, serverRev: 4)
         expect(try s.note(id: id) == nil, "acknowledged tombstone is dropped")
     }
 
-    // Typing while a sync lands: the editor's save must never overwrite what sync changed.
     do {
-        // Plain save: the store still has the body the editor started from.
         let s = try fresh()
         try synced(s, id, "The plan: ship friday, then rest")
         expectEqual(
@@ -353,15 +339,13 @@ func syncRules() throws {
             "plain save")
         expectEqual(try s.note(id: id)?.body, "The plan: ship friday, then relax", "saved as typed")
 
-        // A pull merged a remote edit into the store while the user kept typing in an editor that
-        // never saw it. Without the compare-and-swap the next keystroke would erase the remote edit.
+        // Without a base check, the next keystroke would erase the remote edit.
         let s2 = try fresh()
         try synced(s2, id, "The plan: ship friday, then rest")
-        try s2.updateBody(id: id, "The plan: ship friday, then rest\nlocal line")  // local edit, dirty
-        try s2.applyRemote([remote(id, "The plan: ship thursday, then rest", rev: 2)], cursor: nil)  // sync merges
+        try s2.updateBody(id: id, "The plan: ship friday, then rest\nlocal line")
+        try s2.applyRemote([remote(id, "The plan: ship thursday, then rest", rev: 2)], cursor: nil)
         let afterSync = try s2.note(id: id)!.body
         expectEqual(afterSync, "The plan: ship thursday, then rest\nlocal line", "sync merged the remote edit")
-        // The editor still shows its own text (base + keystrokes) and saves it:
         let outcome = try s2.commitEdit(
             id: id, base: "The plan: ship friday, then rest\nlocal line",
             text: "The plan: ship friday, then rest\nlocal line, typed more")
@@ -372,11 +356,10 @@ func syncRules() throws {
             try s2.note(id: id)?.body, "The plan: ship thursday, then rest\nlocal line, typed more", "both are stored")
         expect(try s2.note(id: id)?.dirty == true, "and queued for push")
 
-        // Overlapping edits keep the stored text and save the typed text as a copy.
         let s3 = try fresh()
         try synced(s3, id, "# T\n\nship on friday")
         try s3.updateBody(id: id, "# T\n\nship on monday")
-        try s3.applyRemote([remote(id, "# T\n\nship on tuesday", rev: 2)], cursor: nil)  // unmergeable -> copy, server text stands
+        try s3.applyRemote([remote(id, "# T\n\nship on tuesday", rev: 2)], cursor: nil)
         let before = try s3.counts().all
         let o3 = try s3.commitEdit(id: id, base: "# T\n\nship on friday", text: "# T\n\nship on wednesday")
         if case .conflicted(let body, let copyID) = o3 {
@@ -387,14 +370,12 @@ func syncRules() throws {
             expect(false, "expected a conflicted outcome, got \(o3)")
         }
 
-        // Identical text, and a note that vanished.
         expectEqual(
             try s3.commitEdit(id: id, base: "x", text: "# T\n\nship on tuesday"), .saved,
             "no-op when the text already matches")
         expectEqual(try s3.commitEdit(id: "no-such-note", base: "", text: "x"), .missing, "missing note")
     }
 
-    // Recovery helpers.
     do {
         let s = try fresh()
         try synced(s, id, "x")
@@ -410,7 +391,7 @@ func syncRules() throws {
     }
 }
 
-// MARK: Performance (budgets from docs/PLAN.md: search < 50 ms on 10k notes)
+// MARK: Performance (search budget: p95 50 ms on 10k notes)
 
 func perf() throws {
     struct Rng {
@@ -447,7 +428,7 @@ func perf() throws {
     print(String(format: "perf: insert 10,000 notes (derive + tags + FTS): %.0f ms", insertMs))
 
     func avg(_ label: String, runs: Int = 30, budget: Double? = nil, _ block: () throws -> Void) throws {
-        try block()  // warm up
+        try block()
         var samples: [Double] = []
         for _ in 0..<runs { samples.append(try ms(block)) }
         samples.sort()

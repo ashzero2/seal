@@ -50,7 +50,7 @@ type noteWriteJSON struct {
 	TrashedAt  *time.Time `json:"trashed_at"`
 }
 
-// Body formats the server accepts. The server never interprets the body in either format.
+// The server treats body as opaque in both formats.
 var bodyFormats = map[string]bool{"markdown": true, "e2ee-v1": true}
 
 func (s *Server) toWrite(id string, in noteWriteJSON) (store.NoteWrite, string) {
@@ -73,7 +73,6 @@ func (s *Server) toWrite(id string, in noteWriteJSON) (store.NoteWrite, string) 
 	}, ""
 }
 
-// noteID parses the {id} path value into canonical (lower-case) UUID form.
 func noteID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
@@ -143,7 +142,7 @@ func (s *Server) handlePutNote(w http.ResponseWriter, r *http.Request) {
 
 // MARK: Changes feed
 
-// Cursors are opaque to clients. Internally: base64url("1:<seq>"), where 1 is the cursor version.
+// Cursors are opaque to clients: base64url("1:<seq>"), where 1 is the cursor version.
 func encodeCursor(seq int64) string {
 	return base64.RawURLEncoding.EncodeToString([]byte("1:" + strconv.FormatInt(seq, 10)))
 }

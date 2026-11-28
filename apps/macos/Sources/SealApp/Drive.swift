@@ -1,10 +1,7 @@
 import AppKit
 import SealEditor
 
-// `SealApp --demo --drive <dir>`: drives the real window like a person would. Key events go through
-// NSWindow.sendEvent, so they take the same path as the keyboard (keyDown, interpretKeyEvents,
-// list continuation, marker reveal). After each step it writes a picture of the editor column and
-// a line with the text and selection, for reviewing the editor without screen access.
+// Keys go through NSWindow.sendEvent, so they take the real keyboard path (keyDown, interpretKeyEvents).
 
 @MainActor
 enum Drive {
@@ -78,7 +75,7 @@ enum Drive {
         await snap("format-2-unfocused", e)
     }
 
-    /// The user's report: new note inside a tag, "# Title", then a checklist under the tag line.
+    /// Regression: a new note in a tag, a title, then a checklist under the tag line.
     static func tagNote(_ model: AppModel) async {
         model.selectSidebar(.tag("work"))
         await pause(0.3)
@@ -163,7 +160,6 @@ enum Drive {
             "[\(shot)] \(name): text=\(tv.string.debugDescription) sel=\(tv.selectedRange()) caretRect=\(caretRect(tv))"
         log.append(line)
         print(line)
-        // Which lines currently show a marker character (first character drawn, not hidden).
         if let storage = tv.textContentStorage {
             var shown: [String] = []
             storage.enumerateTextElements(from: storage.documentRange.location) { element in
@@ -172,7 +168,7 @@ enum Drive {
                     let s = a.string as NSString
                     let visible = (0..<s.length).contains { i in
                         let c = s.character(at: i)
-                        guard c == 0x60 || c == 0x2A || c == 0x3D else { return false }  // ` * =
+                        guard c == 0x60 || c == 0x2A || c == 0x3D else { return false }
                         return (a.attribute(.foregroundColor, at: i, effectiveRange: nil) as? NSColor) != .clear
                     }
                     if visible { shown.append(a.string.trimmingCharacters(in: .newlines)) }
@@ -187,7 +183,6 @@ enum Drive {
         if !FileManager.default.fileExists(atPath: path) { write(view, to: path) }
     }
 
-    /// Where the insertion point is drawn, in text-view coordinates (to spot a caret inside a box).
     static func caretRect(_ tv: NSTextView) -> String {
         let r = tv.firstRect(forCharacterRange: tv.selectedRange(), actualRange: nil)
         guard let w = tv.window else { return "?" }

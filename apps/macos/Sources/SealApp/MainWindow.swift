@@ -2,17 +2,11 @@ import AppKit
 import SealEditor
 import SwiftUI
 
-// The main window, built in AppKit rather than with a SwiftUI WindowGroup + NavigationSplitView.
-// NavigationSplitView reserves a toolbar strip above every column that no modifier fully removes;
-// here the content runs the full height of the window under a transparent title bar, and each
-// column draws its own header in the top `Chrome.headerHeight` points, level with the window
-// buttons, as in Bear.
+// NavigationSplitView reserves a toolbar strip no modifier removes; the columns are AppKit instead.
 
 enum Chrome {
-    /// Height of the top row in every column (sidebar, note list, editor). The window buttons are
-    /// centred in it by the window's empty toolbar (see `MainWindowController`).
+    /// Top row of every column; the window's empty toolbar centres the window buttons in it.
     static let headerHeight: CGFloat = 52
-    /// Room the window buttons need at the left of whichever column is leftmost.
     static let trafficLightsWidth: CGFloat = 84
 }
 
@@ -31,7 +25,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppRuntime.didShowWindow(main.window!)
     }
 
-    /// Clicking the Dock icon with the window closed brings it back.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { main?.showWindow(nil) }
         return true
@@ -55,8 +48,7 @@ final class MainWindowController: NSWindowController {
         window.title = "Seal"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        // An empty toolbar only to give the title bar the height of our header row, which centres
-        // the window buttons in it. It has no items, so it draws nothing.
+        // Empty toolbar: gives the title bar our header height, which centres the window buttons.
         let toolbar = NSToolbar(identifier: "SealMainToolbar")
         toolbar.showsBaselineSeparator = false
         toolbar.allowsUserCustomization = false
@@ -70,7 +62,7 @@ final class MainWindowController: NSWindowController {
         window.contentViewController = columns
         window.setContentSize(NSSize(width: 1180, height: 760))
         window.center()
-        window.setFrameAutosaveName("SealMainWindow")  // restores the saved frame, if there is one
+        window.setFrameAutosaveName("SealMainWindow")
         super.init(window: window)
     }
 
@@ -79,8 +71,7 @@ final class MainWindowController: NSWindowController {
 
 // MARK: Columns
 
-/// Sidebar | note list | editor. Plain split items (not `sidebarWithViewController:`): on macOS 26
-/// that makes a floating glass sidebar, and we want solid columns that meet at hairlines.
+/// Plain split items, not `sidebarWithViewController:`, which makes a floating glass sidebar on macOS 26.
 @MainActor
 final class ColumnsController: NSSplitViewController {
     private let model: AppModel
@@ -88,7 +79,6 @@ final class ColumnsController: NSSplitViewController {
     let listItem: NSSplitViewItem
     let editorItem: NSSplitViewItem
     private var collapseObservations: [NSKeyValueObservation] = []
-    /// Whether the sidebar was hidden before focus mode, so leaving focus mode restores it.
     private var sidebarCollapsedBeforeFocus = false
 
     init(model: AppModel) {
@@ -104,7 +94,7 @@ final class ColumnsController: NSSplitViewController {
         sidebarItem.minimumThickness = 180
         sidebarItem.maximumThickness = 300
         sidebarItem.canCollapse = true
-        sidebarItem.holdingPriority = .init(260)  // keeps its width while the window resizes
+        sidebarItem.holdingPriority = .init(260)
 
         listItem.minimumThickness = 270
         listItem.maximumThickness = 460
@@ -119,8 +109,7 @@ final class ColumnsController: NSSplitViewController {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    /// A SwiftUI column. No safe area (the header *is* the title bar region) and no sizing
-    /// constraints from SwiftUI, so the split view alone decides each column's width.
+    /// No safe area (the header sits in the title bar region) and no SwiftUI sizing constraints.
     private static func host<V: View>(_ view: V) -> NSViewController {
         let host = NSHostingController(rootView: view)
         host.sizingOptions = []
@@ -163,8 +152,7 @@ final class ColumnsController: NSSplitViewController {
         }
     }
 
-    /// Focus mode: the editor alone. Hides the sidebar and the note list together; leaving it
-    /// brings the list back and the sidebar only if it was showing before.
+    /// Hides the sidebar and note list together; leaving restores the sidebar only if it was showing.
     func toggleFocusMode() {
         let entering = !listItem.isCollapsed
         if entering { sidebarCollapsedBeforeFocus = sidebarItem.isCollapsed }
@@ -184,9 +172,7 @@ final class ColumnSplitView: NSSplitView {
 
 // MARK: Window dragging
 
-/// Put behind a header: dragging its empty parts moves the window and double-clicking zooms or
-/// minimises it (whatever System Settings › Desktop & Dock says), as a real title bar would.
-/// Needed because the headers sit in the title bar region but are ordinary content views.
+/// Headers are ordinary views in the title bar region, so this restores title-bar drag and double-click.
 struct WindowDragArea: NSViewRepresentable {
     final class DragView: NSView {
         override var mouseDownCanMoveWindow: Bool { true }

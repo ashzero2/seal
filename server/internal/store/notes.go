@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Note is a stored note. Body is opaque to the server.
+// Note.Body is opaque to the server.
 type Note struct {
 	ID         string
 	Body       string
@@ -23,7 +23,7 @@ type Note struct {
 	Rev        int64
 }
 
-// NoteWrite is a client write. BaseRev is the server revision the edit was based on (0 = create).
+// NoteWrite.BaseRev is the rev the edit was based on; 0 means create.
 type NoteWrite struct {
 	ID         string
 	BaseRev    int64
@@ -88,22 +88,14 @@ func (s *Store) GetNote(ctx context.Context, userID, id string) (Note, error) {
 	return n, err
 }
 
-// sameContent reports whether a write would leave the note's synced content unchanged.
-// Timestamps are deliberately ignored: a retried request carries the same content.
+// Timestamps are ignored: a retried request carries the same content, so it must still match.
 func sameContent(cur Note, w NoteWrite) bool {
 	return cur.Body == w.Body && cur.BodyFormat == w.BodyFormat &&
 		cur.Pinned == w.Pinned && cur.Archived == w.Archived &&
 		cur.Trashed == w.Trashed && cur.Deleted == w.Deleted
 }
 
-// PutNote applies a write under optimistic concurrency.
-//
-//   - New note: BaseRev must be 0. A non-zero BaseRev for an unknown note returns ErrNotFound.
-//   - Existing note: BaseRev must equal the stored rev, otherwise *ConflictError carrying the
-//     server's copy. Exception: if the stale write has exactly the stored content (a retry whose
-//     response was lost) the stored note is returned unchanged, so retries are idempotent.
-//
-// On success rev increases by one and the note moves to the head of the changes feed.
+// PutNote: BaseRev must equal the stored rev (0 creates) or *ConflictError is returned; an identical stale retry returns the stored note.
 func (s *Store) PutNote(ctx context.Context, userID string, w NoteWrite) (Note, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -177,9 +169,7 @@ func utcPtr(t *time.Time) *time.Time {
 	return &u
 }
 
-// Changes returns up to limit notes (tombstones included) whose seq is greater than since, oldest
-// first, plus the seq to resume from and whether more remain. With nothing new, the returned seq
-// equals since.
+// Changes returns notes with seq > since (tombstones included), oldest first, plus the seq to resume from.
 func (s *Store) Changes(ctx context.Context, userID string, since int64, limit int) (notes []Note, next int64, more bool, err error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+noteColumns+`, seq FROM notes WHERE user_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?`,

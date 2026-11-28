@@ -1,6 +1,6 @@
 import Foundation
 
-/// Fenced code blocks, `spec/RULES.md` section 1. Shared by the text rules and the editor.
+/// Fenced code blocks, `spec/RULES.md` section 1.
 public struct Fence: Equatable, Sendable {
     public let char: Unicode.Scalar
     public let length: Int
@@ -10,8 +10,7 @@ public struct Fence: Equatable, Sendable {
         guard let c = trimmed.first, c == "`" || c == "~" else { return nil }
         let n = trimmed.prefix(while: { $0 == c }).count
         guard n >= 3 else { return nil }
-        // A backtick fence's info string ("```swift") may not contain backticks (CommonMark);
-        // otherwise "```code```" on one line would open a block.
+        // CommonMark: a backtick info string may not contain backticks, so "```code```" opens nothing.
         if c == "`", trimmed.dropFirst(n).contains("`") { return nil }
         return Fence(char: c, length: n)
     }

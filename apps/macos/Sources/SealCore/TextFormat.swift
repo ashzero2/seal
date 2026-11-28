@@ -1,8 +1,7 @@
 import Foundation
 
-/// Formatting commands for the editor (bold, lists, headings...). Implements `spec/RULES.md`
-/// section 6. Pure text transformations: the editor applies the returned edit through its normal
-/// text-change path, so undo, the store and sync all see an ordinary edit.
+/// Pure text transforms for `spec/RULES.md` section 6. The editor applies each edit through its
+/// normal text-change path, so undo and sync see an ordinary edit.
 public enum FormatCommand: Equatable, Sendable {
     case bold, italic, strikethrough, highlight, code
     case link
@@ -13,8 +12,7 @@ public enum FormatCommand: Equatable, Sendable {
     case indent, outdent
 }
 
-/// Replace `range` with `replacement`; afterwards select `selection` (in the new text).
-/// All offsets are UTF-16 code units (NSString / JavaScript string indices).
+/// Offsets are UTF-16 code units (NSString and JavaScript indices), not Characters.
 public struct TextEdit: Equatable, Sendable {
     public var range: NSRange
     public var replacement: String
@@ -48,10 +46,10 @@ public enum TextFormat {
 
     private static func isWordChar(_ u: unichar) -> Bool {
         guard let scalar = Unicode.Scalar(u) else { return true }  // surrogates belong to words (emoji, CJK)
-        return CharacterSet.alphanumerics.contains(scalar) || u == 0x5F  // letters, digits, underscore
+        return CharacterSet.alphanumerics.contains(scalar) || u == 0x5F
     }
 
-    /// The word around (or touching) an empty selection, or nil if the caret is between non-word characters.
+    /// nil when the caret is between non-word characters.
     private static func wordRange(_ ns: NSString, at caret: Int) -> NSRange? {
         var lo = caret, hi = caret
         while lo > 0, isWordChar(ns.character(at: lo - 1)) { lo -= 1 }
@@ -71,11 +69,7 @@ public enum TextFormat {
         return n
     }
 
-    /// Toggles `marker` around the selection (or the word at the caret).
-    ///
-    /// `runChar`/`level` handle `*`: bold is two stars, italic one, and both nest (`***x***`). A
-    /// selection is "already bold" if it has at least two stars on each side, "already italic" if
-    /// it has an odd number (so `**x**` is bold but not italic, and italicising it adds a star).
+    /// Stars nest: `**x**` counts as bold, not italic, so italicising it adds a star.
     private static func wrap(_ ns: NSString, _ sel: NSRange, marker: String, runChar: Character? = nil, level: Int = 0)
         -> TextEdit?
     {
@@ -91,13 +85,11 @@ public enum TextFormat {
             if let word = wordRange(ns, at: sel.location) {
                 target = word
             } else {
-                // No word under the caret: insert an empty pair and leave the caret between.
                 return TextEdit(
                     range: sel, replacement: marker + marker, selection: NSRange(location: sel.location + m, length: 0))
             }
         }
 
-        // Already wrapped from the outside?
         let wrappedOutside: Int  // how many marker characters to strip on each side, 0 = not wrapped
         if let c = runChar.map({ $0.utf16.first! }) {
             let before = run(ns, of: c, before: target.location)
@@ -213,16 +205,13 @@ public enum TextFormat {
         let s = ns.substring(with: target)
         let looksLikeURL = s.contains("://") || s.hasPrefix("www.")
         if target.length == 0 {
-            // `[](url)` with the caret in the label.
             return TextEdit(
                 range: target, replacement: "[](url)", selection: NSRange(location: target.location + 1, length: 0))
         }
         if looksLikeURL {
-            // A URL becomes the link target; the caret goes in the label.
             return TextEdit(
                 range: target, replacement: "[](\(s))", selection: NSRange(location: target.location + 1, length: 0))
         }
-        // Text becomes the label; "url" is selected, ready to be replaced.
         let urlStart = target.location + 1 + s.utf16.count + 2
         return TextEdit(range: target, replacement: "[\(s)](url)", selection: NSRange(location: urlStart, length: 3))
     }
@@ -234,8 +223,7 @@ public enum TextFormat {
         var newline: String  // "\n", "\r\n" or ""
     }
 
-    /// The whole lines touched by the selection. A selection that ends at the very start of a line
-    /// does not include that line.
+    /// Whole lines touched by `sel`; a selection ending at a line start excludes that line.
     private static func affectedLines(_ ns: NSString, _ sel: NSRange) -> (range: NSRange, lines: [Line]) {
         var probe = sel
         if sel.length > 0, ns.character(at: sel.location + sel.length - 1) == 0x0A { probe.length -= 1 }
@@ -256,7 +244,6 @@ public enum TextFormat {
         return (range, lines)
     }
 
-    /// Builds the edit that replaces `range` by `lines`, with a sensible selection.
     private static func lineEdit(_ ns: NSString, _ sel: NSRange, range: NSRange, old: [Line], new: [Line]) -> TextEdit {
         let replacement = new.map { $0.text + $0.newline }.joined()
         let newLen = replacement.utf16.count
@@ -267,7 +254,6 @@ public enum TextFormat {
             let caret = min(range.location + newLen, max(range.location, range.location + offsetInFirst + delta))
             return TextEdit(range: range, replacement: replacement, selection: NSRange(location: caret, length: 0))
         }
-        // Selection: cover the changed lines (without the final newline).
         let trailing = new.last?.newline.utf16.count ?? 0
         return TextEdit(
             range: range, replacement: replacement,
@@ -308,7 +294,6 @@ public enum TextFormat {
 
     private struct ListInfo { var indent: String; var kind: ListKind; var rest: String; var checked: Bool }
 
-    /// Splits a line into indent, list kind and the text after the marker (and checkbox).
     private static func parseList(_ line: String) -> ListInfo? {
         let ns = line as NSString
         guard let m = listPrefix.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else {
@@ -378,7 +363,7 @@ public enum TextFormat {
             let spaces = min(2, line.text.prefix(while: { $0 == " " }).count)
             return Line(text: String(line.text.dropFirst(spaces)), newline: line.newline)
         }
-        if new.map(\.text) == lines.map(\.text) { return nil }  // nothing to outdent
+        if new.map(\.text) == lines.map(\.text) { return nil }
         return lineEdit(ns, sel, range: range, old: lines, new: new)
     }
 }

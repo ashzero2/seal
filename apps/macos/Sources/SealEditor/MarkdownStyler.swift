@@ -11,8 +11,7 @@ public struct TableRowContext: Hashable, Sendable {
     }
 }
 
-/// Styles one markdown line without altering its text: replaced syntax (bullets, checkboxes,
-/// rules) is made invisible and zero-width, and the layout fragment draws the replacement.
+/// Styles one line without changing its text: replaced syntax turns zero-width and the fragment draws over it.
 public enum MarkdownStyler {
     private static func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
 
@@ -171,7 +170,7 @@ public enum MarkdownStyler {
             if reveal != nil {
                 out.addAttribute(.foregroundColor, value: Theme.dim, range: m.range(at: 1))
             } else {
-                hide(m.range)  // "## " and the space after it
+                hide(m.range)
             }
             applyInline(
                 to: out, line: line, from: m.range.upperBound, lineRange: lineRange, baseSize: baseSize, reveal: reveal)
@@ -254,7 +253,7 @@ public enum MarkdownStyler {
         var column = 0
         for (index, p) in pipes.enumerated() {
             if index == 0 && leading {
-                hide(NSRange(location: 0, length: p + 1), in: out)  // indentation and the opening pipe
+                hide(NSRange(location: 0, length: p + 1), in: out)
                 cellStart = p + 1
                 continue
             }
@@ -409,7 +408,7 @@ public enum MarkdownStyler {
                 hide(NSRange(location: m.range.location, length: 2), in: out)  // "!["
                 hide(NSRange(location: alt.upperBound, length: m.range.upperBound - alt.upperBound), in: out)
             }
-            // Real image rendering needs attachments (v0.2); for now the alt text in a capsule.
+            // Images render as alt-text capsules until attachments land (v0.2).
             let shown = alt.length > 0 ? alt : NSRange(location: m.range.location, length: 2)
             out.addAttribute(.sealImage, value: true, range: shown)
             if let target = URL(string: url) { out.addAttribute(.link, value: target, range: shown) }
@@ -517,8 +516,8 @@ public enum MarkdownStyler {
 /// CommonMark emphasis for `*` and `_` (flanking rules, the "multiple of 3" rule) on one line.
 enum Emphasis {
     struct Span {
-        var open: NSRange  // the opening markers this span uses
-        var close: NSRange  // the closing markers
+        var open: NSRange
+        var close: NSRange
         var strong: Bool
         var whole: NSRange { NSRange(location: open.location, length: close.upperBound - open.location) }
         var content: NSRange { NSRange(location: open.upperBound, length: close.location - open.upperBound) }
@@ -527,7 +526,7 @@ enum Emphasis {
     private struct Delimiter {
         let char: unichar
         var start: Int  // first unused marker (closers are used from the left)
-        var count: Int  // markers left
+        var count: Int
         let original: Int
         let canOpen: Bool
         let canClose: Bool

@@ -1,15 +1,10 @@
 import Foundation
 import SealStore
 
-/// Errors from talking to a Seal server.
 public enum SyncError: Error, Equatable, LocalizedError {
-    /// The token is missing, revoked or wrong: the user must sign in again.
     case unauthorized
-    /// Could not reach the server (offline, DNS, TLS, timeout). Safe to retry later.
     case network(String)
-    /// The server answered with an error we do not handle specially.
     case server(status: Int, code: String, message: String)
-    /// The response did not look like the protocol in spec/openapi.yaml.
     case invalidResponse(String)
 
     public var errorDescription: String? {
@@ -21,7 +16,6 @@ public enum SyncError: Error, Equatable, LocalizedError {
         }
     }
 
-    /// True for failures that say nothing about the data and may succeed on retry.
     public var isTransient: Bool {
         switch self {
         case .network: true
@@ -45,9 +39,7 @@ public struct ChangesPage: Equatable, Sendable {
 
 public enum PutResult: Equatable, Sendable {
     case accepted(RemoteNote)
-    /// 409: `base_rev` was stale; this is the server's current copy.
     case conflict(RemoteNote)
-    /// 404: `base_rev` > 0 but the server has no such note.
     case unknownNote
 }
 
@@ -110,14 +102,13 @@ public struct SealAPI: Sendable {
         switch status {
         case 200: return .accepted(try decode(NoteDTO.self, data).remote)
         case 409: return .conflict(try decode(Reply409.self, data).server_note.remote)
-        default: return .unknownNote  // 404: the server has no such note
+        default: return .unknownNote
         }
     }
 
     // MARK: Transport
 
-    /// Performs a request. Statuses in `expect` are returned to the caller; 401 becomes
-    /// `.unauthorized`; anything else becomes `.server`.
+    /// Returns statuses listed in `expect`; 401 maps to `.unauthorized`, other failures to `.server`.
     @discardableResult
     private func send<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String?, body: B?, expect: Set<Int>
@@ -146,7 +137,7 @@ public struct SealAPI: Sendable {
         let e = try? Self.decoder.decode(ErrorReply.self, from: data)
         throw SyncError.server(
             status: http.statusCode, code: e?.error.code ?? "unknown",
-            message: e?.error.message ?? "HTTP \(http.statusCode)")  // e: ErrorReply?
+            message: e?.error.message ?? "HTTP \(http.statusCode)")
     }
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
@@ -179,8 +170,7 @@ public struct SealAPI: Sendable {
         return e
     }()
 
-    /// RFC 3339 as produced by Go: optional fractional seconds of any length (up to nanoseconds).
-    /// Foundation parses at most milliseconds reliably, so extra digits are truncated first.
+    /// Go emits fractional seconds of any length; Foundation handles only milliseconds, so the rest is cut.
     static func parseDate(_ raw: String) -> Date? {
         var s = raw
         if let dot = s.firstIndex(of: "."), let end = s[dot...].firstIndex(where: { !$0.isNumber && $0 != "." }) {
@@ -194,7 +184,6 @@ public struct SealAPI: Sendable {
 
 // MARK: Wire types
 
-/// `{"error": {"code": "...", "message": "..."}}`
 private struct ErrorReply: Decodable {
     struct Body: Decodable { let code, message: String }
     let error: Body

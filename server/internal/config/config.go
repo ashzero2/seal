@@ -1,4 +1,3 @@
-// Package config reads the server configuration from environment variables.
 package config
 
 import (
@@ -7,18 +6,17 @@ import (
 	"strconv"
 )
 
-// Registration policies.
 const (
-	RegistrationFirst  = "first"  // only the very first account can register (default)
-	RegistrationOpen   = "open"   // anyone can register
-	RegistrationClosed = "closed" // nobody can register
+	RegistrationFirst  = "first"
+	RegistrationOpen   = "open"
+	RegistrationClosed = "closed"
 )
 
 type Config struct {
-	Addr         string // SEAL_ADDR, default ":8080"
-	DBPath       string // SEAL_DB, default "./data/seal.db"
-	Registration string // SEAL_REGISTRATION: first | open | closed
-	MaxBodyBytes int64  // SEAL_MAX_BODY_BYTES, per-note body limit, default 5 MiB
+	Addr         string
+	DBPath       string
+	Registration string
+	MaxBodyBytes int64 // per-note body, not the whole request
 }
 
 func Load() (Config, error) {

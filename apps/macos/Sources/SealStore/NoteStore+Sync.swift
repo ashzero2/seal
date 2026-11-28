@@ -2,18 +2,9 @@ import Foundation
 import GRDB
 import SealCore
 
-// Store-level sync primitives. The network layer (SealSync) only moves data; every decision about
-// what to do with a remote note lives here, inside one transaction, so a crash can never leave a
-// half-applied page.
-//
-// The rules exist to guarantee one thing: **an edit is never lost.**
-//   - remote changed + local changed  -> 3-way merge; if unmergeable, keep the server version AND
-//                                        save the local text as a "Conflicted copy" note
-//   - remote deleted + local edited   -> the edit wins; the note is resurrected on the next push
-//   - local deleted + remote edited   -> the edit wins; the note is restored locally
-//   - flags (pinned/archived/trashed) -> the local value wins while a local change is unsynced
+// Every remote-vs-local decision lives here, in one transaction. Edits are never lost: an edit beats
+// a delete on either side, and unmergeable text is kept as a Conflicted copy (RULES.md section 5).
 
-/// A note as the server sent it.
 public struct RemoteNote: Equatable, Sendable {
     public var id: String
     public var body: String
@@ -38,34 +29,25 @@ public struct RemoteNote: Equatable, Sendable {
     }
 }
 
-/// What `applyRemote` did, for logging and UI ("2 conflicted copies were created").
 public struct ApplyReport: Equatable, Sendable {
     public var inserted = 0
     public var replaced = 0
     public var merged = 0
     public var removed = 0
     public var skipped = 0
-    /// Local edit kept because the server had deleted the note.
     public var keptLocalOverDelete = 0
-    /// Local delete overridden because the server had a newer edit.
     public var restoredOverDelete = 0
-    /// Ids of notes created to preserve unmergeable local edits.
     public var conflictedCopies: [String] = []
 
     public init() {}
 }
 
-/// Result of `NoteStore.commitEdit`.
 public enum EditOutcome: Equatable, Sendable {
-    /// Stored as typed.
     case saved
-    /// The note changed underneath (sync); typed text and the change were merged. The editor must
-    /// adopt `body`.
+    /// Typed text was merged with the remote change; the editor must adopt `body`.
     case merged(body: String)
-    /// Overlapping edits: the stored text stands (the editor must adopt `body`) and the typed text
-    /// was saved as a new Conflicted copy.
+    /// Stored text stands (the editor must adopt `body`); typed text went to a new Conflicted copy.
     case conflicted(body: String, copyID: String)
-    /// The note no longer exists (deleted by a sync).
     case missing
 }
 
@@ -97,9 +79,7 @@ extension NoteStore {
         }
     }
 
-    /// Forget everything about a previous server (new server, or a reset one): clear the cursor and
-    /// make every note look never-synced and dirty, so the next sync uploads the whole library.
-    /// Tombstones are dropped (nothing to tell a server that never heard of the note).
+    /// Tombstones are dropped: a reset server never heard of them.
     public func resetSyncState() throws {
         try dbWriter.write { db in
             try db.execute(sql: "DELETE FROM sync_state")
@@ -110,7 +90,6 @@ extension NoteStore {
 
     // MARK: Pulling
 
-    /// Applies one page of remote changes and stores the new cursor, atomically.
     @discardableResult
     public func applyRemote(_ remote: [RemoteNote], cursor: String?) throws -> ApplyReport {
         try dbWriter.write { db in
@@ -135,12 +114,11 @@ extension NoteStore {
         return n
     }
 
-    /// Writes `remote` over the stored note (body, flags, timestamps), clean and in sync.
     private static func replace(_ db: Database, with r: RemoteNote) throws {
         var n = note(from: r)
         let d = derive(n.body)
         apply(d, to: &n)
-        try n.save(db)  // insert or update by primary key
+        try n.save(db)
         try writeTags(db, noteID: n.id, d.tags)
     }
 
@@ -155,7 +133,6 @@ extension NoteStore {
         // Duplicate or out-of-date delivery (e.g. the echo of our own push): nothing new.
         guard r.rev > local.rev else { report.skipped += 1; return }
 
-        // 1. No unsynced local changes: the server simply wins.
         if !local.dirty {
             if r.deleted {
                 _ = try local.delete(db)  // tags cascade, FTS follows via triggers
@@ -167,14 +144,12 @@ extension NoteStore {
             return
         }
 
-        // 2. Unsynced local changes AND the server moved on.
         if r.deleted {
-            if local.deleted {  // both sides deleted it: converged
+            if local.deleted {
                 _ = try local.delete(db)
                 report.removed += 1
             } else {
-                // Edit beats delete. Re-base onto the tombstone's revision so the next push
-                // resurrects the note with our text.
+                // Edit beats delete: re-base onto the tombstone's rev so the next push resurrects the note.
                 local.rev = r.rev
                 local.baseBody = r.body
                 local.dirty = true
@@ -184,16 +159,14 @@ extension NoteStore {
             return
         }
         if local.deleted {
-            // We deleted it but someone edited it meanwhile: edit beats delete.
             try replace(db, with: r)
             report.restoredOverDelete += 1
             return
         }
 
-        // 3. Both sides edited a live note.
         let flagsDiffer = local.pinned != r.pinned || local.archived != r.archived || local.trashed != r.trashed
 
-        if local.body == r.body {  // same text: only flags (or nothing) differ
+        if local.body == r.body {
             local.rev = r.rev
             local.baseBody = r.body
             local.dirty = flagsDiffer
@@ -218,12 +191,11 @@ extension NoteStore {
             return
         }
 
-        // Unmergeable: nothing may be lost. Preserve the local text as its own note, then let the
-        // server's version stand.
+        // Unmergeable: keep the local text as its own note so nothing is lost; the server version stands.
         var copy = Note(
             body: conflictedCopyBody(title: local.title, body: local.body),
             createdAt: local.createdAt, updatedAt: max(local.updatedAt, r.updatedAt))
-        copy.dirty = true  // never synced: pushed as a brand-new note
+        copy.dirty = true
         try insert(db, copy)
         report.conflictedCopies.append(copy.id)
 
@@ -231,19 +203,14 @@ extension NoteStore {
         report.replaced += 1
     }
 
-    /// A heading above the original text makes the copy obvious in the list; the original tags stay
-    /// in the body, so the copy is filed in the same places.
+    /// Tags stay in the body, so the copy is filed under the same tags.
     static func conflictedCopyBody(title: String, body: String) -> String {
         "# Conflicted copy: \(title.isEmpty ? "Untitled" : title)\n\n" + body
     }
 
     // MARK: Editing while sync runs
 
-    /// Saves the text a user typed, **without clobbering anything sync changed underneath them**.
-    ///
-    /// `base` is the body the editor last agreed on with the store. If the stored body is still
-    /// `base`, this is a plain save. If it moved (a sync merged a remote edit while the user was
-    /// typing) the two are merged three ways, so neither the keystrokes nor the remote edit are lost.
+    /// Three-way merges typed text against `base`, so a sync that landed mid-typing is not clobbered.
     public func commitEdit(id: String, base: String, text: String, now: Date = Date()) throws -> EditOutcome {
         try dbWriter.write { db in
             guard var n = try Note.fetchOne(db, key: id), !n.deleted else { return .missing }
@@ -252,12 +219,10 @@ extension NoteStore {
                 try Self.writeBody(db, &n, text, now: now)
                 return .saved
             }
-            // The store changed since the editor last synced with it.
             if let merged = TextMerge.merge(base: base, local: text, remote: n.body) {
                 if merged != n.body { try Self.writeBody(db, &n, merged, now: now) }
                 return .merged(body: merged)
             }
-            // Overlapping edits: the stored text stands, and the typed text is kept as a copy.
             var copy = Note(
                 body: Self.conflictedCopyBody(title: TextRules.title(of: text), body: text),
                 createdAt: n.createdAt, updatedAt: now)
@@ -269,18 +234,13 @@ extension NoteStore {
 
     // MARK: Pushing
 
-    /// Notes with local changes the server has not seen, tombstones included, oldest first.
     public func pendingPushes() throws -> [Note] {
         try dbWriter.read { db in
             try Note.fetchAll(db, sql: "SELECT * FROM note WHERE dirty = 1 ORDER BY updated_at, id")
         }
     }
 
-    /// The server accepted `sent` and assigned `serverRev`.
-    ///
-    /// The note may have been edited again while the request was in flight. In that case it stays
-    /// dirty but is re-based on what the server now has (`rev`, `baseBody`), so the next push is a
-    /// clean continuation rather than a conflict with ourselves.
+    /// Re-bases on the server's rev so an edit made mid-push stays dirty without conflicting with itself.
     public func recordPushed(sent: Note, serverRev: Int) throws {
         try dbWriter.write { db in
             guard var n = try Note.fetchOne(db, key: sent.id) else { return }
@@ -291,15 +251,14 @@ extension NoteStore {
             n.baseBody = sent.body
             n.dirty = !unchanged
             if n.deleted && !n.dirty {
-                _ = try n.delete(db)  // tombstone acknowledged: nothing left to remember
+                _ = try n.delete(db)
             } else {
                 try n.update(db)
             }
         }
     }
 
-    /// The server answered 404 to a push with a non-zero base revision (it lost the note, e.g. a
-    /// restored backup). Treat the note as never synced so the next push recreates it.
+    /// Server 404'd a push with a non-zero base rev (it lost the note); the next push recreates it.
     public func markNeverSynced(id: String) throws {
         try dbWriter.write { db in
             try db.execute(sql: "UPDATE note SET rev = 0, base_body = NULL, dirty = 1 WHERE id = ?", arguments: [id])

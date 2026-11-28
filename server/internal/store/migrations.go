@@ -6,10 +6,8 @@ import (
 	"fmt"
 )
 
-// Migrations are applied in order; the number of applied migrations is kept in PRAGMA user_version.
-// Never edit a released migration: append a new one.
+// Never edit a released migration; append a new one. The applied count is PRAGMA user_version.
 var migrations = []string{
-	// 1: initial schema
 	`
 CREATE TABLE users (
     id            TEXT PRIMARY KEY,

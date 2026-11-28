@@ -2,10 +2,7 @@ import Foundation
 import GRDB
 import SealCore
 
-/// Local, offline-first storage: notes, derived tags, FTS5 search and smart views.
-///
-/// Every write re-derives title, preview, open-todo flag and tag rows from `body` using
-/// `SealCore.TextRules`, in the same transaction, so derived data can never drift from the body.
+// Derived data is written in the same transaction as `body` so it can never drift.
 public final class NoteStore: Sendable {
     public let dbWriter: any DatabaseWriter
 
@@ -14,7 +11,6 @@ public final class NoteStore: Sendable {
         try Self.migrator.migrate(dbWriter)
     }
 
-    /// A WAL-mode database file (concurrent readers, one writer).
     public static func open(at path: String) throws -> NoteStore {
         try NoteStore(DatabasePool(path: path))
     }
@@ -48,7 +44,6 @@ public final class NoteStore: Sendable {
             try db.create(index: "note_on_updated_at", on: "note", columns: ["updated_at"])
             try db.create(index: "note_on_dirty", on: "note", columns: ["dirty"], condition: Column("dirty") == true)
 
-            // Derived from body; one row per distinct (case-insensitive) tag per note.
             try db.create(table: "note_tag") { t in
                 t.column("note_id", .text).notNull().references("note", onDelete: .cascade)
                 t.column("path", .text).notNull()
@@ -57,7 +52,6 @@ public final class NoteStore: Sendable {
             }
             try db.create(index: "note_tag_on_key", on: "note_tag", columns: ["key"])
 
-            // External-content FTS5 index kept in sync with `note` by triggers.
             try db.create(virtualTable: "note_fts", using: FTS5()) { t in
                 t.synchronize(withTable: "note")
                 t.tokenizer = .unicode61()
@@ -90,7 +84,6 @@ public final class NoteStore: Sendable {
             tags: TextRules.tags(in: body))
     }
 
-    /// Case-insensitive identity of a tag path.
     static func tagKey(_ path: String) -> String { path.lowercased() }
 
     static func apply(_ d: Derived, to note: inout Note) {
@@ -127,14 +120,12 @@ public final class NoteStore: Sendable {
         }
     }
 
-    /// Bulk insert (import, tests) in one transaction. Derived data is computed for every note.
     public func insert(_ notes: [Note]) throws {
         try dbWriter.write { db in
             for note in notes { try Self.insert(db, note) }
         }
     }
 
-    /// Replaces a note's body. No-op (and no `updatedAt` bump) if the body is unchanged.
     @discardableResult
     public func updateBody(id: String, _ body: String, now: Date = Date()) throws -> Note? {
         try dbWriter.write { db in
@@ -145,14 +136,11 @@ public final class NoteStore: Sendable {
         }
     }
 
-    /// Writes a new body with its derived data. `note` is updated in place.
     static func writeBody(_ db: Database, _ note: inout Note, _ body: String, now: Date) throws {
         let d = derive(body)
-        // Most edits do not change the tag set; skipping the rewrite avoids waking tag-tree
-        // observers (and a DELETE + INSERT per keystroke-autosave).
+        // Skip the tag rewrite when unchanged so autosaves don't wake tag-tree observers.
         let tagsChanged = TextRules.tags(in: note.body) != d.tags
-        // updateChanges writes only the columns that differ, so observers of other columns
-        // (e.g. the tag tree, which reads trashed/archived but not body) are not woken.
+        // updateChanges, not update: writing unchanged columns would wake their observers too.
         _ = try note.updateChanges(db) {
             $0.body = body
             apply(d, to: &$0)
@@ -177,8 +165,7 @@ public final class NoteStore: Sendable {
         }
     }
 
-    /// Flag changes mark the note dirty for sync but deliberately do not bump `updatedAt`
-    /// (modified date means "content last edited").
+    // No `updatedAt` bump: the modified date means "content last edited".
     private func modify(_ id: String, _ change: (inout Note) -> Void) throws {
         try dbWriter.write { db in
             guard var note = try Note.fetchOne(db, key: id), !note.deleted else { return }
@@ -188,8 +175,6 @@ public final class NoteStore: Sendable {
         }
     }
 
-    /// Permanently deletes. A note the server has never seen is simply removed; a synced note
-    /// becomes a tombstone (empty body, `deleted = true`) so the deletion can be pushed.
     public func deleteForever(id: String) throws {
         try dbWriter.write { db in try Self.deleteForever(db, id: id) }
     }
@@ -203,8 +188,9 @@ public final class NoteStore: Sendable {
 
     private static func deleteForever(_ db: Database, id: String) throws {
         guard var note = try Note.fetchOne(db, key: id), !note.deleted else { return }
+        // A synced note becomes a tombstone so the deletion can be pushed.
         if note.rev == 0 {
-            _ = try note.delete(db)  // tags cascade; FTS follows via triggers
+            _ = try note.delete(db)
         } else {
             note.deleted = true
             note.body = ""
@@ -217,7 +203,6 @@ public final class NoteStore: Sendable {
         }
     }
 
-    /// Records a successful push/pull: the server now has `body` at `rev`.
     public func markSynced(id: String, rev: Int, baseBody: String) throws {
         try dbWriter.write { db in
             try db.execute(
@@ -236,8 +221,6 @@ public final class NoteStore: Sendable {
         try dbWriter.read { db in try Note.filter(Column("dirty") == true).fetchAll(db) }
     }
 
-    /// Notes for a sidebar selection, optionally narrowed by a full-text search. With a search the
-    /// result is ordered by relevance; otherwise pinned first, then `sort`.
     public func notes(
         in filter: NoteFilter = .all,
         search: String? = nil,
@@ -253,7 +236,6 @@ public final class NoteStore: Sendable {
         }
     }
 
-    /// Re-delivers the list whenever any relevant table changes (for UI binding).
     public func observeNotes(
         in filter: NoteFilter = .all,
         search: String? = nil,
@@ -376,13 +358,12 @@ public final class NoteStore: Sendable {
 
     private final class Builder {
         var display: String
-        var notes = Set<Int64>()  // note rowids: cheaper to hash than UUID strings
+        var notes = Set<Int64>()
         var children = [String: Builder]()
         init(display: String) { self.display = display }
     }
 
     private static func fetchTagTree(_ db: Database) throws -> [TagNode] {
-        // Positional columns on a cursor: avoids allocating a Row dictionary per tag occurrence.
         let cursor = try Row.fetchCursor(
             db,
             sql: """

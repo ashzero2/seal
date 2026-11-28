@@ -1,8 +1,7 @@
 import Foundation
 import SealCore
 
-// Runs every case in <repo>/spec/fixtures against SealCore. Exits non-zero on any failure.
-// Usage: swift run SealFixtureCheck [path/to/spec/fixtures]
+// Usage: swift run SealFixtureCheck [path/to/spec/fixtures]; exits non-zero on any failure.
 
 struct TagCase: Decodable { let name: String; let input: String; let tags: [String] }
 struct TitleCase: Decodable { let name: String; let input: String; let title: String; let preview: String }
@@ -18,7 +17,7 @@ struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
     if CommandLine.arguments.count > 1 { return URL(fileURLWithPath: CommandLine.arguments[1]) }
-    // <repo>/apps/macos/Sources/SealFixtureCheck/main.swift -> <repo>/spec/fixtures
+    // Resolved from this source file, not the cwd, so `swift run` works from any directory.
     var url = URL(fileURLWithPath: #filePath)
     for _ in 0..<5 { url.deleteLastPathComponent() }
     return url.appendingPathComponent("spec/fixtures")
@@ -132,7 +131,6 @@ do {
         }
         return s
     }
-    /// Edits the word at index `i` (replace), returning the new text.
     func replaceWord(_ text: String, at i: Int, with w: String) -> String {
         var parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         parts[i] = w
@@ -166,7 +164,6 @@ do {
             check(
                 "merge-law", "\(name): distant edits merge (\(i),\(j))",
                 got: TextMerge.merge(base: base, local: a, remote: b), want: want)
-            // Merge is symmetric in which side is called local.
             check(
                 "merge-law", "\(name): distant edits merge symmetrically",
                 got: TextMerge.merge(base: base, local: b, remote: a), want: want)

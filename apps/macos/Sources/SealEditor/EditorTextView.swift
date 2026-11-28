@@ -1,7 +1,5 @@
 import AppKit
 
-/// NSTextView (TextKit 2) with the markdown-specific behaviour that plain NSTextView lacks:
-/// list continuation on Return, click-to-toggle checkboxes, and a centred readable column.
 public final class EditorTextView: NSTextView {
     weak var controller: EditorController?
 
@@ -13,8 +11,7 @@ public final class EditorTextView: NSTextView {
 
     // MARK: Layout
 
-    /// Centres a readable column. Uses lineFragmentPadding rather than textContainerInset: changing
-    /// the inset from inside setFrameSize feeds back into the frame width (it ballooned to 1900pt).
+    /// Pads with lineFragmentPadding: changing textContainerInset here feeds back into the frame width.
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard let container = textContainer else { return }
@@ -26,8 +23,7 @@ public final class EditorTextView: NSTextView {
 
     // MARK: Focus
 
-    /// Called when the editor gains or loses keyboard focus (the app shows its format bar only
-    /// while the editor has focus).
+    /// Fires on focus gain and loss; the app shows its format bar only while focused.
     public var onFocusChange: ((Bool) -> Void)?
 
     public override func becomeFirstResponder() -> Bool {
@@ -238,8 +234,7 @@ public final class EditorTextView: NSTextView {
             return false
         }
         let box = NSRange(location: para.location + m.range(at: 1).location, length: 3)
-        // The insertion index maps the entire trailing whitespace to the end of a short line.
-        // Hit-test the actual painted rectangle instead of that ambiguous index.
+        // The insertion index maps trailing whitespace to a short line's end, so hit-test the painted rect.
         guard controller?.isCode(at: para.location) != true,
             let layout = textLayoutManager,
             let content = layout.textContentManager,

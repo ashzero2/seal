@@ -1,13 +1,12 @@
 import Foundation
 
-/// A tag found in a single line. Offsets are Unicode-scalar offsets into that line.
+/// Offsets are Unicode-scalar offsets into the line.
 public struct TagMatch: Equatable, Sendable {
     public let range: Range<Int>
     public let path: String
 }
 
-/// Implementation of `spec/RULES.md`. Keep in lockstep with the TypeScript implementation; both run
-/// every case in `spec/fixtures/`.
+/// `spec/RULES.md`; keep in lockstep with the TypeScript implementation (both run `spec/fixtures/`).
 public enum TextRules {
     private typealias Scalars = [Unicode.Scalar]
 
@@ -17,7 +16,6 @@ public enum TextRules {
 
     // MARK: Public API
 
-    /// Tags in `body`, in order of first appearance, de-duplicated case-insensitively.
     public static func tags(in body: String) -> [String] {
         var seen = Set<String>()
         var result: [String] = []
@@ -31,7 +29,6 @@ public enum TextRules {
         return result
     }
 
-    /// Title: first non-blank line, minus a leading ATX heading marker.
     public static func title(of body: String) -> String {
         let lines = splitLines(body)
         guard let index = titleLineIndex(lines) else { return "" }
@@ -40,7 +37,6 @@ public enum TextRules {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Flattened text after the title line, at most 140 Unicode scalars.
     public static func preview(of body: String) -> String {
         let lines = splitLines(body)
         guard let index = titleLineIndex(lines) else { return "" }
@@ -58,8 +54,7 @@ public enum TextRules {
             for match in scanTags(inLine: scalars).reversed() {
                 scalars.replaceSubrange(match.range, with: [" "])
             }
-            // Escaped punctuation becomes a private-use stand-in so the marker stripping below
-            // can't touch it, then is restored as the plain character.
+            // Escaped punctuation hides in the private-use area so marker stripping can't touch it.
             var escaped: [Unicode.Scalar] = []
             var i = 0
             let raw = scalars
@@ -90,11 +85,9 @@ public enum TextRules {
         return string(Array(collapsed.unicodeScalars.prefix(140)))
     }
 
-    /// True if any line outside fenced code is an unchecked task-list item (`- [ ] ...`).
     public static func hasOpenTodo(in body: String) -> Bool {
         for line in unfencedLines(splitLines(body)) {
             var rest = line.drop(while: isSpace)
-            // List marker: -, *, + or digits followed by '.'
             if let first = rest.first, first == "-" || first == "*" || first == "+" {
                 rest = rest.dropFirst()
             } else {
@@ -111,8 +104,7 @@ public enum TextRules {
         return false
     }
 
-    /// Tags in a single line (fences already handled by the caller). Exposed for the editor's
-    /// per-paragraph styling.
+    /// The caller must already have dropped fenced lines.
     public static func scanTags(inLine line: [Unicode.Scalar]) -> [TagMatch] {
         let b = blankingInlineCode(line)
         let n = b.count
@@ -127,8 +119,7 @@ public enum TextRules {
             var text: Scalars?
             var end = 0
 
-            // 1. Multi-word: nearest closing '#' that is preceded by non-space and followed by
-            //    end/space/punctuation. Must contain a space and no other '#'.
+            // Multi-word (RULES.md): nearest '#' after non-space, before end/space/punctuation; needs a space.
             var j = i + 1
             while let k = b[j...].firstIndex(of: "#") {
                 if !isSpace(b[k - 1]) && (k + 1 == n || isSpace(b[k + 1]) || trailingPunctuation.contains(b[k + 1])) {
@@ -142,7 +133,6 @@ public enum TextRules {
                 j = k + 1
             }
 
-            // 2. Plain tag.
             if text == nil {
                 var k = i + 1
                 while k < n, !isSpace(b[k]), b[k] != "#" { k += 1 }
@@ -183,7 +173,6 @@ public enum TextRules {
         return String(view)
     }
 
-    /// Split on `\n` / `\r\n` (a `\r` directly before `\n` is dropped).
     private static func splitLines(_ body: String) -> [Scalars] {
         var lines: [Scalars] = []
         var current: Scalars = []
@@ -204,7 +193,6 @@ public enum TextRules {
         lines.firstIndex { !string($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    /// Lines outside fenced code blocks. Fence lines themselves are dropped.
     private static func unfencedLines(_ lines: [Scalars]) -> [Scalars] {
         var open: Fence?
         var out: [Scalars] = []
@@ -219,8 +207,7 @@ public enum TextRules {
         return out
     }
 
-    /// Replace inline code spans (matching backtick runs of equal length) with spaces, so offsets
-    /// are preserved.
+    /// Blanks code spans with spaces (not removes) so tag offsets still index the original line.
     private static func blankingInlineCode(_ line: Scalars) -> Scalars {
         var out = line
         var i = 0
@@ -229,7 +216,6 @@ public enum TextRules {
             var runEnd = i
             while runEnd < line.count, line[runEnd] == "`" { runEnd += 1 }
             let runLength = runEnd - i
-            // Find the next run of exactly the same length.
             var k = runEnd
             var closeEnd: Int?
             while k < line.count {

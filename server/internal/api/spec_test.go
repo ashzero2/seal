@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// The other tests validate every response against spec/openapi.yaml. This one proves the validator
-// is actually capable of failing, so a passing suite means something.
+// Proves the spec validator can fail, so the other tests' passes mean something.
 func TestSpecValidatorRejectsDrift(t *testing.T) {
 	e := newEnv(t)
 	respond := func(status int) *http.Response {

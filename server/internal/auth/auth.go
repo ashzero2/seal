@@ -1,4 +1,3 @@
-// Package auth holds password hashing (argon2id) and device-token helpers.
 package auth
 
 import (
@@ -13,8 +12,7 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// argon2id parameters (OWASP minimum recommendation: m=19 MiB, t=2, p=1). Low memory on purpose:
-// this runs on small self-hosted machines.
+// OWASP minimum argon2id parameters: low memory on purpose for small self-hosted machines.
 const (
 	argonTime    = 2
 	argonMemory  = 19 * 1024 // KiB
@@ -23,8 +21,6 @@ const (
 	saltLen      = 16
 )
 
-// HashPassword returns a self-describing PHC-style string:
-// $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>
 func HashPassword(password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
@@ -36,7 +32,6 @@ func HashPassword(password string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
-// VerifyPassword checks password against an encoded hash in constant time. Malformed hashes fail.
 func VerifyPassword(password, encoded string) bool {
 	parts := strings.Split(encoded, "$")
 	// ["", "argon2id", "v=19", "m=..,t=..,p=..", salt, hash]
@@ -64,16 +59,14 @@ func VerifyPassword(password, encoded string) bool {
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
-// dummyHash is verified against when a username does not exist, so a failed login takes about as
-// long whether or not the account exists.
+// Verified against for unknown usernames so login timing does not reveal whether an account exists.
 var dummyHash, _ = HashPassword("seal-dummy-password")
 
-// BurnPasswordCheck spends the time of a real verification.
 func BurnPasswordCheck(password string) { VerifyPassword(password, dummyHash) }
 
 const tokenPrefix = "seal_"
 
-// NewToken returns a fresh bearer token and the hash to store. The server never stores the token.
+// NewToken returns a bearer token and its hash; the server stores only the hash.
 func NewToken() (token, hash string, err error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -83,8 +76,7 @@ func NewToken() (token, hash string, err error) {
 	return token, HashToken(token), nil
 }
 
-// HashToken is the stored form of a token. SHA-256 is enough because tokens are 256 bits of
-// randomness (no brute-force or dictionary risk, unlike passwords).
+// HashToken uses plain SHA-256: tokens are 256 random bits, so unlike passwords there is no brute-force risk.
 func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])

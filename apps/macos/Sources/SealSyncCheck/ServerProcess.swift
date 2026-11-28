@@ -1,6 +1,5 @@
 import Foundation
 
-/// Builds and runs the real Go server for the integration check.
 final class ServerProcess {
     let port: Int
     let dbPath: String
@@ -48,7 +47,6 @@ final class ServerProcess {
         try p.run()
         process = p
 
-        // Wait for /healthz.
         for _ in 0..<100 {
             if let (_, resp) = try? await URLSession.shared.data(from: url.appendingPathComponent("healthz")),
                 (resp as? HTTPURLResponse)?.statusCode == 200
@@ -63,7 +61,6 @@ final class ServerProcess {
             userInfo: [NSLocalizedDescriptionKey: "server did not become healthy on port \(port)"])
     }
 
-    /// Graceful stop (SIGTERM), waiting for exit.
     func stop() {
         guard let p = process, p.isRunning else { return }
         p.terminate()

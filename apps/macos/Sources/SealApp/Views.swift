@@ -1,9 +1,6 @@
 import SealStore
 import SwiftUI
 
-// MARK: Editor
-
-/// The editor column. The window and its three columns are built in AppKit (MainWindow.swift).
 struct EditorPane: View {
     @Environment(AppModel.self) private var model
 
@@ -13,7 +10,6 @@ struct EditorPane: View {
             .overlay { EditorChrome() }
             .overlay {
                 if model.selectedNoteID == nil {
-                    // No card, no big headline: an empty page with one faint line, as in Bear.
                     ZStack {
                         Color.editorBackground
                         Text("No note selected  ·  ⌘N for a new one")

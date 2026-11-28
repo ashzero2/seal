@@ -17,7 +17,6 @@ import (
 	"seal/server/internal/store"
 )
 
-// ProtocolVersion is the major protocol version reported by /healthz.
 const ProtocolVersion = 1
 
 type Server struct {
@@ -35,7 +34,6 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
 	}
 	return &Server{
 		cfg: cfg, store: st, log: log,
-		// 10 failed logins per client address per 15 minutes.
 		limiter: newLimiter(10, 15*time.Minute),
 	}
 }
@@ -44,7 +42,6 @@ type discard struct{}
 
 func (discard) Write(p []byte) (int, error) { return len(p), nil }
 
-// Handler returns the fully wired HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleHealth)
@@ -63,8 +60,6 @@ func (s *Server) Handler() http.Handler {
 	return s.recoverer(s.logRequests(mux))
 }
 
-// MARK: Errors and JSON
-
 type errorBody struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -80,8 +75,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]any{"error": errorBody{Code: code, Message: message}})
 }
 
-// decodeJSON reads a size-limited JSON body into v. It writes the error response itself and
-// returns false on failure.
+// decodeJSON writes the error response itself and returns false on failure.
 func (s *Server) decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes+64<<10) // body limit + JSON envelope
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
@@ -96,8 +90,6 @@ func (s *Server) decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool 
 	return true
 }
 
-// MARK: Middleware
-
 type ctxKey int
 
 const deviceKey ctxKey = 1
@@ -107,7 +99,6 @@ func deviceFrom(ctx context.Context) store.Device {
 	return d
 }
 
-// authed requires `Authorization: Bearer <token>` and puts the calling device in the context.
 func (s *Server) authed(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -154,7 +145,7 @@ type statusRecorder struct {
 
 func (r *statusRecorder) WriteHeader(code int) { r.status = code; r.ResponseWriter.WriteHeader(code) }
 
-// logRequests logs method, path and status. Never headers or bodies: they contain tokens and notes.
+// Never log headers or bodies: they contain tokens and notes.
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

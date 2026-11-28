@@ -86,7 +86,6 @@ extension SelfTest {
             c.isCode(at: 10) && !c.isCode(at: (tv.string as NSString).length - 1),
             "a ``` line inside a ~~~ block is code")
 
-        // Mouse: the box toggles, text beside it and the empty end of the line place the caret.
         await setUp("- [ ] task\nnext", caret: 13)
         window.makeKeyAndOrderFront(nil)
         tv.layoutSubtreeIfNeeded()
@@ -125,7 +124,6 @@ extension SelfTest {
             expect(tv.string.hasPrefix("- [ ] task"), "VoiceOver press toggles the box")
         }
 
-        // Links open on click.
         var opened: URL?
         c.onOpenLink = { opened = $0 }
         await setUp("go [docs](https://x.io/a_(b)) now", caret: 0)
@@ -139,7 +137,6 @@ extension SelfTest {
             opened?.absoluteString == "https://x.io/a_(b)",
             "clicking a link opens its URL: \(String(describing: opened))")
 
-        // Each note keeps its caret and undo history.
         c.load("first note", documentID: "A")
         window.makeFirstResponder(tv)
         tv.setSelectedRange(NSRange(location: 5, length: 0))

@@ -5,9 +5,6 @@ import SealEditor
 import SealStore
 import SealSync
 
-// Self-test additions for sync: editor adoption, sign-in plumbing, and (when a server binary is
-// provided via SEAL_SERVER_BIN) the SyncController against the real Go server.
-
 extension SelfTest {
     // MARK: Editor adopts external text without moving the caret
 
@@ -19,22 +16,22 @@ extension SelfTest {
         let tv = c.textView
 
         c.load("hello world")
-        tv.setSelectedRange(NSRange(location: 5, length: 0))  // hello| world
-        c.adoptExternalText("hello brave world")  // inserted AFTER the caret
+        tv.setSelectedRange(NSRange(location: 5, length: 0))
+        c.adoptExternalText("hello brave world")
         expect(tv.string == "hello brave world", "text adopted: \(tv.string)")
         expect(
             tv.selectedRange() == NSRange(location: 5, length: 0),
             "caret before the change stays put: \(tv.selectedRange())")
 
-        tv.setSelectedRange(NSRange(location: tv.string.utf16.count, length: 0))  // caret at the end
-        c.adoptExternalText("Oh, hello brave world")  // inserted BEFORE the caret
+        tv.setSelectedRange(NSRange(location: tv.string.utf16.count, length: 0))
+        c.adoptExternalText("Oh, hello brave world")
         expect(
             tv.selectedRange().location == "Oh, hello brave world".utf16.count,
             "caret after the change moves with the text: \(tv.selectedRange())")
 
         c.load("one two three")
-        tv.setSelectedRange(NSRange(location: 5, length: 0))  // one t|wo three
-        c.adoptExternalText("one 2 three")  // the word under the caret was replaced
+        tv.setSelectedRange(NSRange(location: 5, length: 0))
+        c.adoptExternalText("one 2 three")
         expect(
             tv.string == "one 2 three" && tv.selectedRange().location <= "one 2".utf16.count,
             "caret inside replaced text lands at its end: \(tv.selectedRange())")
@@ -141,7 +138,6 @@ extension SelfTest {
         sync.pollInterval = .seconds(3600)
         let live = localNotes(model).filter { !$0.deleted }
 
-        // Wrong password is a clear message, not a crash or a silent failure.
         sync.presentSignIn()
         sync.form.server = url.absoluteString
         sync.form.username = "alice"
@@ -152,7 +148,6 @@ extension SelfTest {
             sync.formError == "Wrong username or password." && sync.credentials == nil,
             "sign in to a server with no accounts: \(String(describing: sync.formError))")
 
-        // Create the account: signed in, library uploaded.
         sync.form.mode = .createAccount
         sync.form.password = "correct horse battery"
         await sync.submit()
@@ -175,7 +170,6 @@ extension SelfTest {
         expectEqual2(
             await serverNotes().filter { !$0.deleted }.count, live.count, "every local note reached the server")
 
-        // A second account cannot register on a 'first' server.
         sync.presentSignIn()
         sync.form.mode = .createAccount
         sync.form.username = "mallory"
@@ -189,7 +183,6 @@ extension SelfTest {
             sync.formError?.contains("isn't accepting new accounts") == true,
             "closed registration explained: \(String(describing: sync.formError))")
 
-        // Sign back in as alice: no duplicates, nothing lost.
         sync.form.mode = .signIn
         sync.form.username = "alice"
         await sync.submit()
@@ -199,7 +192,6 @@ extension SelfTest {
             localNotes(model).filter { !$0.deleted }.count, live.count,
             "no notes duplicated or lost by signing out and in")
 
-        // A local edit reaches the server by itself (debounced auto-sync).
         guard let target = live.first(where: { $0.title == "Welcome to Seal" }) ?? live.first else { return }
         let base = model.note(target.id)!.body
         _ = model.commitEdit(target.id, base: base, text: base + "\nedited locally")
@@ -210,7 +202,6 @@ extension SelfTest {
         let onServer = await serverNotes().first { $0.id == target.id }
         expect(onServer?.body == base + "\nedited locally", "server has the edit")
 
-        // A remote edit arrives on the next sync and the note updates in place.
         if let remote = onServer {
             var n = Note(
                 id: remote.id, body: remote.body + "\nedited remotely", createdAt: remote.createdAt, updatedAt: Date())
@@ -221,7 +212,6 @@ extension SelfTest {
             expect(got, "remote edit pulled into the local note")
         }
 
-        // Overlapping edits: the local text is kept as a copy, and the user is told.
         if let latest = await serverNotes().first(where: { $0.id == target.id }) {
             let localBase = model.note(target.id)!.body
             let local = localBase.replacingOccurrences(of: "Welcome", with: "LOCALWORD")
@@ -242,7 +232,6 @@ extension SelfTest {
             if let notice = sync.notices.first { sync.dismiss(notice) }
         }
 
-        // The token is revoked behind our back: signed out cleanly, nothing lost.
         let before = localNotes(model).filter { !$0.deleted }.count
         if let token = sync.credentials?.token { try? await api.logout(token: token) }
         sync.syncNow()

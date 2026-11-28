@@ -2,8 +2,7 @@ import AppKit
 import Foundation
 import SealEditor
 
-// Self-test for hidden Markdown markers: hidden (clear, zero-width) away from the selection,
-// visible while the selection touches the span (or, for headings, the line).
+// Markers hide (clear, zero-width) unless the caret touches their span; headings use their line.
 
 extension SelfTest {
     static func markerHiding() {
@@ -27,21 +26,17 @@ extension SelfTest {
         let elsewhere = style("a **b** c", reveal: NSRange(location: 9, length: 0))
         expect(hidden(elsewhere, 2), "caret elsewhere on the same line keeps other spans hidden")
 
-        // Highlight and inline code use the same rule.
         expect(hidden(style("==x=="), 0) && hidden(style("`x`"), 0), "highlight and code markers hide")
 
-        // Hidden markers take no width: the line is as wide as its visible text.
         let plain = NSAttributedString(string: "a b c", attributes: [.font: NSFont.systemFont(ofSize: 17)]).size().width
         let styled = away.size().width
         expect(abs(styled - plain) < 3, "hidden markers are zero-width: \(styled) vs \(plain)")
 
-        // Headings: the "# " shows only while the caret is on that line.
         let heading = style("## Plan")
         expect(hidden(heading, 0) && hidden(heading, 2) && !hidden(heading, 3), "heading marker hidden off the line")
         expect(
             !hidden(style("## Plan", reveal: NSRange(location: 6, length: 0)), 0), "heading marker shows on its line")
 
-        // Links show only their label.
         let link = style("see [docs](https://x.io) now")
         expect(
             hidden(link, 4) && !hidden(link, 5) && hidden(link, 9) && hidden(link, 23),
@@ -50,7 +45,6 @@ extension SelfTest {
             !hidden(style("see [docs](https://x.io) now", reveal: NSRange(location: 6, length: 0)), 4),
             "caret in the link reveals it")
 
-        // A multi-word tag's closing "#" is syntax: hidden unless the caret is on the tag.
         let tag = style("x #getting started# y")
         expect(hidden(tag, 18) && !hidden(tag, 2), "closing # of a multi-word tag hidden, leading # kept")
         expect(
@@ -58,8 +52,6 @@ extension SelfTest {
             "caret on the tag shows its closing #")
     }
 
-    /// The live path: a real editor in a window restyles paragraphs as the caret moves and as it
-    /// gains or loses focus.
     static func markerRevealLive() async {
         step("markers reveal as the caret moves (live editor)")
         let c = EditorController()
@@ -90,10 +82,10 @@ extension SelfTest {
         func turn() async { try? await Task.sleep(nanoseconds: 120_000_000) }
 
         window.makeFirstResponder(c.textView)
-        c.textView.setSelectedRange(NSRange(location: 6 + 4, length: 0))  // inside "b"
+        c.textView.setSelectedRange(NSRange(location: 6 + 4, length: 0))
         await turn()
         expect(firstMarkerHidden(line: 1) == false, "focused caret inside **b** reveals the markers")
-        c.textView.setSelectedRange(NSRange(location: 6 + 10 + 2, length: 0))  // on "plain"
+        c.textView.setSelectedRange(NSRange(location: 6 + 10 + 2, length: 0))
         await turn()
         expect(firstMarkerHidden(line: 1) == true, "moving to another line hides them again")
         c.textView.setSelectedRange(NSRange(location: 6 + 4, length: 0))
@@ -102,8 +94,7 @@ extension SelfTest {
         await turn()
         expect(firstMarkerHidden(line: 1) == true, "losing focus hides them")
 
-        // Typing at the end of a note: the caret sits on the empty last line, *after* the line
-        // above's break, so that line's markers must stay hidden (it used to count as touched).
+        // Regression: a caret on the empty last line must not count as touching the line above.
         c.load("Title\na **b** c\n")
         window.makeFirstResponder(c.textView)
         c.textView.setSelectedRange(NSRange(location: (c.textView.string as NSString).length, length: 0))
@@ -116,8 +107,6 @@ extension SelfTest {
         window.close()
     }
 
-    /// Settings apply live, the BIU toggle is remembered, and the title moves into the top row
-    /// once it scrolls away. Restores whatever the user had set.
     static func editorChrome(_ model: AppModel) async {
         step("editor settings, format bar toggle, title on scroll")
         let savedSettings = model.editorSettings, savedBar = model.showsFormatBar
@@ -137,7 +126,6 @@ extension SelfTest {
         model.showsFormatBar = !savedBar
         expect(UserDefaults.standard.bool(forKey: "showsFormatBar") == !savedBar, "format bar toggle is remembered")
 
-        // A long note: scrolling past the first line shows the title in the top row.
         model.selectSidebar(.all)
         model.newNote()
         await settle()
