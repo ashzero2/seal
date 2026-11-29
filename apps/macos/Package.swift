@@ -8,6 +8,7 @@ let package = Package(
     products: [
         .library(name: "SealCore", targets: ["SealCore"]),
         .library(name: "SealStore", targets: ["SealStore"]),
+        .library(name: "SealSync", targets: ["SealSync"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0")

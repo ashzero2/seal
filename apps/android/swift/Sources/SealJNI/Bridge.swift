@@ -1,0 +1,61 @@
+import CJNI
+import Foundation
+import SealCore
+import SealStore
+
+// Hand-written JNI for Spike 1 (generated bindings come later). Strings cross as UTF-16: JNI's
+// "modified UTF-8" functions encode emoji as surrogate pairs, which Swift would reject.
+
+public typealias Env = UnsafeMutablePointer<JNIEnv?>
+
+private func swiftString(_ env: Env, _ s: jstring?) -> String {
+    guard let s, let jni = env.pointee?.pointee else { return "" }
+    let length = Int(jni.GetStringLength(env, s))
+    guard let chars = jni.GetStringChars(env, s, nil) else { return "" }
+    defer { jni.ReleaseStringChars(env, s, chars) }
+    return String(decoding: UnsafeBufferPointer(start: chars, count: length), as: UTF16.self)
+}
+
+private func javaString(_ env: Env, _ s: String) -> jstring? {
+    let units = Array(s.utf16)
+    return units.withUnsafeBufferPointer { env.pointee?.pointee.NewString(env, $0.baseAddress, jsize($0.count)) }
+}
+
+@_cdecl("Java_app_seal_spike_SealCore_title")
+public func title(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
+    javaString(env, TextRules.title(of: swiftString(env, body)))
+}
+
+@_cdecl("Java_app_seal_spike_SealCore_preview")
+public func preview(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
+    javaString(env, TextRules.preview(of: swiftString(env, body)))
+}
+
+/// Newline-separated, in order of first appearance.
+@_cdecl("Java_app_seal_spike_SealCore_tags")
+public func tags(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
+    javaString(env, TextRules.tags(in: swiftString(env, body)).joined(separator: "\n"))
+}
+
+/// Opens (or creates) a store at `path`, adds notes, searches; returns a one-line report.
+@_cdecl("Java_app_seal_spike_SealCore_storeCheck")
+public func storeCheck(_ env: Env, _ this: jobject?, _ path: jstring?) -> jstring? {
+    let report: String
+    do {
+        let store = try NoteStore.open(at: swiftString(env, path))
+        let t0 = Date()
+        try store.insert((0..<1000).map { Note(body: "# Spike note \($0) 🦭\n#spike/android merge cursor body \($0)") })
+        let insertMs = Date().timeIntervalSince(t0) * 1000
+        let t1 = Date()
+        let hits = try store.notes(search: "merge cursor").count
+        let searchMs = Date().timeIntervalSince(t1) * 1000
+        let total = try store.counts().all
+        let emoji = try store.notes(search: "Spike").first?.title.hasSuffix("🦭") == true
+        report = String(
+            format: "store ok: %d notes, +1000 in %.0f ms, search %d hits in %.1f ms, emoji title %@",
+            total, insertMs, hits, searchMs, emoji ? "intact" : "BROKEN")
+    } catch {
+        report = "store error: \(error)"
+    }
+    return javaString(env, report)
+}

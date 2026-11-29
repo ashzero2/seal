@@ -1,6 +1,11 @@
 import Foundation
 import SealStore
 
+// Outside Apple platforms (Android) URLSession lives in its own module.
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public enum SyncError: Error, Equatable, LocalizedError {
     case unauthorized
     case network(String)

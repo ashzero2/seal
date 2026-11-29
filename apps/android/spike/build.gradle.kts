@@ -24,6 +24,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // libSealJNI.so (the shared Swift core) is staged here by apps/android/swift/jni.sh.
+    sourceSets["main"].jniLibs.srcDir("$rootDir/swift/.build-android/jniLibs")
+    defaultConfig { ndk { abiFilters += "arm64-v8a" } }
+    ndkVersion = "30.0.16248370"  // lets AGP strip libc++_shared.so
+    // Compressed native libs: ICU's 34 MB data table inside libSealJNI.so compresses ~3:1.
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 
 dependencies {

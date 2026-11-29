@@ -42,6 +42,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bench = intent.getBooleanExtra("bench", false)
         setContent { SpikeScreen(this, bench) }
+        Thread { coreCheck() }.start()
+    }
+
+    // Spike 1: the Swift core loads in-process, agrees on text rules, and runs a file-backed store.
+    private fun coreCheck() {
+        val note = SampleNote.make()
+        val loadMs = SealCore.loadMs
+        val title = SealCore.title(note)
+        val tags = SealCore.tags(note).split("\n")
+        val t0 = System.nanoTime()
+        repeat(100) { SealCore.tags(note) }
+        val tagsMs = (System.nanoTime() - t0) / 1e6 / 100
+        val emoji = SealCore.title("# Seal 🦭 notes\nbody")
+        Log.i(Bench.TAG, "CORE load=%.1f ms title=%s tags=%d (%s…) tags(37k chars)=%.2f ms emoji=%s".format(
+            loadMs, title, tags.size, tags.take(3).joinToString(), tagsMs, emoji))
+        val db = java.io.File(filesDir, "spike.db")
+        listOf("", "-wal", "-shm").forEach { java.io.File(db.path + it).delete() }
+        Log.i(Bench.TAG, "CORE " + SealCore.storeCheck(db.path))
     }
 }
 

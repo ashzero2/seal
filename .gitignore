@@ -12,6 +12,7 @@ docs/*
 
 # --- Xcode / Swift ---
 .build/
+.build-android/
 .swiftpm/
 build/
 DerivedData/
