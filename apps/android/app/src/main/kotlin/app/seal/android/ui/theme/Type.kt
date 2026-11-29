@@ -4,10 +4,24 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.seal.android.R
 
-/** The Mac type scale, a size up for touch and reading distance. */
+val SourceSans = FontFamily(
+    Font(R.font.source_sans_regular, FontWeight.Normal),
+    Font(R.font.source_sans_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.source_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.source_sans_semibold_italic, FontWeight.SemiBold, FontStyle.Italic),
+    Font(R.font.source_sans_bold, FontWeight.Bold),
+    Font(R.font.source_sans_bold_italic, FontWeight.Bold, FontStyle.Italic),
+)
+
+/** One family, hierarchy by weight and tone; Source Sans sets about 1sp smaller than Roboto, hence the sizes. */
 @Immutable
 data class SealType(
     val screenTitle: TextStyle,
@@ -18,28 +32,39 @@ data class SealType(
     val notePreview: TextStyle,
     val noteDate: TextStyle,
     val body: TextStyle,
+    val label: TextStyle,
     val emptyTitle: TextStyle,
     val emptyDetail: TextStyle,
 )
 
+private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, tracking: Double = 0.0) =
+    TextStyle(fontFamily = SourceSans, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = tracking.em)
+
 internal val DefaultSealType = SealType(
-    screenTitle = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
-    sectionLabel = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
-    sidebarRow = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
-    count = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-    noteTitle = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-    notePreview = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    noteDate = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    body = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
-    emptyTitle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    emptyDetail = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    screenTitle = style(26, 32, FontWeight.Bold, -0.01),
+    sectionLabel = style(13, 18, FontWeight.SemiBold, 0.02),
+    sidebarRow = style(17, 22),
+    count = style(14, 18),
+    noteTitle = style(17, 22, FontWeight.SemiBold),
+    notePreview = style(15, 20),
+    noteDate = style(13, 18),
+    body = style(17, 24),
+    label = style(16, 20, FontWeight.SemiBold),
+    emptyTitle = style(18, 24, FontWeight.SemiBold),
+    emptyDetail = style(15, 21),
 )
 
 internal val LocalSealType = staticCompositionLocalOf { DefaultSealType }
 
-internal fun materialTypography(type: SealType) = Typography(
-    titleLarge = type.screenTitle,
-    bodyLarge = type.body,
-    bodyMedium = type.notePreview,
-    labelLarge = type.sectionLabel,
-)
+internal fun materialTypography(type: SealType): Typography {
+    val base = Typography()
+    fun TextStyle.sans() = copy(fontFamily = SourceSans)
+    return Typography(
+        displayLarge = base.displayLarge.sans(), displayMedium = base.displayMedium.sans(), displaySmall = base.displaySmall.sans(),
+        headlineLarge = base.headlineLarge.sans(), headlineMedium = base.headlineMedium.sans(),
+        headlineSmall = type.emptyTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
+        titleLarge = type.screenTitle, titleMedium = type.label, titleSmall = type.sectionLabel,
+        bodyLarge = type.body, bodyMedium = type.notePreview, bodySmall = type.noteDate,
+        labelLarge = type.label.copy(fontSize = 15.sp), labelMedium = type.sectionLabel, labelSmall = base.labelSmall.sans(),
+    )
+}

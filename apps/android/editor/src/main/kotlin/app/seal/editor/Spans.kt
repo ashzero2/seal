@@ -122,7 +122,7 @@ internal data class IndentSpan(val first: Int, val rest: Int) : LeadingMarginSpa
 
 // Bullet shapes cycle with depth like the Mac (dot, ring, diamond); kinds 3/4 are open/checked boxes.
 internal data class ListGlyphSpan(
-    val margin: Int, val glyphLeft: Float, val kind: Int, val size: Float, val color: Int, val accent: Int,
+    val margin: Int, val glyphLeft: Float, val kind: Int, val size: Float, val color: Int, val accent: Int, val tick: Int,
 ) : LeadingMarginSpan, UpdateLayout, SealSpan {
     override fun getLeadingMargin(first: Boolean) = margin
 
@@ -159,7 +159,7 @@ internal data class ListGlyphSpan(
                     p.color = accent
                     p.style = Paint.Style.FILL
                     c.drawRoundRect(box, radius, radius, p)
-                    p.color = 0xFFFFFFFF.toInt()
+                    p.color = tick
                     p.style = Paint.Style.STROKE
                     p.strokeWidth = size * 0.12f
                     p.strokeCap = Paint.Cap.ROUND

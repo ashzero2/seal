@@ -1,19 +1,33 @@
 package app.seal.android.ui.notes
 
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -21,13 +35,15 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -37,32 +53,42 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.seal.android.R
 import app.seal.android.data.sync.SyncNotice
+import app.seal.android.R
 import app.seal.android.ui.common.rememberNow
+import app.seal.android.ui.theme.Radius
 import app.seal.android.ui.theme.SealTheme
 import app.seal.android.ui.theme.Size
 import app.seal.android.ui.theme.Space
 import app.seal.core.NoteRow
 import app.seal.core.NoteSort
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 @Composable
@@ -199,31 +225,20 @@ fun NotesScreen(
                         Icon(painterResource(R.drawable.ic_menu), stringResource(R.string.action_open_sidebar))
                     }
                 },
-                title = {
-                    if (state.searching) {
-                        SearchField(state.search, onSearch)
-                    } else {
-                        Text(state.selection.displayTitle(), style = SealTheme.type.screenTitle, maxLines = 1)
-                    }
-                },
+                title = { Text(state.selection.displayTitle(), style = SealTheme.type.screenTitle, maxLines = 1) },
                 actions = {
-                    if (state.searching) {
-                        IconButton(onClick = onCloseSearch) {
-                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close_search))
-                        }
-                    } else {
-                        IconButton(onClick = onOpenSearch) {
-                            Icon(painterResource(R.drawable.ic_search), stringResource(R.string.action_search))
-                        }
-                        OverflowMenu(state.sort, onSort, onEmptyTrash = if (inTrash && !state.notes.isNullOrEmpty()) onEmptyTrash else null)
-                    }
+                    OverflowMenu(state.sort, onSort, onEmptyTrash = if (inTrash && !state.notes.isNullOrEmpty()) onEmptyTrash else null)
                 },
             )
         },
         floatingActionButton = {
             if (!inTrash) {
-                FloatingActionButton(onClick = onNewNote, containerColor = colors.accent, contentColor = colors.onAccent) {
-                    Icon(painterResource(R.drawable.ic_edit_square), stringResource(R.string.action_new_note))
+                FloatingActionButton(
+                    onClick = onNewNote, containerColor = colors.accent, contentColor = colors.onAccent,
+                    shape = RoundedCornerShape(Radius.fab),
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 4.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.action_new_note))
                 }
             }
         },
@@ -234,15 +249,56 @@ fun NotesScreen(
             when {
                 notes == null -> Unit
                 // Scrollable so a pull on an empty list still refreshes.
-                notes.isEmpty() -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { EmptyNotes(state) }
-                else -> NoteList(notes, actionsFor)
+                notes.isEmpty() -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val viewport = maxHeight
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = viewport), contentAlignment = Alignment.Center) { EmptyNotes(state) }
+                    }
+                }
+                else -> NoteList(state, notes, actionsFor)
             }
         }
-        val modifier = Modifier.padding(padding).fillMaxSize()
-        if (state.sync.account != null) {
-            PullToRefreshBox(isRefreshing = state.sync.syncing, onRefresh = onRefresh, modifier = modifier) { content() }
-        } else {
-            Box(modifier) { content() }
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            SearchBar(state, onOpenSearch, onSearch, onCloseSearch)
+            val modifier = Modifier.weight(1f).fillMaxWidth()
+            if (state.sync.account != null) {
+                PullToRefreshBox(isRefreshing = state.sync.syncing, onRefresh = onRefresh, modifier = modifier) { content() }
+            } else {
+                Box(modifier) { content() }
+            }
+        }
+    }
+}
+
+/** Always in view, as in Apple Notes and Bear: search is how a tag-first library is navigated. */
+@Composable
+private fun SearchBar(state: NotesUiState, onOpen: () -> Unit, onSearch: (String) -> Unit, onClose: () -> Unit) {
+    val colors = SealTheme.colors
+    val hint = stringResource(R.string.search_hint)
+    Row(
+        Modifier
+            .padding(horizontal = Space.l, vertical = Space.xs)
+            .fillMaxWidth()
+            .height(Size.searchField)
+            .clip(RoundedCornerShape(Radius.field))
+            .background(colors.controlFill)
+            .then(if (state.searching) Modifier else Modifier.clickable(onClickLabel = hint, onClick = onOpen))
+            .padding(start = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.tertiaryText, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Space.s))
+        Box(Modifier.weight(1f)) {
+            if (state.searching) {
+                key(state.searchRevision) { SearchField(state.search, onSearch) }
+            } else {
+                Text(hint, style = SealTheme.type.body, color = colors.tertiaryText, maxLines = 1)
+            }
+        }
+        if (state.searching) {
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close_search), tint = colors.secondaryText)
+            }
         }
     }
 }
@@ -254,28 +310,75 @@ private fun noticeText(notice: SyncNotice): String = when (notice) {
 }
 
 @Composable
-private fun NoteList(notes: List<NoteRow>, actionsFor: (NoteRow) -> NoteRowActions) {
+private fun NoteList(state: NotesUiState, notes: List<NoteRow>, actionsFor: (NoteRow) -> NoteRowActions) {
     val now by rememberNow()
-    LazyColumn(contentPadding = PaddingValues(bottom = Space.xxl * 3)) {
-        items(notes, key = { it.id }) { note ->
-            NoteListItem(note, now, actionsFor(note), Modifier.animateItem())
-            HorizontalDivider(Modifier.padding(start = Space.l), color = SealTheme.colors.divider)
+    val sections = remember(notes, state.sort, state.selection, now) {
+        sectionNotes(notes, state.sort, state.selection == SidebarItem.Trash, now, ZoneId.systemDefault())
+    }
+    val listState = rememberLazyListState()
+    // The list keeps its first visible row in place, so a note pinned or synced in above it would land off-screen.
+    // Read before the new sections are measured: afterwards the old top row has already moved down.
+    val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
+    val wasAtTop = atTop
+    LaunchedEffect(sections) { if (wasAtTop) listState.scrollToItem(0) }
+    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = Space.xxl * 3)) {
+        for (section in sections) {
+            section.group?.let { group ->
+                item(key = "section:$group", contentType = "section") {
+                    Text(
+                        group.label(), style = SealTheme.type.sectionLabel, color = SealTheme.colors.tertiaryText,
+                        modifier = Modifier.animateItem().semantics { heading() }
+                            .padding(start = Space.l + 2.dp, end = Space.l, top = Space.l, bottom = Space.xs),
+                    )
+                }
+            }
+            itemsIndexed(section.notes, key = { _, note -> note.id }, contentType = { _, _ -> "note" }) { index, note ->
+                Column(Modifier.animateItem()) {
+                    if (index > 0) HorizontalDivider(Modifier.padding(start = Space.l + 2.dp), color = SealTheme.colors.divider)
+                    NoteListItem(note, now, actionsFor(note))
+                }
+            }
         }
     }
 }
 
 @Composable
+private fun NoteGroup.label(): String = when (this) {
+    NoteGroup.Pinned -> stringResource(R.string.pinned)
+    NoteGroup.Notes -> stringResource(R.string.sidebar_all)
+    NoteGroup.Today -> stringResource(R.string.group_today)
+    NoteGroup.Yesterday -> stringResource(R.string.date_yesterday)
+    NoteGroup.PreviousWeek -> stringResource(R.string.group_previous_week)
+    NoteGroup.PreviousMonth -> stringResource(R.string.group_previous_month)
+    is NoteGroup.Month -> {
+        val locale = LocalConfiguration.current.locales[0]
+        val pattern = DateFormat.getBestDateTimePattern(locale, if (showYear) "LLLLy" else "LLLL")
+        month.format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+}
+
+@Composable
 private fun EmptyNotes(state: NotesUiState) {
+    val selection = state.selection
     when {
         state.searching && state.search.isNotBlank() -> EmptyState(
-            R.drawable.ic_search, stringResource(R.string.empty_search_title),
-            stringResource(R.string.empty_search_detail, state.search.trim()),
+            stringResource(R.string.empty_search_title), stringResource(R.string.empty_search_detail, state.search.trim()),
         )
-        state.selection == SidebarItem.Trash -> EmptyState(R.drawable.ic_delete, stringResource(R.string.empty_trash_title), null)
-        state.selection == SidebarItem.All -> EmptyState(
-            R.drawable.ic_notes, stringResource(R.string.empty_all_title), stringResource(R.string.empty_all_detail),
+        selection is SidebarItem.Tag -> EmptyState(
+            stringResource(R.string.empty_tag_title, selection.path),
+            stringResource(R.string.empty_tag_detail, NotesViewModel.tagLiteral(selection.path)),
         )
-        else -> EmptyState(state.selection.icon(), stringResource(R.string.empty_filter_title), null)
+        else -> {
+            val (title, detail) = when (selection) {
+                SidebarItem.All -> R.string.empty_all_title to R.string.empty_all_detail
+                SidebarItem.Untagged -> R.string.empty_untagged_title to R.string.empty_untagged_detail
+                SidebarItem.Todo -> R.string.empty_todo_title to R.string.empty_todo_detail
+                SidebarItem.Today -> R.string.empty_today_title to R.string.empty_today_detail
+                SidebarItem.Pinned -> R.string.empty_pinned_title to R.string.empty_pinned_detail
+                else -> R.string.empty_trash_title to R.string.empty_trash_detail
+            }
+            EmptyState(stringResource(title), stringResource(detail))
+        }
     }
 }
 

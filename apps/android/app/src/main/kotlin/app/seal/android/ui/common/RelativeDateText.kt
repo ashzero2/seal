@@ -5,11 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.seal.android.R
 import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 
 @Composable
 fun RelativeDate.label(): String = when (this) {
@@ -21,6 +23,19 @@ fun RelativeDate.label(): String = when (this) {
         val locale = LocalConfiguration.current.locales[0]
         val pattern = DateFormat.getBestDateTimePattern(locale, if (showYear) "dMMMy" else "dMMM")
         date.format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+}
+
+@Composable
+fun RowDate.label(): String {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    fun pattern(skeleton: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    return when (this) {
+        is RowDate.Time -> time.format(pattern(if (DateFormat.is24HourFormat(context)) "Hm" else "hm"))
+        RowDate.Yesterday -> stringResource(R.string.date_yesterday)
+        is RowDate.Weekday -> day.getDisplayName(TextStyle.SHORT, locale)
+        is RowDate.OnDate -> date.format(pattern(if (showYear) "dMMMy" else "dMMM"))
     }
 }
 

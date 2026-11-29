@@ -33,6 +33,8 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
   re-query) and `ui/<screen>` holds a stateless screen plus a `ViewModel` with one `StateFlow` UI
   state. Manual DI in `AppContainer`, Navigation 3, Seal tokens in `ui/theme` (no dynamic colour),
   Material Symbols as vector drawables, all user-facing text in `strings.xml`.
+- Android look (ADR-006): paper neutrals, Source Sans 3 only, seal red solely for tags, caret, the
+  new-note button and destructive actions; hierarchy by type, not cards; empty states are words.
 - Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
   thin; SQL lives in `internal/store`.
 - New decisions that change any of the above get an ADR in `docs/adr/ADR-NNN-title.md`

@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -99,7 +102,7 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
                             Icon(
                                 painterResource(if (state.pinned) R.drawable.ic_push_pin_fill1 else R.drawable.ic_push_pin),
                                 stringResource(if (state.pinned) R.string.action_unpin else R.string.action_pin),
-                                tint = if (state.pinned) colors.accent else colors.secondaryText,
+                                tint = if (state.pinned) colors.text else colors.secondaryText,
                             )
                         }
                     }
@@ -122,7 +125,9 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
     ) { padding ->
         val initial = state.initialText
         when {
-            state.missing -> EmptyState(R.drawable.ic_notes, stringResource(R.string.note_missing), null, Modifier.padding(padding))
+            state.missing -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(stringResource(R.string.note_missing), null)
+            }
             initial == null -> Unit
             else -> Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
                 // Through Compose: a View-only focus let a hardware key move focus to Back, so Enter closed the note.
@@ -130,6 +135,7 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
                 AndroidView(
                     factory = { ctx ->
                         SealEditText(ctx).apply {
+                            typeface = ResourcesCompat.getFont(ctx, R.font.source_sans)
                             setMarkdown(initial)
                             onTextChanged = viewModel::textChanged
                             onTagQuery = { query -> suggestions = if (query == null) emptyList() else suggestTags(query) }
@@ -163,7 +169,7 @@ private fun TagSuggestions(tags: List<String>, onPick: (String) -> Unit) {
             Text(
                 "#$tag",
                 style = SealTheme.type.notePreview,
-                color = colors.text,
+                color = colors.accent,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(colors.controlFill).clickable { onPick(tag) }
                     .padding(horizontal = Space.m, vertical = Space.s),
             )

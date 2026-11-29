@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** The Mac app's palette: each surface a step deeper from editor to list to sidebar. */
+/** Warm paper neutrals; [accent] (seal red) is only for tags, the caret and the new-note button (ADR-006). */
 @Immutable
 data class SealColors(
     val sidebar: Color,
@@ -16,42 +16,45 @@ data class SealColors(
     val tertiaryText: Color,
     val accent: Color,
     val onAccent: Color,
-    /** Neutral on purpose: accent is reserved for things you can act on, never for "where am I". */
+    /** Neutral on purpose: accent is reserved for meaning, never for "where am I". */
     val selection: Color,
     val controlFill: Color,
     val destructive: Color,
+    val positive: Color,
     val isDark: Boolean,
 )
 
 internal val LightSealColors = SealColors(
-    sidebar = Color(0xFFEEEEEF),
-    list = Color(0xFFF7F7F7),
-    editor = Color(0xFFFFFFFF),
-    divider = Color(0xFFDEDEE0),
-    text = Color(0xFF1D1D1F),
-    secondaryText = Color(0x8C1D1D1F),
-    tertiaryText = Color(0x471D1D1F),
-    accent = Color(0xFF007AFF),
+    sidebar = Color(0xFFF2EFE9),
+    list = Color(0xFFFAF8F4),
+    editor = Color(0xFFFAF8F4),
+    divider = Color(0xFFE7E2D9),
+    text = Color(0xFF1D1B18),
+    secondaryText = Color(0xFF6F6A62),
+    tertiaryText = Color(0xFFA39E94),
+    accent = Color(0xFFB4412C),
     onAccent = Color(0xFFFFFFFF),
-    selection = Color(0x171D1D1F),
-    controlFill = Color(0x0F1D1D1F),
-    destructive = Color(0xFFD70015),
+    selection = Color(0xFFEBE5DA),
+    controlFill = Color(0xFFF0ECE4),
+    destructive = Color(0xFFB4412C),
+    positive = Color(0xFF5E8F59),
     isDark = false,
 )
 
 internal val DarkSealColors = SealColors(
-    sidebar = Color(0xFF2A2A2C),
-    list = Color(0xFF242425),
-    editor = Color(0xFF1E1E1E),
-    divider = Color(0xFF141415),
-    text = Color(0xFFE6E6E6),
-    secondaryText = Color(0x8CE6E6E6),
-    tertiaryText = Color(0x47E6E6E6),
-    accent = Color(0xFF0A84FF),
-    onAccent = Color(0xFFFFFFFF),
-    selection = Color(0x1FE6E6E6),
-    controlFill = Color(0x14E6E6E6),
-    destructive = Color(0xFFFF6961),
+    sidebar = Color(0xFF141311),
+    list = Color(0xFF1A1917),
+    editor = Color(0xFF1A1917),
+    divider = Color(0xFF2B2925),
+    text = Color(0xFFECE8E1),
+    secondaryText = Color(0xFFA39D93),
+    tertiaryText = Color(0xFF6D685F),
+    accent = Color(0xFFE0705A),
+    onAccent = Color(0xFF1A1917),
+    selection = Color(0xFF2C2925),
+    controlFill = Color(0xFF24221F),
+    destructive = Color(0xFFE0705A),
+    positive = Color(0xFF7DB177),
     isDark = true,
 )
 

@@ -1,7 +1,9 @@
 package app.seal.android.ui.common
 
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** The quiet date forms a note list shows; exact times belong elsewhere. Matches the Mac app. */
@@ -23,6 +25,28 @@ sealed interface RelativeDate {
             val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
             if (date == today.minusDays(1)) return Yesterday
             return OnDate(date, showYear = date.year != today.year)
+        }
+    }
+}
+
+/** A list row's date: the time today, then Yesterday, the weekday this week, else the date. */
+sealed interface RowDate {
+    data class Time(val time: LocalTime) : RowDate
+    data object Yesterday : RowDate
+    data class Weekday(val day: DayOfWeek) : RowDate
+    data class OnDate(val date: LocalDate, val showYear: Boolean) : RowDate
+
+    companion object {
+        fun of(epochMillis: Long, nowMillis: Long, zone: ZoneId): RowDate {
+            val at = Instant.ofEpochMilli(epochMillis).atZone(zone)
+            val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+            val date = at.toLocalDate()
+            return when {
+                !date.isBefore(today) -> Time(at.toLocalTime())
+                date == today.minusDays(1) -> Yesterday
+                date.isAfter(today.minusDays(7)) -> Weekday(date.dayOfWeek)
+                else -> OnDate(date, showYear = date.year != today.year)
+            }
         }
     }
 }

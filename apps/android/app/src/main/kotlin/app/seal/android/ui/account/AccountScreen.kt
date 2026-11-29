@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.drop
 import app.seal.android.R
+import app.seal.android.data.sync.SyncState
 import app.seal.android.ui.theme.Radius
 import app.seal.android.ui.theme.SealTheme
 import app.seal.android.ui.theme.Space
@@ -229,7 +230,7 @@ private fun ChoiceCard(title: String, detail: String, onClick: () -> Unit, destr
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(Radius.card),
-        color = colors.editor,
+        color = colors.controlFill,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -240,9 +241,9 @@ private fun ChoiceCard(title: String, detail: String, onClick: () -> Unit, destr
 }
 
 @Composable
-private fun StatusCard(sync: app.seal.android.data.sync.SyncState) {
+private fun StatusCard(sync: SyncState) {
     val colors = SealTheme.colors
-    Surface(shape = RoundedCornerShape(Radius.card), color = colors.editor, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(Radius.card), color = colors.controlFill, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             Icon(painterResource(sync.statusIcon()), contentDescription = null, tint = colors.secondaryText)
             Text(sync.statusText(), style = SealTheme.type.notePreview, color = colors.text)

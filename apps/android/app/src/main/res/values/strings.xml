@@ -13,7 +13,6 @@
     <string name="sidebar_collapse">Collapse %1$s</string>
 
     <string name="action_open_sidebar">Open sidebar</string>
-    <string name="action_search">Search</string>
     <string name="action_close_search">Close search</string>
     <string name="action_new_note">New note</string>
     <string name="action_more">More options</string>
@@ -35,11 +34,25 @@
     <string name="search_hint">Search notes</string>
     <string name="untitled">Untitled</string>
     <string name="pinned">Pinned</string>
+    <string name="group_today">Today</string>
+    <string name="group_previous_week">Previous 7 Days</string>
+    <string name="group_previous_month">Previous 30 Days</string>
+    <string name="sync_status_line">%1$s · %2$s</string>
 
     <string name="empty_all_title">No notes yet</string>
-    <string name="empty_all_detail">Tap the pencil to write your first note.</string>
-    <string name="empty_filter_title">Nothing here</string>
+    <string name="empty_all_detail">Tap + to write your first one. The first line becomes its title.</string>
     <string name="empty_trash_title">Trash is empty</string>
+    <string name="empty_trash_detail">Notes you move to the Trash wait here until you empty it.</string>
+    <string name="empty_tag_title">No notes tagged #%1$s</string>
+    <string name="empty_tag_detail">Write #%1$s anywhere in a note to file it here. Notes you start here get the tag for you.</string>
+    <string name="empty_untagged_title">Every note has a tag</string>
+    <string name="empty_untagged_detail">Notes without a #tag show up here.</string>
+    <string name="empty_todo_title">No open todos</string>
+    <string name="empty_todo_detail">Notes with an unchecked box show up here. Start a line with - [ ] to add one.</string>
+    <string name="empty_today_title">Nothing from today</string>
+    <string name="empty_today_detail">Notes you write or edit today show up here.</string>
+    <string name="empty_pinned_title">No pinned notes</string>
+    <string name="empty_pinned_detail">Swipe a note to the right to pin it to the top.</string>
     <string name="empty_search_title">No results</string>
     <string name="empty_search_detail">Nothing matches “%1$s”.</string>
 

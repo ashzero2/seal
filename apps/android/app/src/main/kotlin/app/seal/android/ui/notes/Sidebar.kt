@@ -1,5 +1,6 @@
 package app.seal.android.ui.notes
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,16 +30,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.seal.android.R
 import app.seal.android.data.sync.SyncState
-import app.seal.android.ui.account.statusIcon
 import app.seal.android.ui.account.statusText
 import app.seal.android.ui.theme.Radius
 import app.seal.android.ui.theme.SealTheme
@@ -45,6 +50,7 @@ import app.seal.android.ui.theme.Size
 import app.seal.android.ui.theme.Space
 import app.seal.core.SidebarCounts
 
+/** Smart lists, then the tag tree (tags are the navigation), then the Trash; sync is one quiet line below. */
 @Composable
 fun Sidebar(
     selection: SidebarItem,
@@ -56,39 +62,66 @@ fun Sidebar(
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = Space.s)) {
-        SidebarItems(selection, counts, tags, onSelect, onToggleTag, Modifier.weight(1f))
+    Column(modifier.windowInsetsPadding(WindowInsets.systemBars)) {
+        Brand()
+        SidebarItems(selection, counts, tags, onSelect, onToggleTag, Modifier.weight(1f).padding(horizontal = Space.s))
         HorizontalDivider(color = SealTheme.colors.divider)
-        SyncRow(sync, onOpenAccount)
+        SyncLine(sync, onOpenAccount)
     }
 }
 
 @Composable
-private fun SyncRow(sync: SyncState, onClick: () -> Unit) {
+private fun Brand() {
+    val colors = SealTheme.colors
+    Row(
+        Modifier.padding(start = Space.l + Space.s, end = Space.l, top = Space.l, bottom = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SealMark(Modifier.size(22.dp))
+        Spacer(Modifier.width(Space.s + 2.dp))
+        Text(
+            stringResource(R.string.app_name), style = SealTheme.type.label.copy(fontWeight = FontWeight.Bold),
+            color = colors.text, modifier = Modifier.semantics { heading() },
+        )
+    }
+}
+
+/** A wax seal reduced to its outline: a filled disc with an inner ring pressed into it. */
+@Composable
+internal fun SealMark(modifier: Modifier = Modifier) {
+    val accent = SealTheme.colors.accent
+    val paper = SealTheme.colors.sidebar
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        drawCircle(accent, r)
+        drawCircle(paper, r * 0.52f, style = Stroke(width = r * 0.14f))
+    }
+}
+
+@Composable
+private fun SyncLine(sync: SyncState, onClick: () -> Unit) {
     val colors = SealTheme.colors
     val label = stringResource(R.string.action_sync_settings)
+    val dot = when {
+        sync.account == null -> colors.tertiaryText
+        sync.problem != null -> colors.destructive
+        else -> colors.positive
+    }
+    val name = sync.account?.username ?: stringResource(R.string.account_title)
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = Space.s)
-            .heightIn(min = Size.sidebarRow)
-            .clip(RoundedCornerShape(Radius.row))
+            .heightIn(min = Size.sidebarRow + Space.s)
             .clickable(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = Space.m, vertical = Space.s),
+            .padding(horizontal = Space.l + Space.s, vertical = Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            painterResource(sync.statusIcon()), contentDescription = null,
-            tint = if (sync.problem != null) colors.destructive else colors.secondaryText, modifier = Modifier.size(Size.icon),
-        )
+        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.width(Space.m))
-        Column(Modifier.weight(1f)) {
-            Text(
-                sync.account?.username ?: stringResource(R.string.account_title),
-                style = SealTheme.type.sidebarRow, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(sync.statusText(), style = SealTheme.type.count, color = colors.tertiaryText, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        Text(
+            stringResource(R.string.sync_status_line, name, sync.statusText()),
+            style = SealTheme.type.count, color = colors.secondaryText, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -101,23 +134,16 @@ private fun SidebarItems(
     onToggleTag: (String) -> Unit,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier, contentPadding = PaddingValues(vertical = Space.m)) {
-        items(SidebarItem.smart, key = { it.toString() }) { item ->
-            SidebarRow(
-                title = stringResource(item.title()),
-                icon = item.icon(),
-                count = counts?.let { item.count(it) },
-                selected = item == selection,
-                onClick = { onSelect(item) },
-            )
-        }
+    val lists = SidebarItem.smart.filter { it != SidebarItem.Trash }
+    LazyColumn(modifier, contentPadding = PaddingValues(bottom = Space.m)) {
+        items(lists, key = { it.toString() }) { item -> SmartRow(item, counts, selection, onSelect) }
         if (tags.isNotEmpty()) {
             item(key = "tags-header") {
                 Text(
                     stringResource(R.string.sidebar_tags),
                     style = SealTheme.type.sectionLabel,
                     color = SealTheme.colors.tertiaryText,
-                    modifier = Modifier.padding(start = Space.m, top = Space.xl, bottom = Space.s),
+                    modifier = Modifier.semantics { heading() }.padding(start = Space.m + Space.xs, top = Space.xl, bottom = Space.xs),
                 )
             }
         }
@@ -125,7 +151,7 @@ private fun SidebarItems(
             val item = SidebarItem.Tag(row.path, row.name)
             SidebarRow(
                 title = row.name,
-                icon = R.drawable.ic_sell,
+                leading = { TagGlyph() },
                 count = row.count,
                 selected = item == selection,
                 depth = row.depth,
@@ -135,13 +161,40 @@ private fun SidebarItems(
                 onClick = { onSelect(item) },
             )
         }
+        item(key = "trash") {
+            Spacer(Modifier.height(Space.l))
+            SmartRow(SidebarItem.Trash, counts, selection, onSelect)
+        }
     }
+}
+
+@Composable
+private fun SmartRow(item: SidebarItem, counts: SidebarCounts?, selection: SidebarItem, onSelect: (SidebarItem) -> Unit) {
+    val icon = item.icon()
+    SidebarRow(
+        title = stringResource(item.title()),
+        leading = {
+            Icon(painterResource(icon), contentDescription = null, tint = SealTheme.colors.secondaryText, modifier = Modifier.size(Size.icon))
+        },
+        count = counts?.let { item.count(it) },
+        selected = item == selection,
+        onClick = { onSelect(item) },
+    )
+}
+
+/** The only icon a tag needs is the character that makes it one. */
+@Composable
+private fun TagGlyph() {
+    Text(
+        "#", style = SealTheme.type.sidebarRow.copy(fontWeight = FontWeight.Bold), color = SealTheme.colors.accent,
+        textAlign = TextAlign.Center, modifier = Modifier.width(Size.icon),
+    )
 }
 
 @Composable
 private fun SidebarRow(
     title: String,
-    icon: Int,
+    leading: @Composable () -> Unit,
     count: Int?,
     selected: Boolean,
     onClick: () -> Unit,
@@ -161,11 +214,14 @@ private fun SidebarRow(
             .semantics { this.selected = selected }
             .padding(start = Space.m + Size.sidebarIndent * depth, end = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = colors.secondaryText, modifier = Modifier.size(Size.icon))
+        leading()
         Spacer(Modifier.width(Space.m))
         Text(
-            title, style = SealTheme.type.sidebarRow, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            title,
+            style = if (selected) SealTheme.type.sidebarRow.copy(fontWeight = FontWeight.SemiBold) else SealTheme.type.sidebarRow,
+            color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (count != null && count > 0) {
@@ -187,7 +243,6 @@ private fun SidebarRow(
         }
     }
 }
-
 
 internal fun SidebarItem.title(): Int = when (this) {
     SidebarItem.All -> R.string.sidebar_all

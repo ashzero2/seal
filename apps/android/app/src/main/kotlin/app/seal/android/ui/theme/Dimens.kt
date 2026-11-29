@@ -14,7 +14,8 @@ object Space {
 object Radius {
     val row = 10.dp
     val card = 12.dp
-    val field = 10.dp
+    val field = 12.dp
+    val fab = 18.dp
 }
 
 object Size {
@@ -23,4 +24,5 @@ object Size {
     val sidebarIndent = 20.dp
     val icon = 22.dp
     val drawerWidth = 320.dp
+    val searchField = 44.dp
 }

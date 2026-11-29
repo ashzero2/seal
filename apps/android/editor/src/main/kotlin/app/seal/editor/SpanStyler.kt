@@ -30,13 +30,13 @@ internal class SpanStyler(private val t: EditorTheme) {
                     ListKind.BULLET -> para(
                         ListGlyphSpan(
                             (x + t.listOffset).toInt(), x + t.listOffset * 0.3f - t.bulletSize / 2, b.level % 3,
-                            t.bulletSize, t.secondary, t.accent,
+                            t.bulletSize, t.marker, t.marker, t.background,
                         )
                     )
                     ListKind.TASK -> para(
                         ListGlyphSpan(
                             (x + t.listOffset).toInt(), x + 1f, if (b.checked) 4 else 3,
-                            t.checkboxSize, t.dim, t.accent,
+                            t.checkboxSize, t.dim, t.marker, t.background,
                         )
                     )
                     ListKind.ORDERED -> para(IndentSpan(x.toInt(), (x + t.listOffset).toInt()))
@@ -83,15 +83,15 @@ internal class SpanStyler(private val t: EditorTheme) {
             RunKind.MARK -> char(DecorSpan(DecorSpan.MARK), r.start, r.end)
             RunKind.LINK -> char(LinkSpan(t.link), r.start, r.end)
             RunKind.TAG -> {
-                char(FgSpan(t.text), r.start, r.end)
+                char(FgSpan(t.tag), r.start, r.end)
                 if (base > t.body) char(SizeSpan(t.body), r.start, r.end)
                 char(DecorSpan(DecorSpan.TAG), r.start, r.end)
                 if (android.os.Build.VERSION.SDK_INT >= 35) char(NoBreakSpan(), r.start, r.end)
             }
-            RunKind.TAG_HASH -> char(FgSpan(t.dim), r.start, r.end)
+            RunKind.TAG_HASH -> char(FgSpan(t.tagHash), r.start, r.end)
             RunKind.TAG_CLOSE -> char(HiddenSpan(), r.start, r.end)
             RunKind.TAG_GAP -> char(GapSpan(t.tagGapScale), r.start, r.end)
-            RunKind.ORDERED_MARKER -> replacement(OrderedMarkerSpan(t.listOffset, t.accent), r.start, r.end)
+            RunKind.ORDERED_MARKER -> replacement(OrderedMarkerSpan(t.listOffset, t.marker), r.start, r.end)
         }
         if (style.prefixEnd > 0) out.add(Placed(PrefixSpan(), lineStart, lineStart + style.prefixEnd))
     }

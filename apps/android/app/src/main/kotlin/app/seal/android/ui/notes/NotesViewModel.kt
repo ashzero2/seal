@@ -28,6 +28,8 @@ data class NotesUiState(
     val selection: SidebarItem = SidebarItem.All,
     val searching: Boolean = false,
     val search: String = "",
+    /** Bumped when the view model sets the search text itself, so the field reloads it. */
+    val searchRevision: Int = 0,
     val sort: NoteSort = NoteSort.UPDATED,
     /** Null until the first query returns, so the list doesn't flash its empty state. */
     val notes: List<NoteRow>? = null,
@@ -42,6 +44,7 @@ class NotesViewModel(private val repository: NotesRepository, private val sync: 
     private val selection = MutableStateFlow<SidebarItem>(SidebarItem.All)
     private val searching = MutableStateFlow(false)
     private val search = MutableStateFlow("")
+    private val searchRevision = MutableStateFlow(0)
     private val sort = MutableStateFlow(NoteSort.UPDATED)
     private val expanded = MutableStateFlow(emptySet<String>())
 
@@ -54,8 +57,8 @@ class NotesViewModel(private val repository: NotesRepository, private val sync: 
 
     private val sidebar = repository.changes.mapLatest { repository.sidebar() }
 
-    private val filters = combine(selection, searching, search, sort) { item, isSearching, text, order ->
-        NotesUiState(selection = item, searching = isSearching, search = text, sort = order)
+    private val filters = combine(selection, searching, search, sort, searchRevision) { item, isSearching, text, order, revision ->
+        NotesUiState(selection = item, searching = isSearching, search = text, searchRevision = revision, sort = order)
     }
 
     val state: StateFlow<NotesUiState> =
@@ -74,6 +77,7 @@ class NotesViewModel(private val repository: NotesRepository, private val sync: 
         select(SidebarItem.All)
         searching.value = true
         search.value = CONFLICTED_COPY_TITLE
+        searchRevision.update { it + 1 }
     }
 
     fun select(item: SidebarItem) {

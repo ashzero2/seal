@@ -14,7 +14,7 @@ class EditorTheme(context: Context) {
     fun dp(v: Float) = v * dm.density
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, dm)
 
-    val body = sp(17f)
+    val body = sp(18f)
     val title = sp(31f)
     val headings = floatArrayOf(26f, 22f, 19f, 17f, 17f, 17f).map { sp(it) }
     val lineSpacing = dp(4f)
@@ -31,14 +31,18 @@ class EditorTheme(context: Context) {
     // A space beside a tag fits both capsule overhangs plus a small gap.
     val tagGapScale = (2 * capsulePad + dp(4f)) / android.graphics.Paint().apply { textSize = body }.measureText(" ")
 
-    val background = if (dark) 0xFF1E1E1E.toInt() else Color.WHITE
-    val text = if (dark) 0xFFE6E6E6.toInt() else 0xFF1D1D1F.toInt()
-    val secondary = alpha(text, 0.55f)
-    val dim = alpha(text, 0.28f)
-    val accent = if (dark) 0xFF0A84FF.toInt() else 0xFF007AFF.toInt()
-    val link = accent
-    val selection = alpha(accent, 0.30f)
-    val capsuleFill = alpha(text, if (dark) 0.17f else 0.10f)
+    // The app's paper palette (ADR-006): seal red marks tags, the caret and selection; markers stay neutral.
+    val background = if (dark) 0xFF1A1917.toInt() else 0xFFFAF8F4.toInt()
+    val text = if (dark) 0xFFECE8E1.toInt() else 0xFF1D1B18.toInt()
+    val secondary = if (dark) 0xFFA39D93.toInt() else 0xFF6F6A62.toInt()
+    val dim = if (dark) 0xFF6D685F.toInt() else 0xFFA39E94.toInt()
+    val accent = if (dark) 0xFFE0705A.toInt() else 0xFFB4412C.toInt()
+    val marker = secondary
+    val tag = accent
+    val tagHash = alpha(accent, 0.6f)
+    val link = if (dark) 0xFFD9A58F.toInt() else 0xFF8E3A26.toInt()
+    val selection = alpha(accent, 0.24f)
+    val capsuleFill = alpha(accent, if (dark) 0.18f else 0.10f)
     val codeBlockFill = alpha(text, 0.06f)
     val inlineCodeFill = alpha(text, 0.09f)
     // Amber rather than yellow: yellow over a dark page turns olive.
