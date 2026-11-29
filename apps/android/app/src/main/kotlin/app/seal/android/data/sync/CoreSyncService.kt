@@ -3,6 +3,7 @@ package app.seal.android.data.sync
 import app.seal.core.SealStore
 import app.seal.core.SealSync
 import app.seal.core.Session
+import app.seal.core.SyncIdentity
 import app.seal.core.SyncSummary
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -33,7 +34,7 @@ class CoreSyncService(
     override suspend fun switchAccount(server: String, account: String, accountName: String, keepNotes: Boolean) =
         withStore { switchAccount(server, account, accountName, keepNotes) }
 
-    override suspend fun boundAccountName(): String? = withStore { identity().accountName }
+    override suspend fun identity(): SyncIdentity = withStore { identity() }
 
     override suspend fun pendingChangeCount(): Int = withStore { pendingChangeCount() }
 }

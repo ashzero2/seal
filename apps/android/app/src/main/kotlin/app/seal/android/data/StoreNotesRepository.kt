@@ -27,7 +27,13 @@ class StoreNotesRepository(
     private val edits = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val localEdits: SharedFlow<Unit> = edits.asSharedFlow()
 
-    override fun remoteChanged() = version.update { it + 1 }
+    private val conflicts = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    override val conflictedNotes: SharedFlow<String> = conflicts.asSharedFlow()
+
+    override fun remoteChanged(conflictedNotes: List<String>) {
+        version.update { it + 1 }
+        conflictedNotes.forEach(conflicts::tryEmit)
+    }
 
     private suspend fun <T> read(block: SealStore.() -> T): T = withContext(io) { store.await().block() }
 

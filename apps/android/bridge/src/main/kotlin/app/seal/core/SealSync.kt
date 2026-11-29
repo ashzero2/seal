@@ -21,6 +21,8 @@ data class SyncSummary(
     val conflictsResolved: Int,
     /** Notes created to keep text that could not be merged. */
     val conflictedCopies: List<String>,
+    /** The notes whose text from this device moved to those copies. */
+    val conflictedNotes: List<String>,
     /** Notes the server refused (e.g. too large); they stay queued. */
     val rejected: List<Rejection>,
 ) {
@@ -43,10 +45,12 @@ object SealSync {
     fun sync(store: SealStore, server: String, token: String, account: String): SyncSummary {
         val o = JSONObject(SealCore.syncRun(store.handleForBridge(), server, token, account))
         val copies = o.getJSONArray("conflictedCopies")
+        val lost = o.getJSONArray("conflictedNotes")
         val rejected = o.getJSONArray("rejected")
         return SyncSummary(
             o.getInt("pushed"), o.getInt("inserted"), o.getInt("replaced"), o.getInt("merged"), o.getInt("removed"),
             o.getInt("conflictsResolved"), List(copies.length()) { copies.getString(it) },
+            List(lost.length()) { lost.getString(it) },
             List(rejected.length()) {
                 val r = rejected.getJSONObject(it)
                 SyncSummary.Rejection(r.getString("noteId"), r.getString("code"), r.getString("message"))

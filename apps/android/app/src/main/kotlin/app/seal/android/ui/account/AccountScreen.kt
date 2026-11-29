@@ -201,7 +201,8 @@ private fun SignedInContent(state: AccountUiState, onSyncNow: () -> Unit, onSign
 private fun ColumnScope.AccountChoiceContent(choice: AccountChoice, onResolve: (keepNotes: Boolean) -> Unit, onCancel: () -> Unit) {
     val colors = SealTheme.colors
     val newName = choice.credentials.username
-    val oldName = choice.previousAccount ?: stringResource(R.string.choice_another_account)
+    // A server reset can re-create the same username as a new account; naming both "alice" would read as nonsense.
+    val oldName = choice.previousAccount?.takeIf { it != newName } ?: stringResource(R.string.choice_another_account)
     Text(stringResource(R.string.choice_title, oldName), style = SealTheme.type.screenTitle, color = colors.text)
     Text(stringResource(R.string.choice_detail, newName), style = SealTheme.type.body, color = colors.secondaryText)
     ChoiceCard(
@@ -214,7 +215,7 @@ private fun ColumnScope.AccountChoiceContent(choice: AccountChoice, onResolve: (
         detail = if (choice.unsyncedChanges > 0) {
             pluralStringResource(R.plurals.choice_fresh_loses, choice.unsyncedChanges, choice.unsyncedChanges)
         } else {
-            stringResource(R.string.choice_fresh_detail, oldName)
+            stringResource(R.string.choice_fresh_detail)
         },
         destructive = true,
         onClick = { onResolve(false) },

@@ -261,6 +261,7 @@ func syncRules() throws {
         expectEqual(n.body, "# Plan\n\nship on tuesday", "server version stands")
         expect(!n.dirty && n.rev == 2, "the original note is clean again")
         expectEqual(r.conflictedCopies.count, 1, "one conflicted copy")
+        expectEqual(r.conflictedNotes, [id], "the report names the note that lost its local text")
         let copy = try s.note(id: r.conflictedCopies[0])!
         expect(
             copy.body.hasPrefix("# Conflicted copy: Plan\n\n") && copy.body.contains("ship on monday #local"),

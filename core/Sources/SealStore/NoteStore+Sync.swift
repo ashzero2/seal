@@ -38,6 +38,8 @@ public struct ApplyReport: Equatable, Sendable {
     public var keptLocalOverDelete = 0
     public var restoredOverDelete = 0
     public var conflictedCopies: [String] = []
+    /// The notes whose local text moved to those copies, so an open editor can say so.
+    public var conflictedNotes: [String] = []
 
     public init() {}
 }
@@ -285,6 +287,7 @@ extension NoteStore {
         copy.dirty = true
         try insert(db, copy)
         report.conflictedCopies.append(copy.id)
+        report.conflictedNotes.append(local.id)
 
         try replace(db, with: r)
         report.replaced += 1

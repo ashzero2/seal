@@ -80,7 +80,7 @@
     <string name="choice_upload">Upload them to %1$s</string>
     <string name="choice_upload_detail">Keeps everything. The notes on this phone join %1$s’s notes on the server.</string>
     <string name="choice_fresh">Start fresh with %1$s’s notes</string>
-    <string name="choice_fresh_detail">Removes the notes from this phone. They stay on the server under %1$s.</string>
+    <string name="choice_fresh_detail">Removes the notes from this phone. Notes that already synced stay with the other account.</string>
     <plurals name="choice_fresh_loses">
         <item quantity="one">Removes the notes from this phone. %d change that never reached the server will be lost.</item>
         <item quantity="other">Removes the notes from this phone. %d changes that never reached the server will be lost.</item>

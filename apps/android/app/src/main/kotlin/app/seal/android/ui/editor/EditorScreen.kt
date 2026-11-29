@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -69,8 +70,9 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
     }
     LaunchedEffect(state.conflictSaved) {
         if (state.conflictSaved) {
+            // Acknowledge after: clearing the flag first changes this effect's key and cancels the snackbar.
+            snackbars.showSnackbar(conflictText, withDismissAction = true, duration = SnackbarDuration.Long)
             viewModel.conflictNoticeShown()
-            snackbars.showSnackbar(conflictText)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -116,7 +118,7 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbars) },
+        snackbarHost = { SnackbarHost(snackbars, Modifier.imePadding()) },
     ) { padding ->
         val initial = state.initialText
         when {

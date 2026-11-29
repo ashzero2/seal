@@ -5,6 +5,7 @@ import app.seal.core.NoteFilter
 import app.seal.core.NoteRow
 import app.seal.core.SidebarCounts
 import app.seal.core.TagNode
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.update
 class FakeNotesRepository : NotesRepository {
     private val version = MutableStateFlow(0L)
     override val changes: StateFlow<Long> = version
+    override val conflictedNotes = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
     val notes = mutableMapOf<String, NoteRow>()
     val queries = mutableListOf<NoteQuery>()

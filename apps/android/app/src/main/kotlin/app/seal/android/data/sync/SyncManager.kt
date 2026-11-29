@@ -24,7 +24,7 @@ interface LibraryEvents {
     val localEdits: Flow<Unit>
 
     /** A sync changed the library; readers re-query. */
-    fun remoteChanged()
+    fun remoteChanged(conflictedNotes: List<String>)
 }
 
 /** Runs a sync later, when the device has network, even if the app is gone by then. */
@@ -135,7 +135,7 @@ class SyncManager(
         mutable.update { it.copy(syncing = true) }
         try {
             val summary = service.sync(c.server, c.token, c.userId)
-            library.remoteChanged()
+            library.remoteChanged(summary.conflictedNotes)
             mutable.update { it.copy(syncing = false, lastSyncAt = now(), problem = null) }
             post(summary)
             true

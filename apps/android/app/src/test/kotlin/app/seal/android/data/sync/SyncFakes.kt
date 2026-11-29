@@ -4,6 +4,7 @@ import app.seal.android.data.account.CredentialStore
 import app.seal.android.data.account.Credentials
 import app.seal.core.Session
 import app.seal.core.SyncException
+import app.seal.core.SyncIdentity
 import app.seal.core.SyncSummary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -11,8 +12,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-fun summary(conflictedCopies: List<String> = emptyList(), rejected: List<SyncSummary.Rejection> = emptyList()) =
-    SyncSummary(0, 0, 0, 0, 0, 0, conflictedCopies, rejected)
+fun summary(
+    conflictedCopies: List<String> = emptyList(),
+    conflictedNotes: List<String> = emptyList(),
+    rejected: List<SyncSummary.Rejection> = emptyList(),
+) = SyncSummary(0, 0, 0, 0, 0, 0, conflictedCopies, conflictedNotes, rejected)
 
 class FakeSyncService : SyncService {
     val calls = mutableListOf<String>()
@@ -20,7 +24,7 @@ class FakeSyncService : SyncService {
     var syncFailure: SyncException? = null
     var syncResult = summary()
     var needsChoice = false
-    var boundName: String? = null
+    var identity = SyncIdentity(null, null, null)
     var pending = 0
     var syncCount = 0
 
@@ -54,7 +58,7 @@ class FakeSyncService : SyncService {
         calls += "switch $account keepNotes=$keepNotes"
     }
 
-    override suspend fun boundAccountName() = boundName
+    override suspend fun identity() = identity
 
     override suspend fun pendingChangeCount() = pending
 }
@@ -76,9 +80,11 @@ class FakeCredentialStore(initial: Credentials? = null) : CredentialStore {
 class FakeLibraryEvents : LibraryEvents {
     override val localEdits = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     var remoteChanges = 0
+    val conflicted = mutableListOf<String>()
 
-    override fun remoteChanged() {
+    override fun remoteChanged(conflictedNotes: List<String>) {
         remoteChanges++
+        conflicted += conflictedNotes
     }
 }
 

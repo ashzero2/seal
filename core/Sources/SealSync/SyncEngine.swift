@@ -128,5 +128,6 @@ extension ApplyReport {
         keptLocalOverDelete += other.keptLocalOverDelete
         restoredOverDelete += other.restoredOverDelete
         conflictedCopies += other.conflictedCopies
+        conflictedNotes += other.conflictedNotes
     }
 }

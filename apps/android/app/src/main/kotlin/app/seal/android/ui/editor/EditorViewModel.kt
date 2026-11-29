@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,6 +45,9 @@ class EditorViewModel(
     private var pendingSave: Job? = null
 
     init {
+        viewModelScope.launch {
+            repository.conflictedNotes.filter { it == noteId }.collect { mutable.update { it.copy(conflictSaved = true) } }
+        }
         viewModelScope.launch {
             val note = repository.note(noteId)
             if (note == null) {

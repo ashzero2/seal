@@ -6,6 +6,7 @@ import app.seal.core.NoteRow
 import app.seal.core.NoteSort
 import app.seal.core.SidebarCounts
 import app.seal.core.TagNode
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 data class NoteQuery(
@@ -20,6 +21,9 @@ data class SidebarData(val counts: SidebarCounts, val tags: List<TagNode>)
 interface NotesRepository {
     /** Increases after every change to the library, local or synced. */
     val changes: StateFlow<Long>
+
+    /** A sync kept the server text of this note and moved this device's text to a conflicted copy. */
+    val conflictedNotes: Flow<String>
 
     suspend fun notes(query: NoteQuery): List<NoteRow>
     suspend fun note(id: String): NoteRow?

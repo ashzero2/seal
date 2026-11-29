@@ -94,6 +94,21 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun aSyncConflictOnTheOpenNoteSaysWhereTheTextWent() = runTest(dispatcher) {
+        repository.add("n", body = "ship friday")
+        val vm = editor("n")
+        repository.conflictedNotes.emit("other")
+        advanceUntilIdle()
+        assertFalse(vm.state.value.conflictSaved)
+
+        repository.add("n", body = "ship tuesday")
+        repository.conflictedNotes.emit("n")
+        advanceUntilIdle()
+        assertEquals("ship tuesday", vm.state.value.adopt)
+        assertTrue(vm.state.value.conflictSaved)
+    }
+
+    @Test
     fun anUntouchedNewNoteIsDiscardedButAWrittenOneStays() = runTest(dispatcher) {
         repository.add("blank", body = "\n#work")
         editor("blank", isNew = true).finish()

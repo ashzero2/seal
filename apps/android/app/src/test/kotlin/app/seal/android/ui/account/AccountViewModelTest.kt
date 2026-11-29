@@ -5,6 +5,7 @@ import app.seal.android.data.account.Credentials
 import app.seal.android.data.sync.FakeSyncController
 import app.seal.android.data.sync.FakeSyncService
 import app.seal.core.SyncException
+import app.seal.core.SyncIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -53,6 +54,16 @@ class AccountViewModelTest {
         assertEquals("", vm.password.text.toString())
         assertNull(form.error)
         assertEquals("alice", vm.state.value.sync.account?.username)
+    }
+
+    @Test
+    fun signingInAgainStartsFromTheLastAccount() = runTest(dispatcher) {
+        service.identity = SyncIdentity("https://notes.example.com", "id-alice", "alice")
+        val vm = AccountViewModel(service, sync)
+        advanceUntilIdle()
+        assertEquals("https://notes.example.com", vm.server.text.toString())
+        assertEquals("alice", vm.username.text.toString())
+        assertEquals("", vm.password.text.toString())
     }
 
     @Test
@@ -126,7 +137,7 @@ class AccountViewModelTest {
     @Test
     fun anotherAccountsLibraryAsksBeforeTouchingIt() = runTest(dispatcher) {
         service.needsChoice = true
-        service.boundName = "bob"
+        service.identity = SyncIdentity("https://notes.example.com", "id-bob", "bob")
         service.pending = 3
         val vm = filledIn("notes.example.com")
         vm.submit()

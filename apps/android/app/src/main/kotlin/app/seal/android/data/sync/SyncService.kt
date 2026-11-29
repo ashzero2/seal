@@ -1,6 +1,7 @@
 package app.seal.android.data.sync
 
 import app.seal.core.Session
+import app.seal.core.SyncIdentity
 import app.seal.core.SyncSummary
 
 /**
@@ -17,7 +18,7 @@ interface SyncService {
     suspend fun bind(server: String, account: String, accountName: String)
     suspend fun switchAccount(server: String, account: String, accountName: String, keepNotes: Boolean)
 
-    /** The name of the account this library was last bound to, if any. */
-    suspend fun boundAccountName(): String?
+    /** The server and account this library is bound to; kept after signing out. */
+    suspend fun identity(): SyncIdentity
     suspend fun pendingChangeCount(): Int
 }

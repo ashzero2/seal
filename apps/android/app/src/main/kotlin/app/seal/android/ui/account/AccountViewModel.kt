@@ -2,6 +2,7 @@ package app.seal.android.ui.account
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.seal.android.data.account.Credentials
@@ -57,6 +58,15 @@ class AccountViewModel(private val service: SyncService, private val sync: SyncC
     val username = TextFieldState()
     val password = TextFieldState()
 
+    init {
+        viewModelScope.launch {
+            if (sync.state.value.account != null) return@launch
+            val last = service.identity()
+            if (server.text.isEmpty()) last.server?.let(server::setTextAndPlaceCursorAtEnd)
+            if (username.text.isEmpty()) last.accountName?.let(username::setTextAndPlaceCursorAtEnd)
+        }
+    }
+
     fun setMode(mode: SignInMode) = form.update { it.copy(mode = mode, error = null) }
 
     fun clearError() = form.update { if (it.error == null) it else it.copy(error = null) }
@@ -92,7 +102,7 @@ class AccountViewModel(private val service: SyncService, private val sync: SyncC
                 val session = service.signIn(url, name, secret, f.mode == SignInMode.CREATE_ACCOUNT)
                 val credentials = Credentials(url, name, session.token, session.userId)
                 if (service.needsAccountChoice(url, session.userId)) {
-                    val choice = AccountChoice(service.boundAccountName(), service.pendingChangeCount(), credentials)
+                    val choice = AccountChoice(service.identity().accountName, service.pendingChangeCount(), credentials)
                     password.clearText()
                     form.update { it.copy(submitting = false, choice = choice) }
                 } else {
