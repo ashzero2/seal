@@ -29,6 +29,8 @@
     { "name": "heading on several lines", "text": "a\nb", "selection": [0, 3], "command": "heading:2", "result": { "text": "## a\n## b", "selection": [0, 9] } },
     { "name": "heading on an empty line", "text": "", "selection": [0, 0], "command": "heading:2", "result": { "text": "## ", "selection": [3, 0] } },
     { "name": "a selection ending at a line start excludes that line", "text": "a\nb", "selection": [0, 2], "command": "heading:1", "result": { "text": "# a\nb", "selection": [0, 3] } },
+    { "name": "a lone carriage return does not end a line", "text": "a\rb\nc", "selection": [0, 0], "command": "heading:1", "result": { "text": "# a\rb\nc", "selection": [2, 0] } },
+    { "name": "a CRLF line ending is kept and only its line changes", "text": "a\r\nb", "selection": [0, 0], "command": "bullet", "result": { "text": "- a\r\nb", "selection": [2, 0] } },
     { "name": "bullet list on several lines", "text": "a\nb\nc", "selection": [0, 5], "command": "bullet", "result": { "text": "- a\n- b\n- c", "selection": [0, 11] } },
     { "name": "numbered list renumbers from one", "text": "a\nb", "selection": [0, 3], "command": "numbered", "result": { "text": "1. a\n2. b", "selection": [0, 9] } },
     { "name": "todo list on one line moves the caret", "text": "buy milk", "selection": [3, 0], "command": "todo", "result": { "text": "- [ ] buy milk", "selection": [9, 0] } },

@@ -156,7 +156,7 @@ public enum TextFormat {
     {
         let (range, _) = affectedLines(ns, sel)
         var segments: [NSRange] = []
-        ns.enumerateSubstrings(in: range, options: [.byLines, .substringNotRequired]) { _, lineRange, _, _ in
+        for (lineRange, _) in lineRanges(ns, in: range) {
             let line = ns.substring(with: lineRange)
             let prefixLen =
                 [listPrefix, quotePrefix, headingPrefix]
@@ -167,7 +167,7 @@ public enum TextFormat {
                 .max() ?? 0
             let start = max(sel.location, lineRange.location + prefixLen)
             let end = min(sel.upperBound, lineRange.upperBound)
-            guard end > start else { return }
+            guard end > start else { continue }
             let seg = trimmed(ns, NSRange(location: start, length: end - start))
             if seg.length > 0 { segments.append(seg) }
         }
@@ -227,21 +227,44 @@ public enum TextFormat {
     private static func affectedLines(_ ns: NSString, _ sel: NSRange) -> (range: NSRange, lines: [Line]) {
         var probe = sel
         if sel.length > 0, ns.character(at: sel.location + sel.length - 1) == 0x0A { probe.length -= 1 }
-        let range = ns.lineRange(for: probe)
-        var lines: [Line] = []
-        ns.enumerateSubstrings(in: range, options: [.byLines, .substringNotRequired]) { _, _, enclosing, _ in
-            var content = ns.substring(with: enclosing)
-            var nl = ""
-            // "\r\n" is ONE Character in Swift, so each branch removes exactly one.
-            if content.hasSuffix("\r\n") {
-                content.removeLast(); nl = "\r\n"
-            } else if content.hasSuffix("\n") {
-                content.removeLast(); nl = "\n"
-            }
-            lines.append(Line(text: content, newline: nl))
+        var lo = probe.location
+        while lo > 0, ns.character(at: lo - 1) != 0x0A { lo -= 1 }
+        var hi = probe.upperBound
+        if !(probe.length > 0 && ns.character(at: hi - 1) == 0x0A) {
+            while hi < ns.length, ns.character(at: hi) != 0x0A { hi += 1 }
+            if hi < ns.length { hi += 1 }
+        }
+        let range = NSRange(location: lo, length: hi - lo)
+        var lines = lineRanges(ns, in: range).map { content, enclosing in
+            Line(
+                text: ns.substring(with: content),
+                newline: ns.substring(
+                    with: NSRange(location: content.upperBound, length: enclosing.upperBound - content.upperBound)))
         }
         if lines.isEmpty { lines = [Line(text: "", newline: "")] }  // empty document
         return (range, lines)
+    }
+
+    /// Lines in `range` split on "\n" or "\r\n" (RULES.md section 6), as content and enclosing ranges.
+    /// Not `enumerateSubstrings(.byLines)`: it also splits on a lone "\r" and U+2028, and on Android's
+    /// Foundation it reports the line that starts at the range's end as well.
+    private static func lineRanges(_ ns: NSString, in range: NSRange) -> [(content: NSRange, enclosing: NSRange)] {
+        var out: [(content: NSRange, enclosing: NSRange)] = []
+        var start = range.location
+        for i in range.location..<range.upperBound where ns.character(at: i) == 0x0A {
+            let contentEnd = i > start && ns.character(at: i - 1) == 0x0D ? i - 1 : i
+            out.append(
+                (NSRange(location: start, length: contentEnd - start), NSRange(location: start, length: i + 1 - start)))
+            start = i + 1
+        }
+        if start < range.upperBound {
+            out.append(
+                (
+                    NSRange(location: start, length: range.upperBound - start),
+                    NSRange(location: start, length: range.upperBound - start)
+                ))
+        }
+        return out
     }
 
     private static func lineEdit(_ ns: NSString, _ sel: NSRange, range: NSRange, old: [Line], new: [Line]) -> TextEdit {
