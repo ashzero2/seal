@@ -23,13 +23,16 @@ public actor SyncEngine {
     private let store: NoteStore
     private let api: SealAPI
     private let token: String
+    // Server-side user ID; nil only for sessions saved before accounts were recorded.
+    private let account: String?
 
     private let maxPushRounds = 5
 
-    public init(store: NoteStore, api: SealAPI, token: String) {
+    public init(store: NoteStore, api: SealAPI, token: String, account: String?) {
         self.store = store
         self.api = api
         self.token = token
+        self.account = account
     }
 
     /// Throws leave unsynced edits queued; the next cycle retries from the same state.
@@ -42,13 +45,25 @@ public actor SyncEngine {
         return summary
     }
 
-    /// Revisions are per server: switching servers resets sync state rather than mixing revs.
+    /// Revisions and cursors belong to one server account. A library bound elsewhere is never synced here:
+    /// the sign-in flow decides (with the user) whether to upload it or start fresh.
     private func bindToServer() throws {
-        let current = api.baseURL.absoluteString
-        let known = try store.syncValue("server")
-        if known == current { return }
-        if known != nil { try store.resetSyncState() }
-        try store.setSyncValue("server", current)
+        let server = api.baseURL.absoluteString
+        let known = try store.syncIdentity()
+        guard let knownServer = known.server else {
+            if let account {
+                try store.bind(server: server, account: account, accountName: nil)
+            } else {
+                try store.setSyncValue("server", server)
+            }
+            return
+        }
+        guard knownServer == server else { throw SyncError.accountChanged }
+        switch (known.account, account) {
+        case (nil, let account?): try store.bind(server: server, account: account, accountName: nil)  // recorded late
+        case (let a?, let b?) where a != b: throw SyncError.accountChanged
+        default: break
+        }
     }
 
     private func pull(into summary: inout SyncSummary) async throws {

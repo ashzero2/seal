@@ -12,6 +12,7 @@ SHAPES = {
     "todo.json": {"name": str, "input": str, "hasTodo": bool},
     "merge.json": {"name": str, "base": str, "local": str, "remote": str},  # merged: str | null, checked below
     "format.json": {"name": str, "text": str, "selection": list, "command": str},  # result: object | null
+    "flags.json": {"name": str, "local": bool, "remote": bool, "merged": bool},  # base: bool | null
 }
 
 
@@ -37,6 +38,8 @@ def main() -> int:
             names.add(case.get("name"))
             if fname == "tags.json" and not all(isinstance(t, str) for t in case.get("tags", [])):
                 errors.append(f"{where}: tags must be strings")
+            if fname == "flags.json" and not (case.get("base") is None or isinstance(case.get("base"), bool)):
+                errors.append(f"{where}: 'base' must be bool or null")
         if not names:
             errors.append(f"{fname}: no cases")
     for e in errors:

@@ -43,15 +43,16 @@ struct Device {
     let name: String
     let store: NoteStore
     let api: SealAPI
-    let token: String
+    let session: Session
     let engine: SyncEngine
+    var token: String { session.token }
 
-    init(name: String, server: URL, token: String, store: NoteStore? = nil) throws {
+    init(name: String, server: URL, session: Session, store: NoteStore? = nil) throws {
         self.name = name
         self.store = try store ?? NoteStore.inMemory()
         self.api = SealAPI(baseURL: server)
-        self.token = token
-        self.engine = SyncEngine(store: self.store, api: api, token: token)
+        self.session = session
+        self.engine = SyncEngine(store: self.store, api: api, token: session.token, account: session.userID)
     }
 
     @discardableResult func create(_ body: String) throws -> String { try store.createNote(body: body).id }
@@ -75,8 +76,8 @@ func newDevices(_ server: ServerProcess, user: String = "alice") async throws ->
     let first = try await api.register(username: user, password: "correct horse battery", deviceName: "A")
     let second = try await api.login(username: user, password: "correct horse battery", deviceName: "B")
     return (
-        try Device(name: "A", server: server.url, token: first.token),
-        try Device(name: "B", server: server.url, token: second.token)
+        try Device(name: "A", server: server.url, session: first),
+        try Device(name: "B", server: server.url, session: second)
     )
 }
 
@@ -231,6 +232,19 @@ func runAll() async throws {
         expect(try a.store.note(id: id)?.trashed == false, "restore synced back to A")
     }
 
+    await scenario("a trash on one device survives a text edit on the other") {
+        let id = try a.create("# Flag race\nbody")
+        _ = try await a.sync(); _ = try await b.sync()
+        try b.store.trash(id: id)
+        _ = try await b.sync()
+        try a.edit(id, "# Flag race\nbody, edited on A")
+        _ = try await a.sync(); _ = try await b.sync()
+        let onA = try a.store.note(id: id)!
+        let onB = try b.store.note(id: id)!
+        expect(onA.trashed && onB.trashed, "still in the trash on both devices (A: \(onA.trashed), B: \(onB.trashed))")
+        expectEqual(try b.body(id), "# Flag race\nbody, edited on A", "and A's edit reached B")
+    }
+
     await scenario("a large library pages through the changes feed") {
         var notes: [Note] = []
         for i in 0..<450 { notes.append(Note(body: "# Bulk \(i)\n#bulk/set\(i % 5)")) }
@@ -270,7 +284,7 @@ func runAll() async throws {
         expectEqual(s.pushed, 1, "A recreated the note")
         let n = try a.store.note(id: id)!
         expect(!n.dirty && n.rev == 1, "A is in sync again at rev 1: \(n)")
-        let fresh = try Device(name: "fresh", server: server.url, token: b.token)
+        let fresh = try Device(name: "fresh", server: server.url, session: b.session)
         _ = try await fresh.sync()
         expectEqual(try fresh.body(id), "# Will vanish\nbut A still has it", "the server has it again")
     }
@@ -289,7 +303,7 @@ func runAll() async throws {
         expectEqual(try b.store.pendingPushes().contains { $0.id == id }, true, "the edit is still queued")
         let again = try await SealAPI(baseURL: server.url).login(
             username: "alice", password: "correct horse battery", deviceName: "B2")
-        b = try Device(name: "B", server: server.url, token: again.token, store: b.store)
+        b = try Device(name: "B", server: server.url, session: again, store: b.store)
         let s = try await b.sync()
         expect(s.pushed >= 1, "queued edit delivered after signing in again")
         _ = try await a.sync()
@@ -308,7 +322,15 @@ func runAll() async throws {
         let api2 = SealAPI(baseURL: small.url)
         let session = try await api2.register(username: "carol", password: "correct horse battery", deviceName: "A")
         let before = try a.library()
-        let moved = try Device(name: "A@2", server: small.url, token: session.token, store: a.store)
+        let moved = try Device(name: "A@2", server: small.url, session: session, store: a.store)
+        do {
+            _ = try await moved.sync()
+            expect(false, "a library bound to another server must not sync before the user chooses")
+        } catch let e as SyncError {
+            expectEqual(e, SyncError.accountChanged, "refused as a different account")
+        }
+        try a.store.switchAccount(
+            server: small.url.absoluteString, account: session.userID, accountName: "carol", keepNotes: true)
 
         let huge = try a.create("# Huge\n" + String(repeating: "x", count: 3000))  // over the 2000-byte limit
         let s = try await moved.sync()
@@ -320,10 +342,63 @@ func runAll() async throws {
         expectEqual(try a.store.pendingPushes().map(\.id), [huge], "the oversized note stays queued, nothing else")
 
         let other = try await api2.login(username: "carol", password: "correct horse battery", deviceName: "phone")
-        let phone = try Device(name: "phone", server: small.url, token: other.token)
+        let phone = try Device(name: "phone", server: small.url, session: other)
         let ps = try await phone.sync()
         expectEqual(ps.pull.inserted, before.count, "a new device on the new server receives the whole library")
         expectEqual(try phone.library(), before, "identical to what A had")
+    }
+
+    let shared = ServerProcess(
+        binary: serverBinary, dbPath: workDir.appendingPathComponent("three.db").path,
+        env: ["SEAL_REGISTRATION": "open"])
+    try await shared.start()
+    defer { shared.stop() }
+
+    await scenario("another account on the same server never mixes into this library unless the user chooses") {
+        let api3 = SealAPI(baseURL: shared.url)
+        let alice = try await api3.register(username: "alice", password: "correct horse battery", deviceName: "mac")
+        let mac = try Device(name: "alice@mac", server: shared.url, session: alice)
+        try mac.create("# Alice one")
+        try mac.create("# Alice two")
+        _ = try await mac.sync()
+
+        let bob = try await api3.register(username: "bob", password: "correct horse battery", deviceName: "phone")
+        let bobPhone = try Device(name: "bob@phone", server: shared.url, session: bob)
+        try bobPhone.create("# Bob one")
+        _ = try await bobPhone.sync()
+
+        let bobOnMac = try await api3.login(username: "bob", password: "correct horse battery", deviceName: "mac")
+        let before = try mac.library()
+        let switched = try Device(name: "bob@mac", server: shared.url, session: bobOnMac, store: mac.store)
+        do {
+            _ = try await switched.sync()
+            expect(false, "bob's session must not sync alice's library")
+        } catch let e as SyncError {
+            expectEqual(e, SyncError.accountChanged, "refused as a different account")
+        }
+        expectEqual(try mac.library(), before, "alice's library is untouched")
+        _ = try await bobPhone.sync()
+        expectEqual(try bobPhone.library().count, 1, "bob's account received nothing from alice")
+
+        try mac.store.switchAccount(
+            server: shared.url.absoluteString, account: bobOnMac.userID, accountName: "bob", keepNotes: true)
+        _ = try await switched.sync()
+        expectEqual(try mac.library().count, 3, "upload: the Mac has alice's two notes and bob's one")
+        _ = try await bobPhone.sync()
+        expectEqual(try bobPhone.library(), try mac.library(), "...and bob's phone now has the same three")
+
+        let otherMac = try Device(name: "alice@other", server: shared.url, session: alice)
+        _ = try await otherMac.sync()
+        let bobAgain = try await api3.login(username: "bob", password: "correct horse battery", deviceName: "other")
+        try otherMac.store.switchAccount(
+            server: shared.url.absoluteString, account: bobAgain.userID, accountName: "bob", keepNotes: false)
+        let fresh = try Device(name: "bob@other", server: shared.url, session: bobAgain, store: otherMac.store)
+        _ = try await fresh.sync()
+        expectEqual(try fresh.library(), try bobPhone.library(), "start fresh: exactly bob's library")
+
+        let aliceCheck = try Device(name: "alice@check", server: shared.url, session: alice)
+        _ = try await aliceCheck.sync()
+        expectEqual(try aliceCheck.library().count, 2, "alice's account still has just her two notes")
     }
 }
 

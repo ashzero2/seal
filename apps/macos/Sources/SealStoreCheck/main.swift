@@ -180,10 +180,11 @@ func run() throws {
 func syncRules() throws {
     func fresh() throws -> NoteStore { try NoteStore.inMemory() }
     func remote(
-        _ id: String, _ body: String, rev: Int, deleted: Bool = false, pinned: Bool = false, trashed: Bool = false
+        _ id: String, _ body: String, rev: Int, deleted: Bool = false, pinned: Bool = false, archived: Bool = false,
+        trashed: Bool = false
     ) -> RemoteNote {
         RemoteNote(
-            id: id, body: body, pinned: pinned, trashed: trashed, deleted: deleted, createdAt: now,
+            id: id, body: body, pinned: pinned, archived: archived, trashed: trashed, deleted: deleted, createdAt: now,
             updatedAt: now.addingTimeInterval(Double(rev)), rev: rev)
     }
     func synced(_ s: NoteStore, _ id: String, _ body: String) throws {
@@ -304,6 +305,42 @@ func syncRules() throws {
         try s.applyRemote([remote(id, "same text", rev: 2, pinned: false)], cursor: nil)
         let n = try s.note(id: id)!
         expect(n.pinned && n.body == "same text edited" && n.dirty, "local pin and edit survive")
+    }
+
+    do {
+        // Flags merge per field against their base: an untouched local flag must not undo a remote change.
+        let s = try fresh()
+        try synced(s, id, "flags base")
+        try s.updateBody(id: id, "flags base, edited here")
+        try s.applyRemote([remote(id, "flags base", rev: 2, trashed: true)], cursor: nil)
+        let n = try s.note(id: id)!
+        expect(n.trashed && n.trashedAt != nil, "remote trash survives a local text edit: \(n)")
+        expect(n.body == "flags base, edited here" && n.dirty, "and the local edit survives too")
+
+        let s2 = try fresh()
+        try synced(s2, id, "pin base")
+        try s2.setPinned(id: id, true)
+        try s2.applyRemote([remote(id, "pin base, edited there", rev: 2, archived: true)], cursor: nil)
+        let m = try s2.note(id: id)!
+        expect(
+            m.pinned && m.archived && m.body == "pin base, edited there",
+            "local pin, remote archive and remote edit are all kept: \(m)")
+        expect(m.dirty, "still dirty: the pin has to reach the server")
+
+        let s3 = try fresh()
+        try synced(s3, id, "pinned once")
+        try s3.setPinned(id: id, true)
+        try s3.recordPushed(sent: try s3.note(id: id)!, serverRev: 2)
+        try s3.updateBody(id: id, "pinned once, edited")
+        try s3.applyRemote([remote(id, "pinned once", rev: 3, pinned: false)], cursor: nil)
+        let p = try s3.note(id: id)!
+        expect(!p.pinned && p.body == "pinned once, edited", "an unpin elsewhere wins over a pin already pushed: \(p)")
+
+        let s4 = try fresh()
+        try synced(s4, id, "agree")
+        try s4.updateBody(id: id, "agree, edited")
+        try s4.applyRemote([remote(id, "agree, edited", rev: 2)], cursor: nil)
+        expect(try s4.note(id: id)?.dirty == false, "nothing left to push when text and flags agree")
     }
 
     do {

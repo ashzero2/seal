@@ -98,6 +98,8 @@ enum SelfTest {
         await sidebarAndNavigation(model)
         editorAdoption()
         normalizedURLs()
+        accountSwitchDecision()
+        await renderAccountSwitch(model)
         keychainRoundTrip()
         await syncFlows(model)
         finish()

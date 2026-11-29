@@ -81,10 +81,71 @@ extension NoteStore {
 
     /// Tombstones are dropped: a reset server never heard of them.
     public func resetSyncState() throws {
+        try dbWriter.write { db in try Self.resetSyncState(db) }
+    }
+
+    private static func resetSyncState(_ db: Database) throws {
+        try db.execute(sql: "DELETE FROM sync_state")
+        try db.execute(sql: "DELETE FROM note WHERE deleted = 1")
+        try db.execute(
+            sql: """
+                UPDATE note SET rev = 0, base_body = NULL, dirty = 1,
+                    base_pinned = NULL, base_archived = NULL, base_trashed = NULL
+                """)
+    }
+
+    // MARK: Account
+
+    /// The server and account this library syncs with. Revisions and cursors only mean something there.
+    public struct SyncIdentity: Equatable, Sendable {
+        public var server: String?
+        public var account: String?
+        public var accountName: String?
+
+        public init(server: String? = nil, account: String? = nil, accountName: String? = nil) {
+            self.server = server; self.account = account; self.accountName = accountName
+        }
+    }
+
+    public func syncIdentity() throws -> SyncIdentity {
+        try dbWriter.read { db in
+            func value(_ key: String) throws -> String? {
+                try String.fetchOne(db, sql: "SELECT value FROM sync_state WHERE key = ?", arguments: [key])
+            }
+            return SyncIdentity(
+                server: try value("server"), account: try value("account"), accountName: try value("account_name"))
+        }
+    }
+
+    /// A different account signs in: either upload this library to it (`keepNotes`) or replace the library
+    /// with that account's notes. Atomic, so a crash leaves the old binding or the new one, never a mix.
+    public func switchAccount(server: String, account: String, accountName: String, keepNotes: Bool) throws {
         try dbWriter.write { db in
-            try db.execute(sql: "DELETE FROM sync_state")
-            try db.execute(sql: "DELETE FROM note WHERE deleted = 1")
-            try db.execute(sql: "UPDATE note SET rev = 0, base_body = NULL, dirty = 1")
+            if keepNotes {
+                try Self.resetSyncState(db)
+            } else {
+                try db.execute(sql: "DELETE FROM note")  // tags cascade, FTS follows via triggers
+                try db.execute(sql: "DELETE FROM sync_state")
+            }
+            try Self.bind(db, server: server, account: account, accountName: accountName)
+        }
+    }
+
+    /// Tombstones count: they are deletions this account's server still has to hear about.
+    public func hasNotes() throws -> Bool {
+        try dbWriter.read { db in try Note.fetchCount(db) > 0 }
+    }
+
+    public func bind(server: String, account: String, accountName: String?) throws {
+        try dbWriter.write { db in try Self.bind(db, server: server, account: account, accountName: accountName) }
+    }
+
+    private static func bind(_ db: Database, server: String, account: String, accountName: String?) throws {
+        var values = ["server": server, "account": account]
+        if let accountName { values["account_name"] = accountName }
+        for (key, value) in values {
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)", arguments: [key, value])
         }
     }
 
@@ -108,10 +169,23 @@ extension NoteStore {
         var n = Note(id: r.id, body: r.body, createdAt: r.createdAt, updatedAt: r.updatedAt)
         n.pinned = r.pinned; n.archived = r.archived; n.trashed = r.trashed; n.deleted = false
         n.trashedAt = r.trashedAt
-        n.rev = r.rev
-        n.baseBody = r.body
+        n.rebase(rev: r.rev, body: r.body, pinned: r.pinned, archived: r.archived, trashed: r.trashed)
         n.dirty = false
         return n
+    }
+
+    private static func rebase(_ n: inout Note, on r: RemoteNote) {
+        n.rebase(rev: r.rev, body: r.body, pinned: r.pinned, archived: r.archived, trashed: r.trashed)
+    }
+
+    /// Each flag merges against its base (RULES.md section 5); returns whether the result differs from `r`.
+    private static func mergeFlags(_ n: inout Note, with r: RemoteNote) -> Bool {
+        n.pinned = FlagMerge.merge(base: n.basePinned, local: n.pinned, remote: r.pinned)
+        n.archived = FlagMerge.merge(base: n.baseArchived, local: n.archived, remote: r.archived)
+        let trashed = FlagMerge.merge(base: n.baseTrashed, local: n.trashed, remote: r.trashed)
+        if trashed != n.trashed { n.trashedAt = trashed ? (r.trashedAt ?? r.updatedAt) : nil }
+        n.trashed = trashed
+        return n.pinned != r.pinned || n.archived != r.archived || n.trashed != r.trashed
     }
 
     private static func replace(_ db: Database, with r: RemoteNote) throws {
@@ -150,8 +224,7 @@ extension NoteStore {
                 report.removed += 1
             } else {
                 // Edit beats delete: re-base onto the tombstone's rev so the next push resurrects the note.
-                local.rev = r.rev
-                local.baseBody = r.body
+                rebase(&local, on: r)
                 local.dirty = true
                 try local.update(db)
                 report.keptLocalOverDelete += 1
@@ -164,11 +237,9 @@ extension NoteStore {
             return
         }
 
-        let flagsDiffer = local.pinned != r.pinned || local.archived != r.archived || local.trashed != r.trashed
-
         if local.body == r.body {
-            local.rev = r.rev
-            local.baseBody = r.body
+            let flagsDiffer = mergeFlags(&local, with: r)
+            rebase(&local, on: r)
             local.dirty = flagsDiffer
             local.updatedAt = max(local.updatedAt, r.updatedAt)
             try local.update(db)
@@ -181,8 +252,8 @@ extension NoteStore {
             let d = derive(merged)
             local.body = merged
             apply(d, to: &local)
-            local.rev = r.rev
-            local.baseBody = r.body
+            let flagsDiffer = mergeFlags(&local, with: r)
+            rebase(&local, on: r)
             local.updatedAt = max(local.updatedAt, r.updatedAt)
             local.dirty = merged != r.body || flagsDiffer
             try local.update(db)
@@ -247,8 +318,8 @@ extension NoteStore {
             let unchanged =
                 n.body == sent.body && n.pinned == sent.pinned && n.archived == sent.archived
                 && n.trashed == sent.trashed && n.deleted == sent.deleted
-            n.rev = serverRev
-            n.baseBody = sent.body
+            n.rebase(
+                rev: serverRev, body: sent.body, pinned: sent.pinned, archived: sent.archived, trashed: sent.trashed)
             n.dirty = !unchanged
             if n.deleted && !n.dirty {
                 _ = try n.delete(db)
@@ -261,7 +332,12 @@ extension NoteStore {
     /// Server 404'd a push with a non-zero base rev (it lost the note); the next push recreates it.
     public func markNeverSynced(id: String) throws {
         try dbWriter.write { db in
-            try db.execute(sql: "UPDATE note SET rev = 0, base_body = NULL, dirty = 1 WHERE id = ?", arguments: [id])
+            try db.execute(
+                sql: """
+                    UPDATE note SET rev = 0, base_body = NULL, dirty = 1,
+                        base_pinned = NULL, base_archived = NULL, base_trashed = NULL
+                    WHERE id = ?
+                    """, arguments: [id])
         }
     }
 }

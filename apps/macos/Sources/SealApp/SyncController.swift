@@ -35,10 +35,18 @@ final class SyncController {
     private(set) var lastSync: Date?
     private(set) var notices: [Notice] = []
 
+    /// Signed in to an account other than the one this library syncs with; the sheet asks what to do.
+    struct PendingSwitch: Equatable {
+        let credentials: Credentials
+        let previousAccount: String?
+        let unsyncedEdits: Int
+    }
+
     var showingSignIn = false
     let form = SignInForm()
     private(set) var formError: String?
     private(set) var isSubmitting = false
+    private(set) var pendingSwitch: PendingSwitch?
 
     // Tunables (tests shorten them).
     @ObservationIgnored var editDebounce: Duration = .seconds(2)
@@ -82,7 +90,8 @@ final class SyncController {
 
     private func activate(_ c: Credentials) {
         credentials = c
-        engine = SyncEngine(store: store, api: SealAPI(baseURL: c.server, session: urlSession), token: c.token)
+        engine = SyncEngine(
+            store: store, api: SealAPI(baseURL: c.server, session: urlSession), token: c.token, account: c.userID)
         phase = .idle
         pollTask?.cancel()
         pollTask = Task { [weak self] in
@@ -104,6 +113,7 @@ final class SyncController {
     }
 
     func cancelSignIn() {
+        if pendingSwitch != nil { Task { await cancelSwitch() } }
         showingSignIn = false
         form.password = ""
         formError = nil
@@ -133,17 +143,63 @@ final class SyncController {
             case .createAccount:
                 session = try await api.register(username: username, password: form.password, deviceName: device)
             }
-            let c = Credentials(server: server, username: username, token: session.token)
-            try credentialStore.save(c)
+            let c = Credentials(server: server, username: username, token: session.token, userID: session.userID)
             form.password = ""
-            showingSignIn = false
-            activate(c)
-            syncNow()
+            let bound = try store.syncIdentity()
+            let hasNotes = try store.hasNotes()
+            if Self.mustAskBeforeSwitching(
+                bound: bound, server: server.absoluteString, account: session.userID, hasNotes: hasNotes)
+            {
+                pendingSwitch = PendingSwitch(
+                    credentials: c, previousAccount: bound.accountName, unsyncedEdits: try store.pendingPushes().count)
+                return
+            }
+            try store.bind(server: server.absoluteString, account: session.userID, accountName: username)
+            try finishSignIn(c)
         } catch let error as SyncError {
             formError = Self.message(for: error, mode: form.mode)
         } catch {
             formError = "Couldn't save your sign-in: \(error.localizedDescription)"
         }
+    }
+
+    /// A library already synced with another server or account needs the user's choice; an empty one, a
+    /// first sign-in, or the same account (including one saved before accounts were recorded) does not.
+    static func mustAskBeforeSwitching(
+        bound: NoteStore.SyncIdentity, server: String, account: String, hasNotes: Bool
+    ) -> Bool {
+        guard hasNotes, let boundServer = bound.server else { return false }
+        if boundServer != server { return true }
+        guard let boundAccount = bound.account else { return false }
+        return boundAccount != account
+    }
+
+    /// `keepNotes`: upload this Mac's notes to the new account; otherwise replace them with its notes.
+    func resolveSwitch(keepNotes: Bool) {
+        guard let p = pendingSwitch else { return }
+        do {
+            try store.switchAccount(
+                server: p.credentials.server.absoluteString, account: p.credentials.userID ?? "",
+                accountName: p.credentials.username, keepNotes: keepNotes)
+            pendingSwitch = nil
+            try finishSignIn(p.credentials)
+        } catch {
+            formError = "Couldn't switch accounts: \(error.localizedDescription)"
+        }
+    }
+
+    /// Nothing changes locally; the new session is discarded on the server too.
+    func cancelSwitch() async {
+        guard let p = pendingSwitch else { return }
+        pendingSwitch = nil
+        try? await SealAPI(baseURL: p.credentials.server, session: urlSession).logout(token: p.credentials.token)
+    }
+
+    private func finishSignIn(_ c: Credentials) throws {
+        try credentialStore.save(c)
+        showingSignIn = false
+        activate(c)
+        syncNow()
     }
 
     /// Signs out of the server. Local notes stay exactly as they are.
@@ -258,6 +314,11 @@ final class SyncController {
             phase = .signedOut
             formError = "You were signed out. Sign in again to keep syncing; your notes are safe."
             showingSignIn = true
+        } else if error == .accountChanged {
+            // A saved session for another account; signing in again leads to the upload-or-start-fresh choice.
+            engine = nil
+            pollTask?.cancel()
+            phase = .failed(error.localizedDescription)
         } else if error.isTransient {
             phase = .failed("Offline. Will retry.")
         } else {

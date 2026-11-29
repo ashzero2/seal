@@ -64,6 +64,19 @@ public final class NoteStore: Sendable {
                 t.column("value", .text).notNull()
             }
         }
+        migrator.registerMigration("v2-base-flags") { db in
+            try db.alter(table: "note") { t in
+                t.add(column: "base_pinned", .boolean)
+                t.add(column: "base_archived", .boolean)
+                t.add(column: "base_trashed", .boolean)
+            }
+            // A clean synced note's flags are its base; a dirty one's base is unknown and keeps local-wins.
+            try db.execute(
+                sql: """
+                    UPDATE note SET base_pinned = pinned, base_archived = archived, base_trashed = trashed
+                    WHERE dirty = 0 AND rev > 0
+                    """)
+        }
         return migrator
     }()
 
@@ -206,7 +219,11 @@ public final class NoteStore: Sendable {
     public func markSynced(id: String, rev: Int, baseBody: String) throws {
         try dbWriter.write { db in
             try db.execute(
-                sql: "UPDATE note SET rev = ?, base_body = ?, dirty = 0 WHERE id = ?",
+                sql: """
+                    UPDATE note SET rev = ?, base_body = ?, dirty = 0,
+                        base_pinned = pinned, base_archived = archived, base_trashed = trashed
+                    WHERE id = ?
+                    """,
                 arguments: [rev, baseBody, id])
         }
     }

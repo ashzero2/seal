@@ -6,6 +6,8 @@ struct Credentials: Codable, Equatable {
     var server: URL
     var username: String
     var token: String
+    // Missing from sessions saved before accounts were recorded; decodes as nil.
+    var userID: String?
 }
 
 protocol CredentialStore: AnyObject {

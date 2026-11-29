@@ -19,8 +19,11 @@ public struct Note: Codable, Equatable, Sendable, Identifiable, FetchableRecord,
     public var trashedAt: Date?
     // 0 = never synced.
     public var rev: Int
-    // Body as of `rev`: the merge base on conflict.
+    // Body and flags as of `rev`: the merge base on conflict.
     public var baseBody: String?
+    public var basePinned: Bool?
+    public var baseArchived: Bool?
+    public var baseTrashed: Bool?
     public var dirty: Bool
 
     enum CodingKeys: String, CodingKey {
@@ -30,6 +33,9 @@ public struct Note: Codable, Equatable, Sendable, Identifiable, FetchableRecord,
         case updatedAt = "updated_at"
         case trashedAt = "trashed_at"
         case baseBody = "base_body"
+        case basePinned = "base_pinned"
+        case baseArchived = "base_archived"
+        case baseTrashed = "base_trashed"
     }
 
     public init(
@@ -55,7 +61,19 @@ public struct Note: Codable, Equatable, Sendable, Identifiable, FetchableRecord,
         self.trashedAt = trashed ? (updatedAt ?? createdAt) : nil
         self.rev = 0
         self.baseBody = nil
+        self.basePinned = nil
+        self.baseArchived = nil
+        self.baseTrashed = nil
         self.dirty = true
+    }
+
+    /// Records the server's state as the new merge base.
+    mutating func rebase(rev: Int, body: String, pinned: Bool, archived: Bool, trashed: Bool) {
+        self.rev = rev
+        baseBody = body
+        basePinned = pinned
+        baseArchived = archived
+        baseTrashed = trashed
     }
 }
 

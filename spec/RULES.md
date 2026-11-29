@@ -108,6 +108,12 @@ Text is never silently dropped.
 Shortcuts: `local == remote` gives `local`; `local == base` gives `remote`; `remote == base` gives
 `local`.
 
+**Flags** (`pinned`, `archived`, `trashed`) merge one by one against their base, the value at the
+synced revision: if the local value differs from the base, the local value wins, otherwise the remote
+value does. Both sides changing a flag means both hold the same value, so flags never conflict. A
+client that has no base for a flag keeps the local value. `trashed_at` follows `trashed`.
+`spec/fixtures/flags.json` pins this.
+
 Because step 2 may pick any minimal diff, implementations can differ on inputs where several
 minimal diffs exist. `spec/fixtures/merge.json` only contains cases with one sensible answer.
 

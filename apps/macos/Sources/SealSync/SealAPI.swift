@@ -6,10 +6,13 @@ public enum SyncError: Error, Equatable, LocalizedError {
     case network(String)
     case server(status: Int, code: String, message: String)
     case invalidResponse(String)
+    /// The library is bound to another server or account; syncing would mix two libraries.
+    case accountChanged
 
     public var errorDescription: String? {
         switch self {
         case .unauthorized: "Signed out. Please sign in again."
+        case .accountChanged: "These notes belong to a different account. Sign in again to choose what to do."
         case .network(let m): "Can't reach the server: \(m)"
         case .server(_, _, let m): m
         case .invalidResponse(let m): "Unexpected response from the server: \(m)"

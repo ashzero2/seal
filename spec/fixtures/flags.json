@@ -1,0 +1,16 @@
+{
+  "$comment": "Rules: spec/RULES.md section 5 (Flags). base = null means the client has no recorded base.",
+  "version": 0,
+  "name": "flags",
+  "cases": [
+    { "name": "nobody changed it", "base": false, "local": false, "remote": false, "merged": false },
+    { "name": "only remote set it", "base": false, "local": false, "remote": true, "merged": true },
+    { "name": "only remote cleared it", "base": true, "local": true, "remote": false, "merged": false },
+    { "name": "only local set it", "base": false, "local": true, "remote": false, "merged": true },
+    { "name": "only local cleared it", "base": true, "local": false, "remote": true, "merged": false },
+    { "name": "both set it", "base": false, "local": true, "remote": true, "merged": true },
+    { "name": "both cleared it", "base": true, "local": false, "remote": false, "merged": false },
+    { "name": "no base: local stands over a remote change", "base": null, "local": false, "remote": true, "merged": false },
+    { "name": "no base: local change stands", "base": null, "local": true, "remote": false, "merged": true }
+  ]
+}

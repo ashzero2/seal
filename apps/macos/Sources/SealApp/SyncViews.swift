@@ -48,8 +48,16 @@ struct SignInSheet: View {
     }
 
     var body: some View {
+        if let pending = model.sync.pendingSwitch {
+            AccountSwitchView(pending: pending)
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         let sync = model.sync
-        VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 14) {
             Text("Sync with your Seal server").font(.title2.bold())
             Text("Your notes stay on this Mac. Syncing copies them to a server you run.")
                 .foregroundStyle(.secondary)
@@ -80,6 +88,52 @@ struct SignInSheet: View {
         }
         .padding(20)
         .frame(width: 420)
+    }
+}
+
+struct AccountSwitchView: View {
+    @Environment(AppModel.self) private var model
+    let pending: SyncController.PendingSwitch
+
+    var body: some View {
+        let sync = model.sync
+        let newName = pending.credentials.username
+        let oldName = pending.previousAccount ?? "another account"
+        let unsynced = pending.unsyncedEdits == 1 ? "1 change" : "\(pending.unsyncedEdits) changes"
+        VStack(alignment: .leading, spacing: 14) {
+            Text("This Mac has notes from \(oldName)").font(.title2.bold())
+            Text("You signed in as \(newName). What should happen to the notes on this Mac?")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            choice(
+                title: "Upload them to \(newName)",
+                detail: "Keeps everything. The notes on this Mac join \(newName)’s notes on the server.")
+            choice(
+                title: "Start fresh with \(newName)’s notes",
+                detail: pending.unsyncedEdits > 0
+                    ? "Removes the notes from this Mac. \(unsynced) that never reached the server will be lost."
+                    : "Removes the notes from this Mac. They stay on the server under \(oldName).")
+
+            if let error = sync.formError {
+                Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { sync.cancelSignIn() }.keyboardShortcut(.cancelAction)
+                Button("Start Fresh", role: .destructive) { sync.resolveSwitch(keepNotes: false) }
+                Button("Upload Notes") { sync.resolveSwitch(keepNotes: true) }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+
+    private func choice(title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.headline)
+            Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

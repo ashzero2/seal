@@ -13,6 +13,7 @@ struct FormatCase: Decodable {
 struct MergeCase: Decodable {
     let name: String; let base: String; let local: String; let remote: String; let merged: String?
 }
+struct FlagCase: Decodable { let name: String; let base: Bool?; let local: Bool; let remote: Bool; let merged: Bool }
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -65,6 +66,9 @@ for c in load("todo.json", as: TodoCase.self) {
 
 for c in load("merge.json", as: MergeCase.self) {
     check("merge", c.name, got: TextMerge.merge(base: c.base, local: c.local, remote: c.remote), want: c.merged)
+}
+for c in load("flags.json", as: FlagCase.self) {
+    check("flags", c.name, got: FlagMerge.merge(base: c.base, local: c.local, remote: c.remote), want: c.merged)
 }
 
 // MARK: Formatting commands

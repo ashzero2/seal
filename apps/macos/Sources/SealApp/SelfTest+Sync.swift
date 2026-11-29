@@ -4,6 +4,7 @@ import GRDB
 import SealEditor
 import SealStore
 import SealSync
+import SwiftUI
 
 extension SelfTest {
     // MARK: Editor adopts external text without moving the caret
@@ -59,6 +60,43 @@ extension SelfTest {
         expect(n("") == nil && n("   ") == nil, "empty is rejected")
         expect(n("ftp://example.com") == nil, "non-http schemes are rejected")
         expect(n("https://") == nil, "scheme without a host is rejected")
+    }
+
+    // MARK: Account switch
+
+    static func accountSwitchDecision() {
+        step("signing in as another account asks first")
+        let ask = SyncController.mustAskBeforeSwitching
+        let a = "https://a.example", b = "https://b.example"
+        let bound = NoteStore.SyncIdentity(server: a, account: "alice-id", accountName: "alice")
+        expect(ask(bound, a, "bob-id", true), "another account on the same server asks")
+        expect(ask(bound, b, "alice-id", true), "another server asks")
+        expect(!ask(bound, a, "alice-id", true), "the same account signs straight in")
+        expect(!ask(bound, a, "bob-id", false), "an empty library has nothing to protect")
+        expect(!ask(NoteStore.SyncIdentity(), a, "bob-id", true), "a first sign-in uploads without asking")
+        expect(
+            !ask(NoteStore.SyncIdentity(server: a, account: nil, accountName: nil), a, "alice-id", true),
+            "a library bound before accounts were recorded keeps syncing")
+        let legacy = try? JSONDecoder().decode(
+            Credentials.self, from: Data(#"{"server":"https://a.example","username":"alice","token":"t"}"#.utf8))
+        expect(legacy?.userID == nil && legacy?.username == "alice", "saved sessions without a user ID still load")
+    }
+
+    /// SEAL_RENDER_DIR=/path writes the account-switch sheet to a PNG, since `--snapshot` captures no sheets.
+    static func renderAccountSwitch(_ model: AppModel) async {
+        guard let dir = ProcessInfo.processInfo.environment["SEAL_RENDER_DIR"] else { return }
+        let pending = SyncController.PendingSwitch(
+            credentials: Credentials(server: URL(string: "https://notes.example.com")!, username: "bob", token: "t"),
+            previousAccount: "alice", unsyncedEdits: 3)
+        let host = NSHostingView(rootView: AccountSwitchView(pending: pending).environment(model))
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        try? await Task.sleep(for: .milliseconds(600))  // SwiftUI draws text a few run loop turns later
+        AppRuntime.captureWindow(window, to: (dir as NSString).appendingPathComponent("account-switch.png"))
+        window.orderOut(nil)
     }
 
     // MARK: Keychain
