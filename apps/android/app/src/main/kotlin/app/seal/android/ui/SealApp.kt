@@ -9,8 +9,11 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.seal.android.AppContainer
+import app.seal.android.ui.account.AccountRoute
+import app.seal.android.ui.account.AccountViewModel
 import app.seal.android.ui.editor.EditorRoute
 import app.seal.android.ui.editor.EditorViewModel
+import app.seal.android.ui.navigation.AccountDestination
 import app.seal.android.ui.navigation.EditorDestination
 import app.seal.android.ui.navigation.NotesDestination
 import app.seal.android.ui.navigation.pop
@@ -31,8 +34,15 @@ fun SealApp(container: AppContainer) {
         entryProvider = entryProvider {
             entry<NotesDestination> {
                 NotesRoute(
-                    viewModel = viewModel { NotesViewModel(container.notes) },
+                    viewModel = viewModel { NotesViewModel(container.notes, container.sync) },
                     onOpenNote = { id, isNew -> backStack.add(EditorDestination(id, isNew)) },
+                    onOpenAccount = { backStack.add(AccountDestination) },
+                )
+            }
+            entry<AccountDestination> {
+                AccountRoute(
+                    viewModel = viewModel { AccountViewModel(container.syncService, container.sync) },
+                    onClose = { backStack.pop() },
                 )
             }
             entry<EditorDestination> { key ->

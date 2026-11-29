@@ -1,6 +1,8 @@
 package app.seal.android.ui.notes
 
 import app.seal.android.data.FakeNotesRepository
+import app.seal.android.data.sync.FakeSyncController
+import app.seal.android.data.sync.SyncNotice
 import app.seal.core.NoteFilter
 import app.seal.core.NoteSort
 import app.seal.core.TagNode
@@ -24,6 +26,7 @@ import org.junit.Test
 class NotesViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeNotesRepository()
+    private val sync = FakeSyncController()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -41,7 +44,7 @@ class NotesViewModelTest {
         repository.add("a")
         repository.add("b", pinned = true)
         repository.add("c", trashed = true)
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         assertEquals(setOf("a", "b"), vm.state.value.notes?.map { it.id }?.toSet())
 
@@ -53,7 +56,7 @@ class NotesViewModelTest {
 
     @Test
     fun theListUpdatesWhenTheLibraryChanges() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         assertEquals(emptyList<String>(), vm.state.value.notes?.map { it.id })
         repository.add("later")
@@ -63,7 +66,7 @@ class NotesViewModelTest {
 
     @Test
     fun searchIsDebouncedAndTrimmed() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         val before = repository.queries.size
         vm.openSearch()
@@ -81,7 +84,7 @@ class NotesViewModelTest {
 
     @Test
     fun sortReachesTheQuery() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         vm.setSort(NoteSort.TITLE)
         advanceUntilIdle()
@@ -90,7 +93,7 @@ class NotesViewModelTest {
 
     @Test
     fun aNewNoteInsideATagStartsTagged() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         var created: String? = null
         vm.select(SidebarItem.Tag("work/seal", "seal"))
@@ -106,7 +109,7 @@ class NotesViewModelTest {
 
     @Test
     fun aNewNoteFromTrashShowsAllNotes() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         vm.select(SidebarItem.Trash)
         vm.newNote {}
@@ -120,7 +123,7 @@ class NotesViewModelTest {
             TagNode("work", "work", 2, listOf(TagNode("seal", "work/seal", 1, emptyList()))),
             TagNode("home", "home", 1, emptyList()),
         )
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         assertEquals(listOf("work", "home"), vm.state.value.tags.map { it.path })
 
@@ -138,7 +141,7 @@ class NotesViewModelTest {
     @Test
     fun trashAndRestore() = runTest(dispatcher) {
         repository.add("a")
-        val vm = NotesViewModel(repository)
+        val vm = NotesViewModel(repository, sync)
         subscribed(vm)
         vm.trash("a")
         advanceUntilIdle()
@@ -147,5 +150,32 @@ class NotesViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("a"), vm.state.value.notes?.map { it.id })
         assertNull(vm.state.value.notes?.firstOrNull { it.trashed })
+    }
+
+    @Test
+    fun syncNoticesShowOneAtATimeAndShowFindsTheCopies() = runTest(dispatcher) {
+        val first = SyncNotice.ConflictedCopies(1, 2)
+        val second = SyncNotice.Refused(2, 1, "note too large")
+        sync.mutableNotices.value = listOf(first, second)
+        val vm = NotesViewModel(repository, sync)
+        subscribed(vm)
+        vm.select(SidebarItem.Trash)
+        advanceUntilIdle()
+        assertEquals(first, vm.state.value.notice)
+
+        vm.showConflictedCopies()
+        vm.dismiss(first)
+        advanceUntilIdle()
+        assertEquals(second, vm.state.value.notice)
+        assertEquals(SidebarItem.All, vm.state.value.selection)
+        assertEquals(true, vm.state.value.searching)
+        assertEquals("Conflicted copy", vm.state.value.search)
+    }
+
+    @Test
+    fun pullToRefreshAsksForASync() = runTest(dispatcher) {
+        val vm = NotesViewModel(repository, sync)
+        vm.refresh()
+        assertEquals(1, sync.syncRequests)
     }
 }

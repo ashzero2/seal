@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +36,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.seal.android.R
+import app.seal.android.data.sync.SyncState
+import app.seal.android.ui.account.statusIcon
+import app.seal.android.ui.account.statusText
 import app.seal.android.ui.theme.Radius
 import app.seal.android.ui.theme.SealTheme
 import app.seal.android.ui.theme.Size
@@ -46,12 +52,56 @@ fun Sidebar(
     tags: List<TagRow>,
     onSelect: (SidebarItem) -> Unit,
     onToggleTag: (String) -> Unit,
+    sync: SyncState,
+    onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier.windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = Space.s),
-        contentPadding = PaddingValues(vertical = Space.m),
+    Column(modifier.windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = Space.s)) {
+        SidebarItems(selection, counts, tags, onSelect, onToggleTag, Modifier.weight(1f))
+        HorizontalDivider(color = SealTheme.colors.divider)
+        SyncRow(sync, onOpenAccount)
+    }
+}
+
+@Composable
+private fun SyncRow(sync: SyncState, onClick: () -> Unit) {
+    val colors = SealTheme.colors
+    val label = stringResource(R.string.action_sync_settings)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.s)
+            .heightIn(min = Size.sidebarRow)
+            .clip(RoundedCornerShape(Radius.row))
+            .clickable(onClickLabel = label, onClick = onClick)
+            .padding(horizontal = Space.m, vertical = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            painterResource(sync.statusIcon()), contentDescription = null,
+            tint = if (sync.problem != null) colors.destructive else colors.secondaryText, modifier = Modifier.size(Size.icon),
+        )
+        Spacer(Modifier.width(Space.m))
+        Column(Modifier.weight(1f)) {
+            Text(
+                sync.account?.username ?: stringResource(R.string.account_title),
+                style = SealTheme.type.sidebarRow, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(sync.statusText(), style = SealTheme.type.count, color = colors.tertiaryText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun SidebarItems(
+    selection: SidebarItem,
+    counts: SidebarCounts?,
+    tags: List<TagRow>,
+    onSelect: (SidebarItem) -> Unit,
+    onToggleTag: (String) -> Unit,
+    modifier: Modifier,
+) {
+    LazyColumn(modifier, contentPadding = PaddingValues(vertical = Space.m)) {
         items(SidebarItem.smart, key = { it.toString() }) { item ->
             SidebarRow(
                 title = stringResource(item.title()),

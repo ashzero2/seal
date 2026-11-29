@@ -1,8 +1,14 @@
 package app.seal.android
 
 import android.content.Context
+import android.os.Build
 import app.seal.android.data.NotesRepository
 import app.seal.android.data.StoreNotesRepository
+import app.seal.android.data.account.KeystoreCredentialStore
+import app.seal.android.data.sync.CoreSyncService
+import app.seal.android.data.sync.SyncManager
+import app.seal.android.data.sync.SyncService
+import app.seal.android.data.sync.WorkManagerBackgroundSync
 import app.seal.core.SealStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,5 +26,16 @@ class AppContainer(context: Context) {
         SealStore(File(context.filesDir, "seal.db").path)
     }
 
-    val notes: NotesRepository = StoreNotesRepository(store, Dispatchers.IO)
+    private val library = StoreNotesRepository(store, Dispatchers.IO)
+    val notes: NotesRepository = library
+
+    val syncService: SyncService = CoreSyncService(store, "${Build.MANUFACTURER} ${Build.MODEL}", Dispatchers.IO)
+
+    val sync = SyncManager(
+        service = syncService,
+        credentials = KeystoreCredentialStore(context),
+        library = library,
+        background = WorkManagerBackgroundSync(context),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)),
+    )
 }

@@ -39,6 +39,7 @@ object SealCore {
     external fun storeEmptyTrash(handle: Long)
     external fun storeTagTree(handle: Long): String
     external fun storeCounts(handle: Long): String
+    external fun storePendingCount(handle: Long): Int
     external fun storeIdentity(handle: Long): String
     external fun storeNeedsAccountChoice(handle: Long, server: String, account: String): Boolean
     external fun storeBind(handle: Long, server: String, account: String, name: String)

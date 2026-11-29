@@ -96,6 +96,9 @@ class SealStore(path: String) : AutoCloseable {
         )
     }
 
+    /** Notes with changes the server hasn't received yet, deletions included. */
+    fun pendingChangeCount(): Int = SealCore.storePendingCount(live())
+
     /** The server account this library syncs with. */
     fun identity(): SyncIdentity {
         val o = JSONObject(SealCore.storeIdentity(live()))

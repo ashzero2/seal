@@ -52,6 +52,63 @@
     <string name="conflicted_copy_saved">This note changed elsewhere while you typed. Your text was saved as a conflicted copy.</string>
     <string name="note_missing">This note no longer exists.</string>
 
+    <string name="account_title">Sync</string>
+    <string name="action_sync_settings">Sync settings</string>
+    <string name="sign_in">Sign In</string>
+    <string name="create_account">Create Account</string>
+    <string name="sign_in_intro">Your notes stay on this phone. Syncing copies them to a Seal server you run.</string>
+    <string name="field_server">Server</string>
+    <string name="field_server_hint">notes.example.com</string>
+    <string name="field_username">Username</string>
+    <string name="field_password">Password</string>
+    <string name="action_show_password">Show password</string>
+    <string name="action_hide_password">Hide password</string>
+    <string name="error_invalid_address">Enter the server address, for example notes.example.com.</string>
+    <string name="error_public_unencrypted">That server doesn’t use HTTPS. Seal only sends your password without encryption to this device or a private network.</string>
+    <string name="error_missing_fields">Enter your username and password.</string>
+    <string name="error_wrong_credentials">Wrong username or password.</string>
+    <string name="error_rate_limited">Too many failed attempts. Try again in a few minutes.</string>
+    <string name="error_registration_closed">This server isn’t accepting new accounts. Ask its owner to create one, then sign in.</string>
+    <string name="error_username_taken">That username is taken. Sign in instead, or pick another.</string>
+    <string name="error_unreachable">Can’t reach that server. Check the address and your connection.</string>
+    <string name="unencrypted_title">Use an unencrypted connection?</string>
+    <string name="unencrypted_detail">%1$s doesn’t use HTTPS, so your password and notes cross the network unencrypted. Only continue on a network you trust.</string>
+    <string name="action_continue">Continue</string>
+    <string name="choice_title">This phone has notes from %1$s</string>
+    <string name="choice_another_account">another account</string>
+    <string name="choice_detail">You signed in as %1$s. What should happen to the notes on this phone?</string>
+    <string name="choice_upload">Upload them to %1$s</string>
+    <string name="choice_upload_detail">Keeps everything. The notes on this phone join %1$s’s notes on the server.</string>
+    <string name="choice_fresh">Start fresh with %1$s’s notes</string>
+    <string name="choice_fresh_detail">Removes the notes from this phone. They stay on the server under %1$s.</string>
+    <plurals name="choice_fresh_loses">
+        <item quantity="one">Removes the notes from this phone. %d change that never reached the server will be lost.</item>
+        <item quantity="other">Removes the notes from this phone. %d changes that never reached the server will be lost.</item>
+    </plurals>
+    <string name="signed_in_as">Signed in as %1$s</string>
+    <string name="action_sync_now">Sync Now</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="sign_out_confirm_title">Sign out?</string>
+    <string name="sign_out_confirm_detail">Your notes stay on this phone. Syncing stops until you sign in again.</string>
+
+    <string name="status_signed_out">Not syncing</string>
+    <string name="status_syncing">Syncing…</string>
+    <string name="status_last_synced">Last synced: %1$s</string>
+    <string name="status_never_synced">Not synced yet</string>
+    <string name="status_offline">Offline. Will retry.</string>
+    <string name="status_signed_out_by_server">Signed out. Sign in again to keep syncing.</string>
+    <string name="status_account_changed">These notes belong to another account. Sign in again to choose what to do.</string>
+    <string name="status_server_error">Sync failed: %1$s</string>
+    <plurals name="notice_conflicts">
+        <item quantity="one">Two devices edited the same text. Your version was saved as a conflicted copy.</item>
+        <item quantity="other">%d notes were edited on two devices at once. Your versions were saved as conflicted copies.</item>
+    </plurals>
+    <plurals name="notice_refused">
+        <item quantity="one">A note can’t sync: %2$s</item>
+        <item quantity="other">%1$d notes can’t sync: %2$s</item>
+    </plurals>
+    <string name="action_show">Show</string>
+
     <string name="date_just_now">Just now</string>
     <plurals name="date_minutes_ago">
         <item quantity="one">%d minute ago</item>

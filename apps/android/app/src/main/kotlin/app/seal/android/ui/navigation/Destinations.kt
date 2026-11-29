@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object NotesDestination : NavKey
 
+@Serializable
+data object AccountDestination : NavKey
+
 /** [isNew]: just created here, so leaving it empty discards it. */
 @Serializable
 data class EditorDestination(val noteId: String, val isNew: Boolean = false) : NavKey

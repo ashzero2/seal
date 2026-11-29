@@ -53,7 +53,17 @@ class EditorViewModel(
             stored = note.body.orEmpty()
             initial = stored
             mutable.update { it.copy(initialText = stored, pinned = note.pinned, trashed = note.trashed) }
+            repository.changes.collect { refreshFromLibrary() }
         }
+    }
+
+    /** A sync changed the open note: take it in place, unless typing is pending (the next save merges it). */
+    private suspend fun refreshFromLibrary() = saving.withLock {
+        if (pendingSave?.isActive == true || typed != null && typed != stored) return@withLock
+        val note = repository.note(noteId) ?: return@withLock
+        mutable.update { it.copy(pinned = note.pinned, trashed = note.trashed) }
+        val body = note.body ?: return@withLock
+        if (body != stored) adopt(body)
     }
 
     fun textChanged(text: String) {

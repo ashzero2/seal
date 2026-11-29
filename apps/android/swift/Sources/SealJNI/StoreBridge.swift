@@ -180,6 +180,12 @@ public func storeTagTree(_ env: Env, _ this: jobject?, _ handle: jlong) -> jstri
     run(env, nil) { try json(env, try store(handle).tagTree().map(TagRecord.init)) }
 }
 
+/// Notes with changes the server hasn't received yet, deletions included.
+@_cdecl("Java_app_seal_core_SealCore_storePendingCount")
+public func storePendingCount(_ env: Env, _ this: jobject?, _ handle: jlong) -> jint {
+    run(env, 0) { jint(try store(handle).pendingPushes().count) }
+}
+
 @_cdecl("Java_app_seal_core_SealCore_storeCounts")
 public func storeCounts(_ env: Env, _ this: jobject?, _ handle: jlong) -> jstring? {
     run(env, nil) { try json(env, CountsRecord(try store(handle).counts())) }

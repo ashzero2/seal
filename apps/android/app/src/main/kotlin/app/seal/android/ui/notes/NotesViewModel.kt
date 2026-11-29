@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import app.seal.android.data.NoteQuery
 import app.seal.android.data.NotesRepository
 import app.seal.android.data.SidebarData
+import app.seal.android.data.sync.SyncController
+import app.seal.android.data.sync.SyncNotice
+import app.seal.android.data.sync.SyncState
 import app.seal.core.NoteRow
 import app.seal.core.NoteSort
 import app.seal.core.SidebarCounts
@@ -30,10 +33,12 @@ data class NotesUiState(
     val notes: List<NoteRow>? = null,
     val counts: SidebarCounts? = null,
     val tags: List<TagRow> = emptyList(),
+    val sync: SyncState = SyncState(),
+    val notice: SyncNotice? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-class NotesViewModel(private val repository: NotesRepository) : ViewModel() {
+class NotesViewModel(private val repository: NotesRepository, private val sync: SyncController) : ViewModel() {
     private val selection = MutableStateFlow<SidebarItem>(SidebarItem.All)
     private val searching = MutableStateFlow(false)
     private val search = MutableStateFlow("")
@@ -53,9 +58,23 @@ class NotesViewModel(private val repository: NotesRepository) : ViewModel() {
         NotesUiState(selection = item, searching = isSearching, search = text, sort = order)
     }
 
-    val state: StateFlow<NotesUiState> = combine(filters, notes, sidebar, expanded) { base, list, data, open ->
-        base.copy(notes = list, counts = data.counts, tags = flatten(data, open))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotesUiState())
+    val state: StateFlow<NotesUiState> =
+        combine(filters, notes, sidebar, expanded, combine(sync.state, sync.notices, ::Pair)) { base, list, data, open, status ->
+            base.copy(
+                notes = list, counts = data.counts, tags = flatten(data, open),
+                sync = status.first, notice = status.second.firstOrNull(),
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotesUiState(sync = sync.state.value))
+
+    fun refresh() = sync.syncNow()
+
+    fun dismiss(notice: SyncNotice) = sync.dismiss(notice)
+
+    fun showConflictedCopies() {
+        select(SidebarItem.All)
+        searching.value = true
+        search.value = CONFLICTED_COPY_TITLE
+    }
 
     fun select(item: SidebarItem) {
         selection.value = item
@@ -117,6 +136,8 @@ class NotesViewModel(private val repository: NotesRepository) : ViewModel() {
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 150L
+        // The shared store writes this title in English (SealStore conflictedCopy), so it isn't localized.
+        private const val CONFLICTED_COPY_TITLE = "Conflicted copy"
         private const val STOP_TIMEOUT_MS = 5_000L
 
         /** A path with spaces needs Bear's closing `#` to stay one tag. */

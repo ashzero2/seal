@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
@@ -24,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -47,10 +50,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.seal.android.R
+import app.seal.android.data.sync.SyncNotice
 import app.seal.android.ui.common.rememberNow
 import app.seal.android.ui.theme.SealTheme
 import app.seal.android.ui.theme.Size
@@ -60,7 +65,7 @@ import app.seal.core.NoteSort
 import kotlinx.coroutines.launch
 
 @Composable
-fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolean) -> Unit) {
+fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolean) -> Unit, onOpenAccount: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val snackbars = remember { SnackbarHostState() }
@@ -71,6 +76,17 @@ fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolea
 
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(state.searching && !drawer.isOpen) { viewModel.closeSearch() }
+
+    val notice = state.notice
+    val noticeText = notice?.let { noticeText(it) }
+    val show = stringResource(R.string.action_show)
+    LaunchedEffect(notice) {
+        if (notice == null || noticeText == null) return@LaunchedEffect
+        val action = if (notice is SyncNotice.ConflictedCopies) show else null
+        val result = snackbars.showSnackbar(noticeText, action, withDismissAction = true, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) viewModel.showConflictedCopies()
+        viewModel.dismiss(notice)
+    }
 
     fun trash(id: String) {
         viewModel.trash(id)
@@ -97,6 +113,11 @@ fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolea
                         scope.launch { drawer.close() }
                     },
                     onToggleTag = viewModel::toggleTag,
+                    sync = state.sync,
+                    onOpenAccount = {
+                        scope.launch { drawer.close() }
+                        onOpenAccount()
+                    },
                 )
             }
         },
@@ -111,6 +132,7 @@ fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolea
             onSort = viewModel::setSort,
             onEmptyTrash = { confirm = Confirm.EmptyTrash },
             onNewNote = { viewModel.newNote { onOpenNote(it, true) } },
+            onRefresh = viewModel::refresh,
             actionsFor = { note ->
                 if (state.selection == SidebarItem.Trash) {
                     NoteRowActions(
@@ -161,6 +183,7 @@ fun NotesScreen(
     onSort: (NoteSort) -> Unit,
     onEmptyTrash: () -> Unit,
     onNewNote: () -> Unit,
+    onRefresh: () -> Unit,
     actionsFor: (NoteRow) -> NoteRowActions,
 ) {
     val colors = SealTheme.colors
@@ -206,14 +229,27 @@ fun NotesScreen(
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         val notes = state.notes
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        val content: @Composable () -> Unit = {
             when {
                 notes == null -> Unit
-                notes.isEmpty() -> EmptyNotes(state)
+                // Scrollable so a pull on an empty list still refreshes.
+                notes.isEmpty() -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { EmptyNotes(state) }
                 else -> NoteList(notes, actionsFor)
             }
         }
+        val modifier = Modifier.padding(padding).fillMaxSize()
+        if (state.sync.account != null) {
+            PullToRefreshBox(isRefreshing = state.sync.syncing, onRefresh = onRefresh, modifier = modifier) { content() }
+        } else {
+            Box(modifier) { content() }
+        }
     }
+}
+
+@Composable
+private fun noticeText(notice: SyncNotice): String = when (notice) {
+    is SyncNotice.ConflictedCopies -> pluralStringResource(R.plurals.notice_conflicts, notice.count, notice.count)
+    is SyncNotice.Refused -> pluralStringResource(R.plurals.notice_refused, notice.count, notice.count, notice.reason)
 }
 
 @Composable
