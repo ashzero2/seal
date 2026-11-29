@@ -66,7 +66,8 @@ coverage.txt
 *.db-wal
 *.sqlite
 *.sqlite3
-data/
+/data/
+/server/data/
 
 # --- Python tooling ---
 __pycache__/
