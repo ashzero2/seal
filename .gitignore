@@ -1,5 +1,6 @@
 # --- Project ---
-docs/
+docs/*
+!docs/adr/
 
 # --- macOS ---
 .DS_Store

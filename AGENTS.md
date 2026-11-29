@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, Android app (Expo), Go sync server.
+Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Android app, Go sync server.
 
 ## Architecture (binding decisions)
 - `spec/` is the source of truth. `RULES.md` defines tags, title, preview, todo, fences, merge and
@@ -20,6 +20,12 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, Android app
 - Editor text is plain markdown in storage. Styling happens per paragraph in `MarkdownStyler`;
   syntax is hidden by zero-width kerning and redrawn by `DecorationLayoutFragment`. Never mutate
   text to style it.
+- Sync state is bound to one server account (`user_id`); a library bound elsewhere never syncs
+  until the user picks upload or start fresh at sign-in. Note flags merge per field against their base.
+- Android (`apps/android/`, ADR-004): Kotlin + Compose shell, `EditText` editor whose style spans live
+  in a mirror shown via a `TransformationMethod` (never in the Editable), hidden syntax squashed with
+  `textScaleX = 0` (no `ReplacementSpan`). The Swift core is shared with Android; until Spike 1 lands,
+  the Kotlin parser in `apps/android/editor` is a stand-in.
 - Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
   thin; SQL lives in `internal/store`.
 - New decisions that change any of the above get an ADR in `docs/adr/ADR-NNN-title.md`
@@ -54,5 +60,5 @@ cd server && gofmt -l . && go vet ./... && go test -race ./...
 - Read the relevant `spec/RULES.md` section and target before editing.
 - Keep commits focused: conventional subject (`feat(editor): …`, `fix(server): …`), body of two
   lines or fewer, no co-author trailers. Commit only when asked.
-- `docs/` is local-only (gitignored); do not commit it. `.cide_bin` is not ours.
+- `docs/` is local-only (gitignored) except `docs/adr/`, which is committed. `.cide_bin` is not ours.
 - Never commit secrets, `.env`, databases, or `.build/`.

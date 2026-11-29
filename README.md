@@ -2,7 +2,8 @@
 
 Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on macOS and Android, with your own sync server.
 
-> Status: **Phase 0 — Foundations.** Nothing is runnable yet. See [docs/PLAN.md](docs/PLAN.md).
+> Status: the macOS app and the sync server work; the Android app is at the editor-spike stage.
+> Decisions are recorded in [docs/adr/](docs/adr/).
 
 ## Layout
 
@@ -13,7 +14,7 @@ Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on
 | `spec/fixtures/` | Shared test fixtures every client implementation must pass |
 | `server/` | Go sync server (Phase 3) |
 | `apps/macos/` | SwiftUI + AppKit app (Phases 1–2) |
-| `apps/mobile/` | Expo app, Android first (Phase 4) |
+| `apps/android/` | Native Android app, Kotlin + Compose (Phase 4; editor spike so far) |
 | `scripts/` | Repo tooling (fixture validation, etc.) |
 
 ## Server (Phase 3)
