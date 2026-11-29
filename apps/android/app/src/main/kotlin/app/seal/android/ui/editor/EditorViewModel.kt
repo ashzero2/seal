@@ -6,6 +6,7 @@ import app.seal.android.data.NotesRepository
 import app.seal.core.EditOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class EditorUiState(
     /** The text to load into the editor once; afterwards the editor owns the live text. */
@@ -75,7 +77,8 @@ class EditorViewModel(
         pendingSave?.cancel()
         pendingSave = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
-            save()
+            // A save cancelled mid-commit has written but not advanced its base; the next save would then conflict.
+            withContext(NonCancellable) { save() }
         }
     }
 

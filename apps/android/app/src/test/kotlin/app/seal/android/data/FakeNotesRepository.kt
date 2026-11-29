@@ -5,6 +5,7 @@ import app.seal.core.NoteFilter
 import app.seal.core.NoteRow
 import app.seal.core.SidebarCounts
 import app.seal.core.TagNode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,9 @@ class FakeNotesRepository : NotesRepository {
     var tags: List<TagNode> = emptyList()
     /** When set, the next commitEdit returns it instead of saving. */
     var nextOutcome: EditOutcome? = null
+
+    /** Time a commit takes to come back after it has written, like the real store's trip off the main thread. */
+    var commitReturnDelayMs = 0L
     private var ids = 0
 
     fun add(id: String, body: String = "", title: String = id, pinned: Boolean = false, trashed: Boolean = false) {
@@ -54,6 +58,7 @@ class FakeNotesRepository : NotesRepository {
         val note = notes[id] ?: return EditOutcome.Missing
         notes[id] = note.copy(body = text)
         version.update { it + 1 }
+        if (commitReturnDelayMs > 0) delay(commitReturnDelayMs)
         return EditOutcome.Saved
     }
 

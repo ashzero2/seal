@@ -94,6 +94,19 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun typingDuringASaveNeverMakesAFalseConflict() = runTest(dispatcher) {
+        repository.add("n", body = "a")
+        val vm = editor("n")
+        repository.commitReturnDelayMs = 100
+        vm.textChanged("ab")
+        advanceTimeBy(450)
+        vm.textChanged("abc")
+        advanceUntilIdle()
+        assertEquals(listOf(Triple("n", "a", "ab"), Triple("n", "ab", "abc")), repository.commits)
+        assertFalse(vm.state.value.conflictSaved)
+    }
+
+    @Test
     fun aSyncConflictOnTheOpenNoteSaysWhereTheTextWent() = runTest(dispatcher) {
         repository.add("n", body = "ship friday")
         val vm = editor("n")
