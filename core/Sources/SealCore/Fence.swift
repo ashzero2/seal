@@ -24,4 +24,22 @@ public struct Fence: Equatable, Sendable {
 
     public static func opening(_ line: String) -> Fence? { opening(line.unicodeScalars) }
     public func isClosed(by line: String) -> Bool { isClosed(by: line.unicodeScalars) }
+
+    /// Every line's role in `text`, lines split on "\n" (a "\r" before it stays with its line).
+    public static func lineRoles(in text: String) -> [FenceLine] {
+        var roles: [FenceLine] = []
+        var open: Fence?
+        for line in text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false) {
+            if let f = open {
+                roles.append(f.isClosed(by: line) ? .close : .code)
+                if roles.last == .close { open = nil }
+            } else if let f = opening(line) {
+                roles.append(.open)
+                open = f
+            } else {
+                roles.append(.none)
+            }
+        }
+        return roles
+    }
 }

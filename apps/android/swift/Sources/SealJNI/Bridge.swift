@@ -3,8 +3,8 @@ import Foundation
 import SealCore
 import SealStore
 
-// Hand-written JNI for Spike 1 (generated bindings come later). Strings cross as UTF-16: JNI's
-// "modified UTF-8" functions encode emoji as surrogate pairs, which Swift would reject.
+// Hand-written JNI for app.seal.core.SealCore (generated bindings come later). Strings cross as
+// UTF-16: JNI's "modified UTF-8" functions encode emoji as surrogate pairs, which Swift would reject.
 
 public typealias Env = UnsafeMutablePointer<JNIEnv?>
 
@@ -21,24 +21,49 @@ private func javaString(_ env: Env, _ s: String) -> jstring? {
     return units.withUnsafeBufferPointer { env.pointee?.pointee.NewString(env, $0.baseAddress, jsize($0.count)) }
 }
 
-@_cdecl("Java_app_seal_spike_SealCore_title")
+private func javaInts(_ env: Env, _ values: [Int32]) -> jintArray? {
+    guard let jni = env.pointee?.pointee, let array = jni.NewIntArray(env, jsize(values.count)) else { return nil }
+    values.withUnsafeBufferPointer { jni.SetIntArrayRegion(env, array, 0, jsize($0.count), $0.baseAddress) }
+    return array
+}
+
+@_cdecl("Java_app_seal_core_SealCore_title")
 public func title(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
     javaString(env, TextRules.title(of: swiftString(env, body)))
 }
 
-@_cdecl("Java_app_seal_spike_SealCore_preview")
+@_cdecl("Java_app_seal_core_SealCore_preview")
 public func preview(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
     javaString(env, TextRules.preview(of: swiftString(env, body)))
 }
 
 /// Newline-separated, in order of first appearance.
-@_cdecl("Java_app_seal_spike_SealCore_tags")
+@_cdecl("Java_app_seal_core_SealCore_tags")
 public func tags(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
     javaString(env, TextRules.tags(in: swiftString(env, body)).joined(separator: "\n"))
 }
 
+/// One `FenceLine` raw value per line of `text`.
+@_cdecl("Java_app_seal_core_SealCore_fenceRoles")
+public func fenceRoles(_ env: Env, _ this: jobject?, _ text: jstring?) -> jintArray? {
+    javaInts(env, Fence.lineRoles(in: swiftString(env, text)).map { Int32($0.rawValue) })
+}
+
+/// `revealStart` < 0 means no reveal. Encoded as described in LineSyntaxCode.
+@_cdecl("Java_app_seal_core_SealCore_lineSyntax")
+public func lineSyntax(
+    _ env: Env, _ this: jobject?, _ line: jstring?, _ fence: jint, _ isTitle: jboolean, _ revealStart: jint,
+    _ revealEnd: jint
+) -> jintArray? {
+    let reveal = revealStart < 0 ? nil : Int(revealStart)..<Int(max(revealStart, revealEnd))
+    let syntax = MarkdownSyntax.parse(
+        swiftString(env, line), fence: FenceLine(rawValue: Int(fence)) ?? .none, isTitle: isTitle != 0,
+        reveal: reveal)
+    return javaInts(env, LineSyntaxCode.encode(syntax))
+}
+
 /// Opens (or creates) a store at `path`, adds notes, searches; returns a one-line report.
-@_cdecl("Java_app_seal_spike_SealCore_storeCheck")
+@_cdecl("Java_app_seal_core_SealCore_storeCheck")
 public func storeCheck(_ env: Env, _ this: jobject?, _ path: jstring?) -> jstring? {
     let report: String
     do {

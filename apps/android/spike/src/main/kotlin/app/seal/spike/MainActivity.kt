@@ -33,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.seal.core.SealCore
 import app.seal.editor.SealEditText
 import kotlinx.coroutines.delay
 

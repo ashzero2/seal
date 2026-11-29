@@ -1,4 +1,5 @@
 import AppKit
+import SealCore
 
 /// Paints code blocks, quote bars, tag capsules, bullets and checkboxes over plain markdown text.
 /// The syntax they replace is zero-width (see `MarkdownStyler`), so this fragment paints over it.

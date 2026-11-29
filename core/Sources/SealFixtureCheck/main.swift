@@ -182,5 +182,89 @@ do {
     }
 }
 
+// MARK: Line syntax: the contract between the shared parser and each platform's editor
+
+do {
+    func parse(
+        _ s: String, fence: FenceLine = .none, title: Bool = false, reveal: Range<Int>? = nil,
+        table: LineSyntax.TableRowKind? = nil
+    ) -> LineSyntax {
+        MarkdownSyntax.parse(s, fence: fence, isTitle: title, reveal: reveal, tableRow: table)
+    }
+    check(
+        "syntax", "heading hides its marker off the caret", got: parse("## Hi\n").block,
+        want: .heading(level: 2, hashes: 0..<2, marker: 0..<3, revealed: false))
+    check(
+        "syntax", "heading reveals at the caret", got: parse("## Hi", reveal: 4..<4).block,
+        want: .heading(level: 2, hashes: 0..<2, marker: 0..<3, revealed: true))
+    check("syntax", "first line without a marker is the title", got: parse("Plan", title: true).block, want: .title)
+    check("syntax", "the title line is never a rule", got: parse("---", title: true).block, want: .title)
+    check("syntax", "empty line", got: parse("\n"), want: LineSyntax(block: .paragraph))
+    check(
+        "syntax", "fence line", got: parse("```swift", fence: .open).block,
+        want: .code(position: .first, isFence: true, revealed: false))
+    check("syntax", "code line has no inline syntax", got: parse("**x** #t", fence: .code).inlines, want: [])
+
+    let task = parse("  - [x] done #t")
+    check(
+        "syntax", "checked task item", got: task.block,
+        want: .listItem(
+            LineSyntax.ListItem(
+                marker: .task(checked: true), level: 1, indent: 0..<2, markerRange: 2..<3, afterMarker: 3..<4,
+                box: 4..<8, contentStart: 8)))
+    check(
+        "syntax", "task text keeps its tag", got: task.inlines,
+        want: [.tag(13..<15, closingHash: false, revealed: false)])
+    check(
+        "syntax", "ordered marker", got: parse("12. x").block,
+        want: .listItem(
+            LineSyntax.ListItem(
+                marker: .ordered, level: 0, indent: 0..<0, markerRange: 0..<3, afterMarker: 3..<4, box: nil,
+                contentStart: 4)))
+    check(
+        "syntax", "a box needs space after it", got: parse("- [ ]x").block,
+        want: .listItem(
+            LineSyntax.ListItem(
+                marker: .bullet, level: 0, indent: 0..<0, markerRange: 0..<1, afterMarker: 1..<2, box: nil,
+                contentStart: 2)))
+    check(
+        "syntax", "quote depth and prefix", got: parse("> > q").block,
+        want: .quote(depth: 2, prefix: 0..<4, revealed: false))
+
+    check(
+        "syntax", "emphasis, revealed only where the caret touches", got: parse("**a** *b*", reveal: 9..<9).inlines,
+        want: [
+            .emphasis(open: 0..<2, close: 3..<5, strong: true, revealed: false),
+            .emphasis(open: 6..<7, close: 8..<9, strong: false, revealed: true),
+        ])
+    check(
+        "syntax", "code spans mask emphasis and tags", got: parse("`*a* #t` x").inlines,
+        want: [.code(0..<8, markerLength: 1, revealed: false)])
+    check(
+        "syntax", "link destinations mask emphasis", got: parse("[a](https://x.io/a_b_c)").inlines,
+        want: [.link(0..<23, label: 1..<2, url: "https://x.io/a_b_c", revealed: false)])
+    check(
+        "syntax", "multi-word tag with closing hash", got: parse("see #big idea# now").inlines,
+        want: [.tag(4..<14, closingHash: true, revealed: false)])
+    check(
+        "syntax", "UTF-16 offsets after an emoji", got: parse("🦭 #seal").inlines,
+        want: [.tag(3..<8, closingHash: false, revealed: false)])
+    check(
+        "syntax", "escape", got: parse(#"\*no\*"#).inlines,
+        want: [.escape(at: 0, revealed: false), .escape(at: 4, revealed: false)])
+    check(
+        "syntax", "table row pipes skip code spans", got: parse("| a | `x|y` |", table: .body).block,
+        want: .tableRow(
+            kind: .body, pipes: [.leading(at: 0), .separator(at: 4, cellStart: 1), .closing(at: 12)],
+            revealed: false))
+    check(
+        "syntax", "delimiter row", got: parse("|---|---|", table: .delimiter),
+        want: LineSyntax(block: .tableRow(kind: .delimiter, pipes: [], revealed: false)))
+    check(
+        "syntax", "fence roles per line, CRLF kept on its line",
+        got: Fence.lineRoles(in: "a\r\n```\r\n~~~\r\n```\r\nb\n~~~~\nunclosed"),
+        want: [.none, .open, .code, .close, .none, .open, .code])
+}
+
 print("\(total - failures)/\(total) fixture checks passed")
 exit(failures == 0 ? 0 : 1)

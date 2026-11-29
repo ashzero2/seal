@@ -11,22 +11,23 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
   opaque text; title, tags and preview are derived on each client.
 - Swift targets, dependencies only point down this list. The first three are the shared core
   (`core/Package.swift`, also built for Android); the rest are the macOS app (`apps/macos/Package.swift`):
-  - `SealCore`: pure Foundation text rules (`TextRules`, `TextFormat`, `TextMerge`, `Fence`). No AppKit, no I/O.
+  - `SealCore`: pure Foundation text rules (`TextRules`, `TextFormat`, `TextMerge`, `Fence`) and
+    `MarkdownSyntax`, which parses a line into `LineSyntax` for every editor. No AppKit, no I/O.
   - `SealStore`: GRDB + FTS5 persistence and every merge/apply decision. Depends on `SealCore` only.
   - `SealSync`: HTTP client and sync engine; moves data, decides nothing. Depends on `SealStore`.
   - `SealEditor`: AppKit/TextKit 2 editor. Depends on `SealCore` only; knows nothing about notes or storage.
   - `SealApp`: SwiftUI + AppKit shell. `AppModel` is the single owner of app state; views read it.
 - The window is AppKit (`MainWindow.swift`, `NSSplitViewController` hosting SwiftUI columns).
   Do not reintroduce `NavigationSplitView`.
-- Editor text is plain markdown in storage. Styling happens per paragraph in `MarkdownStyler`;
-  syntax is hidden by zero-width kerning and redrawn by `DecorationLayoutFragment`. Never mutate
-  text to style it.
+- Editor text is plain markdown in storage. What is syntax is decided once, per line, by
+  `MarkdownSyntax` in `SealCore`; editors only draw it. On the Mac `MarkdownStyler` hides syntax with
+  zero-width kerning and `DecorationLayoutFragment` redraws it. Never mutate text to style it.
 - Sync state is bound to one server account (`user_id`); a library bound elsewhere never syncs
   until the user picks upload or start fresh at sign-in. Note flags merge per field against their base.
 - Android (`apps/android/`, ADR-004): Kotlin + Compose shell, `EditText` editor whose style spans live
   in a mirror shown via a `TransformationMethod` (never in the Editable), hidden syntax squashed with
-  `textScaleX = 0` (no `ReplacementSpan`). The Swift core is shared with Android; until Spike 1 lands,
-  the Kotlin parser in `apps/android/editor` is a stand-in.
+  `textScaleX = 0` (no `ReplacementSpan`). Kotlin calls the shared Swift core through JNI
+  (`apps/android/swift`, `app.seal.core.SealCore`); `LineSyntaxDecoder` draws its `LineSyntax`.
 - Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
   thin; SQL lives in `internal/store`.
 - New decisions that change any of the above get an ADR in `docs/adr/ADR-NNN-title.md`

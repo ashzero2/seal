@@ -17,11 +17,6 @@ extension NSAttributedString.Key {
     static let sealMark = NSAttributedString.Key("seal.mark")
 }
 
-/// A line's role in a fenced code block, as decided by the shared fence rule (`SealCore.Fence`).
-public enum FenceLine: Int, Hashable, Sendable {
-    case none, open, code, close
-}
-
 enum CodeBlockPosition: Int {
     case first = 1
     case middle = 2

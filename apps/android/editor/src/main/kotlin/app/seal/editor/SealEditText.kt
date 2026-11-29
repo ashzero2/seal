@@ -27,6 +27,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import app.seal.core.SealCore
 import kotlin.math.max
 import kotlin.math.min
 
@@ -159,7 +160,7 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         val t0 = System.nanoTime()
         styles = SpannableStringBuilder(markdown)
         starts = lineStarts(markdown)
-        roles = Fences.roles(markdown, starts)
+        roles = fenceRoles(markdown)
         revealFirst = -1
         revealLast = -1
         restyle(markdown, BooleanArray(starts.size) { true }, nudge = false)
@@ -176,7 +177,7 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         val t0 = System.nanoTime()
         val text = s.toString()
         val newStarts = lineStarts(text)
-        val newRoles = Fences.roles(text, newStarts)
+        val newRoles = fenceRoles(text)
         val dirty = BooleanArray(newStarts.size)
         val a = lineOf(newStarts, editStart.coerceIn(0, text.length))
         val b = lineOf(newStarts, editEnd.coerceIn(0, text.length))
@@ -195,6 +196,10 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         val changed = restyle(text, dirty, nudge = true)
         stats.record(System.nanoTime() - t0, dirty.count { it }, changed)
     }
+
+    // FenceRole's order matches the core's FenceLine raw values.
+    private fun fenceRoles(text: String): Array<FenceRole> =
+        SealCore.fenceRoles(text).map { FenceRole.entries[it] }.toTypedArray()
 
     private fun markReveal(dirty: BooleanArray, lineStarts: IntArray) {
         for (i in revealFirst..revealLast) if (i in dirty.indices) dirty[i] = true
@@ -223,14 +228,14 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
                 val next = if (k + 1 < starts.size) starts[k + 1] else text.length
                 val le = if (k + 1 < starts.size) next - 1 else text.length
                 val line = text.substring(ls, le)
-                val reveal = if (k in selFirst..selLast) {
-                    Reveal((selectionStart - ls).coerceIn(0, line.length), (selectionEnd - ls).coerceIn(0, line.length))
-                } else {
-                    null
-                }
+                val revealed = k in selFirst..selLast
                 val endsQuote = k + 1 >= starts.size || !isQuoteLine(text, starts[k + 1])
-                val style = MarkdownParser.parse(line, roles[k], k == 0, reveal, endsQuote)
-                styler.place(style, ls, line.length, next, wanted)
+                val code = SealCore.lineSyntax(
+                    line, roles[k].ordinal, k == 0,
+                    if (revealed) (selectionStart - ls).coerceIn(0, line.length) else -1,
+                    if (revealed) (selectionEnd - ls).coerceIn(0, line.length) else -1,
+                )
+                styler.place(LineSyntaxDecoder.decode(code, line, k == 0, endsQuote), ls, line.length, next, wanted)
             }
             val from = starts[i]
             val to = if (j + 1 < starts.size) starts[j + 1] else text.length
@@ -408,14 +413,7 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     fun knownTags(): List<String> {
         val text = text?.toString() ?: return emptyList()
-        val seen = LinkedHashMap<String, String>()
-        for (i in starts.indices) {
-            if (roles.getOrNull(i) != FenceRole.NONE) continue
-            val le = if (i + 1 < starts.size) starts[i + 1] - 1 else text.length
-            if (starts[i] > le || le > text.length) continue
-            for (m in Tags.scan(text.substring(starts[i], le))) seen.putIfAbsent(m.path.lowercase(), m.path)
-        }
-        return seen.values.toList()
+        return SealCore.tags(text).split('\n').filter { it.isNotEmpty() }
     }
 
     fun suggestTags(query: String): List<String> =

@@ -1,6 +1,6 @@
 package app.seal.editor
 
-// Platform-neutral styling of one line. Spike stand-in for what the shared Swift core will emit.
+// This editor's styling of one line, decoded from the shared core's LineSyntax by LineSyntaxDecoder.
 
 enum class FenceRole { NONE, OPEN, CODE, CLOSE }
 
@@ -27,8 +27,3 @@ sealed interface Block {
 
 // `prefixEnd` > 0: list syntax that stays hidden even at the caret, so the caret must not enter it.
 class LineStyle(val block: Block, val runs: List<Run>, val prefixEnd: Int)
-
-class Reveal(val start: Int, val end: Int) {
-    // Edges count: a caret right after `**bold**` keeps the markers visible.
-    fun touches(a: Int, b: Int) = start <= b && end >= a
-}
