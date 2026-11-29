@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "seal-android"
-include(":editor", ":spike")
+include(":bridge", ":editor", ":app", ":spike")

@@ -62,6 +62,20 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
     val stats = RestyleStats()
     var onTagQuery: ((String?) -> Unit)? = null
 
+    /** The full text after each edit the user makes; not called for [setMarkdown] or [adoptText]. */
+    var onTextChanged: ((String) -> Unit)? = null
+    private var adopting = false
+
+    var readOnly: Boolean = false
+        set(value) {
+            if (value == field) return
+            field = value
+            isFocusable = !value
+            isFocusableInTouchMode = !value
+            isCursorVisible = !value
+            if (value) clearFocus()
+        }
+
     private val decorRect = RectF()
     private val decorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val metrics = Paint.FontMetrics()
@@ -100,7 +114,7 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
             if (!ready || suppress) return
             inEdit = true
-            if (!mutating && count > 0 && after == 0) {
+            if (!mutating && !adopting && count > 0 && after == 0) {
                 // Deleting into always-hidden list syntax (backspace at an item's start) removes all of it.
                 for (p in styles.getSpans(start, start + count, PrefixSpan::class.java)) {
                     val ps = styles.getSpanStart(p)
@@ -116,7 +130,7 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (!ready || suppress) return
             editStart = if (editStart < 0) start else min(editStart, start)
             editEnd = max(editEnd, start + count)
-            if (!mutating && before == 0 && count == 1 && s[start] == '\n') pendingNewline = start
+            if (!mutating && !adopting && before == 0 && count == 1 && s[start] == '\n') pendingNewline = start
         }
 
         override fun afterTextChanged(s: Editable) {
@@ -125,6 +139,7 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
             restyleAfterEdit(s)
             inEdit = false
             updateTagQuery()
+            if (!adopting) onTextChanged?.invoke(s.toString())
         }
     }
 
@@ -169,6 +184,30 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         setSelection(0)
         suppress = false
         stats.loadMs = (System.nanoTime() - t0) / 1e6
+    }
+
+    /**
+     * Replaces the text with [markdown] (e.g. a merge with a sync) by editing only the part that differs,
+     * so the caret and the keyboard's state outside that part are kept.
+     */
+    fun adoptText(markdown: String) {
+        val e = editableText ?: return
+        val current = e.toString()
+        if (current == markdown) return
+        var prefix = 0
+        val shortest = min(current.length, markdown.length)
+        while (prefix < shortest && current[prefix] == markdown[prefix]) prefix++
+        var suffix = 0
+        while (suffix < shortest - prefix &&
+            current[current.length - 1 - suffix] == markdown[markdown.length - 1 - suffix]
+        ) {
+            suffix++
+        }
+        adopting = true
+        BaseInputConnection.removeComposingSpans(e)
+        e.replace(prefix, current.length - suffix, markdown, prefix, markdown.length - suffix)
+        adopting = false
+        context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
     }
 
     // MARK: Restyling

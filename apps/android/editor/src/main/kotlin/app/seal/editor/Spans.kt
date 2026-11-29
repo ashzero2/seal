@@ -60,15 +60,18 @@ internal data class SizeSpan(val px: Float) : MetricAffectingSpan(), SealSpan {
 internal data class EmphasisSpan(val bold: Boolean, val italic: Boolean) : MetricAffectingSpan(), SealSpan {
     private fun apply(tp: TextPaint) {
         val base = tp.typeface ?: Typeface.DEFAULT
-        tp.typeface = Typeface.create(base, if (bold) 700 else base.weight, italic || base.isItalic)
+        tp.typeface = Typeface.create(base, if (bold) 700 else base.validWeight(), italic || base.isItalic)
     }
     override fun updateMeasureState(tp: TextPaint) = apply(tp)
     override fun updateDrawState(tp: TextPaint) = apply(tp)
 }
 
+// Typeface.create rejects weights outside 1..1000, and some typefaces report 0.
+private fun Typeface.validWeight(): Int = weight.takeIf { it in 1..1000 } ?: 400
+
 internal data class MonoSpan(val px: Float) : MetricAffectingSpan(), SealSpan {
     private fun apply(tp: TextPaint) {
-        tp.typeface = Typeface.create(Typeface.MONOSPACE, tp.typeface?.weight ?: 400, false)
+        tp.typeface = Typeface.create(Typeface.MONOSPACE, tp.typeface?.validWeight() ?: 400, false)
         tp.textSize = px
     }
     override fun updateMeasureState(tp: TextPaint) = apply(tp)

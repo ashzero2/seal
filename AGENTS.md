@@ -28,6 +28,11 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
   in a mirror shown via a `TransformationMethod` (never in the Editable), hidden syntax squashed with
   `textScaleX = 0` (no `ReplacementSpan`). Kotlin calls the shared Swift core through JNI
   (`apps/android/swift`, `app.seal.core.SealCore`); `LineSyntaxDecoder` draws its `LineSyntax`.
+- Android modules (ADR-005): `:bridge` (JNI facade + `libSealJNI.so`) ← `:editor` ← `:app`. In `:app`,
+  `data` holds repositories (all store calls off the main thread; a `changes` flow tells readers to
+  re-query) and `ui/<screen>` holds a stateless screen plus a `ViewModel` with one `StateFlow` UI
+  state. Manual DI in `AppContainer`, Navigation 3, Seal tokens in `ui/theme` (no dynamic colour),
+  Material Symbols as vector drawables, all user-facing text in `strings.xml`.
 - Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
   thin; SQL lives in `internal/store`.
 - New decisions that change any of the above get an ADR in `docs/adr/ADR-NNN-title.md`
@@ -57,7 +62,9 @@ cd apps/macos && SEAL_DRIVE=all swift run SealApp --demo --drive /tmp/out   # ty
 cd server && gofmt -l . && go vet ./... && go test -race ./...
 apps/android/swift/run-on-device.sh "$(apps/android/swift/build.sh core SealFixtureCheck | tail -1)" \
     --push spec/fixtures -- /data/local/tmp/seal/fixtures    # the same fixtures on an Android device
+apps/android/swift/jni.sh && cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug :editor:lintDebug :app:assembleRelease
 ```
+- Android: no lint errors, no Kotlin warnings; check the release (minified) build on a device or emulator.
 - Every bug fix adds a check that fails without the fix. Behaviour defined in `spec/` gets a fixture.
 - UI changes: run `--drive` or `--snapshot` and look at the image before calling it done.
 

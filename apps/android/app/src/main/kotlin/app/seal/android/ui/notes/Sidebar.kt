@@ -1,0 +1,170 @@
+package app.seal.android.ui.notes
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.seal.android.R
+import app.seal.android.ui.theme.Radius
+import app.seal.android.ui.theme.SealTheme
+import app.seal.android.ui.theme.Size
+import app.seal.android.ui.theme.Space
+import app.seal.core.SidebarCounts
+
+@Composable
+fun Sidebar(
+    selection: SidebarItem,
+    counts: SidebarCounts?,
+    tags: List<TagRow>,
+    onSelect: (SidebarItem) -> Unit,
+    onToggleTag: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier.windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = Space.s),
+        contentPadding = PaddingValues(vertical = Space.m),
+    ) {
+        items(SidebarItem.smart, key = { it.toString() }) { item ->
+            SidebarRow(
+                title = stringResource(item.title()),
+                icon = item.icon(),
+                count = counts?.let { item.count(it) },
+                selected = item == selection,
+                onClick = { onSelect(item) },
+            )
+        }
+        if (tags.isNotEmpty()) {
+            item(key = "tags-header") {
+                Text(
+                    stringResource(R.string.sidebar_tags),
+                    style = SealTheme.type.sectionLabel,
+                    color = SealTheme.colors.tertiaryText,
+                    modifier = Modifier.padding(start = Space.m, top = Space.xl, bottom = Space.s),
+                )
+            }
+        }
+        items(tags, key = { "tag:${it.path}" }) { row ->
+            val item = SidebarItem.Tag(row.path, row.name)
+            SidebarRow(
+                title = row.name,
+                icon = R.drawable.ic_sell,
+                count = row.count,
+                selected = item == selection,
+                depth = row.depth,
+                expandable = row.hasChildren,
+                expanded = row.expanded,
+                onToggle = { onToggleTag(row.path) },
+                onClick = { onSelect(item) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SidebarRow(
+    title: String,
+    icon: Int,
+    count: Int?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    depth: Int = 0,
+    expandable: Boolean = false,
+    expanded: Boolean = false,
+    onToggle: () -> Unit = {},
+) {
+    val colors = SealTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(Size.sidebarRow)
+            .clip(RoundedCornerShape(Radius.row))
+            .background(if (selected) colors.selection else colors.sidebar)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(start = Space.m + Size.sidebarIndent * depth, end = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.secondaryText, modifier = Modifier.size(Size.icon))
+        Spacer(Modifier.width(Space.m))
+        Text(
+            title, style = SealTheme.type.sidebarRow, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (count != null && count > 0) {
+            Text(count.toString(), style = SealTheme.type.count, color = colors.tertiaryText, modifier = Modifier.padding(horizontal = Space.s))
+        }
+        if (expandable) {
+            val label = stringResource(if (expanded) R.string.sidebar_collapse else R.string.sidebar_expand, title)
+            Box(
+                Modifier.size(Size.touch).clip(RoundedCornerShape(Radius.row)).clickable(onClickLabel = label, onClick = onToggle),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right), contentDescription = label, tint = colors.tertiaryText,
+                    modifier = Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
+                )
+            }
+        } else {
+            Spacer(Modifier.width(Space.s))
+        }
+    }
+}
+
+
+internal fun SidebarItem.title(): Int = when (this) {
+    SidebarItem.All -> R.string.sidebar_all
+    SidebarItem.Untagged -> R.string.sidebar_untagged
+    SidebarItem.Todo -> R.string.sidebar_todo
+    SidebarItem.Today -> R.string.sidebar_today
+    SidebarItem.Pinned -> R.string.sidebar_pinned
+    SidebarItem.Trash -> R.string.sidebar_trash
+    is SidebarItem.Tag -> R.string.sidebar_tags
+}
+
+internal fun SidebarItem.icon(): Int = when (this) {
+    SidebarItem.All -> R.drawable.ic_notes
+    SidebarItem.Untagged -> R.drawable.ic_label_off
+    SidebarItem.Todo -> R.drawable.ic_check_box
+    SidebarItem.Today -> R.drawable.ic_today
+    SidebarItem.Pinned -> R.drawable.ic_push_pin
+    SidebarItem.Trash -> R.drawable.ic_delete
+    is SidebarItem.Tag -> R.drawable.ic_sell
+}
+
+private fun SidebarItem.count(c: SidebarCounts): Int? = when (this) {
+    SidebarItem.All -> c.all
+    SidebarItem.Untagged -> c.untagged
+    SidebarItem.Todo -> c.todo
+    SidebarItem.Today -> c.today
+    SidebarItem.Pinned -> c.pinned
+    SidebarItem.Trash -> c.trash
+    is SidebarItem.Tag -> null
+}

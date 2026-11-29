@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Seal</string>
+
+    <string name="sidebar_all">Notes</string>
+    <string name="sidebar_untagged">Untagged</string>
+    <string name="sidebar_todo">Todo</string>
+    <string name="sidebar_today">Today</string>
+    <string name="sidebar_pinned">Pinned</string>
+    <string name="sidebar_trash">Trash</string>
+    <string name="sidebar_tags">Tags</string>
+    <string name="sidebar_expand">Expand %1$s</string>
+    <string name="sidebar_collapse">Collapse %1$s</string>
+
+    <string name="action_open_sidebar">Open sidebar</string>
+    <string name="action_search">Search</string>
+    <string name="action_close_search">Close search</string>
+    <string name="action_new_note">New note</string>
+    <string name="action_more">More options</string>
+    <string name="action_back">Back</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_move_to_trash">Move to Trash</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_delete_forever">Delete Forever</string>
+    <string name="action_empty_trash">Empty Trash</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_share">Share</string>
+    <string name="action_sort">Sort</string>
+
+    <string name="sort_modified">Date modified</string>
+    <string name="sort_created">Date created</string>
+    <string name="sort_title">Title</string>
+
+    <string name="search_hint">Search notes</string>
+    <string name="untitled">Untitled</string>
+    <string name="pinned">Pinned</string>
+
+    <string name="empty_all_title">No notes yet</string>
+    <string name="empty_all_detail">Tap the pencil to write your first note.</string>
+    <string name="empty_filter_title">Nothing here</string>
+    <string name="empty_trash_title">Trash is empty</string>
+    <string name="empty_search_title">No results</string>
+    <string name="empty_search_detail">Nothing matches “%1$s”.</string>
+
+    <string name="moved_to_trash">Moved to Trash</string>
+    <string name="empty_trash_confirm_title">Empty Trash?</string>
+    <string name="empty_trash_confirm_detail">Notes in the Trash are deleted for good. This can’t be undone.</string>
+    <string name="delete_forever_confirm_title">Delete this note?</string>
+    <string name="delete_forever_confirm_detail">It’s deleted for good. This can’t be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="conflicted_copy_saved">This note changed elsewhere while you typed. Your text was saved as a conflicted copy.</string>
+    <string name="note_missing">This note no longer exists.</string>
+
+    <string name="date_just_now">Just now</string>
+    <plurals name="date_minutes_ago">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="date_hours_ago">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <string name="date_yesterday">Yesterday</string>
+</resources>

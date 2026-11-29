@@ -1,15 +1,20 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
+// Benchmarks and device checks for the editor and the shared core. Never shipped.
 android {
     namespace = "app.seal.spike"
-    compileSdk = 36
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
     defaultConfig {
         applicationId = "app.seal.spike"
-        minSdk = 29
-        targetSdk = 36
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.0.1"
     }
@@ -24,17 +29,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
-    // libSealJNI.so (the shared Swift core) is staged here by apps/android/swift/jni.sh.
-    sourceSets["main"].jniLibs.srcDir("$rootDir/swift/.build-android/jniLibs")
-    defaultConfig { ndk { abiFilters += "arm64-v8a" } }
-    ndkVersion = "30.0.16248370"  // lets AGP strip libc++_shared.so
-    // Compressed native libs: ICU's 34 MB data table inside libSealJNI.so compresses ~3:1.
+    ndkVersion = libs.versions.ndk.get()
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 
 dependencies {
     implementation(project(":editor"))
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.compose.ui:ui:1.10.5")
-    implementation("androidx.compose.foundation:foundation:1.10.5")
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
 }
