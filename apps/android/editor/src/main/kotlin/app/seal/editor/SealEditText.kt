@@ -21,13 +21,16 @@ import android.text.style.UpdateLayout
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import app.seal.core.FormatCommand
 import app.seal.core.SealCore
+import app.seal.core.TextFormat
 import kotlin.math.max
 import kotlin.math.min
 
@@ -468,6 +471,56 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         e.replace(tagAnchor, c, insert)
         setSelection(tagAnchor + insert.length)
         context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
+    }
+
+    // MARK: Formatting
+
+    /** Applies a format command as an ordinary edit (undo and saving see normal typing); false if it did nothing. */
+    fun applyFormat(command: FormatCommand): Boolean {
+        val e = editableText ?: return false
+        if (readOnly) return false
+        val start = selectionStart.coerceAtLeast(0)
+        val end = selectionEnd.coerceAtLeast(0)
+        val reindent = command == FormatCommand.Indent || command == FormatCommand.Outdent
+        // As on the Mac: inside a code block markers are literal text, so only indenting applies.
+        if (!reindent && (isCode(e, start) || isCode(e, end))) return false
+        val edit = TextFormat.edit(command, e.toString(), start, end) ?: return false
+        BaseInputConnection.removeComposingSpans(e)
+        e.replace(edit.rangeStart, edit.rangeEnd, edit.replacement)
+        setSelection(edit.selectionStart.coerceIn(0, e.length), edit.selectionEnd.coerceIn(0, e.length))
+        context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
+        return true
+    }
+
+    // The Mac's shortcuts, with Ctrl for Cmd and Alt for Option.
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        val shift = event.isShiftPressed
+        val alt = event.isAltPressed
+        val command = when (keyCode) {
+            KeyEvent.KEYCODE_B -> FormatCommand.Bold.takeIf { !shift }
+            KeyEvent.KEYCODE_I -> FormatCommand.Italic.takeIf { !shift }
+            KeyEvent.KEYCODE_K -> FormatCommand.Link.takeIf { !shift }
+            KeyEvent.KEYCODE_H -> FormatCommand.Highlight.takeIf { shift }
+            KeyEvent.KEYCODE_E -> FormatCommand.Code.takeIf { shift }
+            KeyEvent.KEYCODE_X -> FormatCommand.Strikethrough.takeIf { shift }
+            KeyEvent.KEYCODE_9 -> FormatCommand.TodoList.takeIf { shift }
+            KeyEvent.KEYCODE_8 -> FormatCommand.BulletList.takeIf { shift }
+            KeyEvent.KEYCODE_7 -> FormatCommand.NumberedList.takeIf { shift }
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> FormatCommand.Indent.takeIf { !shift }
+            KeyEvent.KEYCODE_LEFT_BRACKET -> FormatCommand.Outdent.takeIf { !shift }
+            KeyEvent.KEYCODE_APOSTROPHE -> FormatCommand.Quote.takeIf { shift }
+            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_3 -> FormatCommand.Heading(keyCode - KeyEvent.KEYCODE_0).takeIf { !shift }
+            KeyEvent.KEYCODE_0 -> FormatCommand.Heading(0).takeIf { !shift }
+            else -> null
+        }
+        val wantsAlt = command is FormatCommand.Heading
+        return command?.takeIf { alt == wantsAlt }?.let { applyFormat(it) } ?: super.onKeyShortcut(keyCode, event)
+    }
+
+    private fun isCode(text: CharSequence, offset: Int): Boolean {
+        var line = 0
+        for (i in 0 until offset.coerceAtMost(text.length)) if (text[i] == '\n') line++
+        return roles.getOrNull(line)?.let { it != FenceRole.NONE } ?: false
     }
 
     // MARK: Paste

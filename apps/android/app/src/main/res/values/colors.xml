@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="seal_list">#FFF7F7F7</color>
+    <color name="seal_list">#FFFAF8F4</color>
+    <color name="seal_accent">#FFB4412C</color>
     <color name="seal_icon_background">#FF1D1D1F</color>
 </resources>

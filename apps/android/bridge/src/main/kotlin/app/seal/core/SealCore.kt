@@ -25,6 +25,9 @@ object SealCore {
     /** LineSyntax, encoded as documented in apps/android/swift/Sources/SealJNI/LineSyntaxCode.swift. */
     external fun lineSyntax(line: String, fence: Int, isTitle: Boolean, revealStart: Int, revealEnd: Int): IntArray
 
+    /** A formatting command's edit, encoded as documented in FormatBridge.swift; null when it does nothing. */
+    external fun format(text: String, command: Int, level: Int, selectionStart: Int, selectionLength: Int): String?
+
     external fun storeCheck(path: String): String
 
     // Store facade (StoreBridge.swift); errors arrive as IllegalStateException. Public because Kotlin

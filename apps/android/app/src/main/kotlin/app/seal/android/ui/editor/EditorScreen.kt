@@ -6,12 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +58,7 @@ import app.seal.android.ui.theme.SealTheme
 import app.seal.android.ui.theme.Space
 import app.seal.editor.SealEditText
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -129,7 +133,7 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
                 EmptyState(stringResource(R.string.note_missing), null)
             }
             initial == null -> Unit
-            else -> Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
+            else -> Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().imePadding()) {
                 // Through Compose: a View-only focus let a hardware key move focus to Back, so Enter closed the note.
                 val focus = remember { FocusRequester() }
                 AndroidView(
@@ -151,7 +155,13 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
                         editor?.post { editor?.showKeyboard() }
                     }
                 }
-                if (suggestions.isNotEmpty()) TagSuggestions(suggestions) { editor?.completeTag(it) }
+                when {
+                    suggestions.isNotEmpty() -> TagSuggestions(suggestions) { editor?.completeTag(it) }
+                    WindowInsets.isImeVisible && !state.trashed -> FormatBar(
+                        onFormat = { editor?.applyFormat(it) },
+                        onHideKeyboard = { editor?.hideKeyboard() },
+                    )
+                }
             }
         }
     }
@@ -191,6 +201,10 @@ private fun EditorMenu(trashed: Boolean, onShare: () -> Unit, onTrash: () -> Uni
             MenuItem(R.string.action_move_to_trash, R.drawable.ic_delete) { open = false; onTrash() }
         }
     }
+}
+
+private fun SealEditText.hideKeyboard() {
+    context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
 }
 
 private fun SealEditText.showKeyboard() {

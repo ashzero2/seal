@@ -2,5 +2,7 @@
 <resources>
     <style name="Theme.Seal" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/seal_list</item>
+        <item name="android:colorAccent">@color/seal_accent</item>
+        <item name="android:colorControlActivated">@color/seal_accent</item>
     </style>
 </resources>

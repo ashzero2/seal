@@ -2,9 +2,11 @@ package app.seal.spike
 
 import android.util.Log
 import app.seal.core.EditOutcome
+import app.seal.core.FormatCommand
 import app.seal.core.NoteFilter
 import app.seal.core.NoteSort
 import app.seal.core.SealStore
+import app.seal.core.TextFormat
 import java.io.File
 
 // Drives the store facade end to end (Kotlin -> JNI -> Swift NoteStore -> SQLite) and logs a verdict.
@@ -77,7 +79,26 @@ object FacadeCheck {
         val closed = SealStore(db.path).also { it.close() }
         expect(runCatching { closed.counts() }.exceptionOrNull() is IllegalStateException, "closed store refuses calls")
 
+        checkFormat()
+
         val ms = (System.nanoTime() - t0) / 1e6
         return "FACADE ${total - failures}/$total passed in %.0f ms".format(ms)
+    }
+
+    // The rules themselves run against spec/fixtures in SealFixtureCheck; these check the wrapper's encoding.
+    private fun checkFormat() {
+        fun apply(text: String, start: Int, end: Int, command: FormatCommand): Pair<String, IntRange>? =
+            TextFormat.edit(command, text, start, end)?.let {
+                text.replaceRange(it.rangeStart, it.rangeEnd, it.replacement) to it.selectionStart..it.selectionEnd
+            }
+
+        expect(apply("hello world", 6, 11, FormatCommand.Bold) == ("hello **world**" to 8..13), "bold wraps the selection")
+        expect(apply("hello world", 11, 6, FormatCommand.Bold) == ("hello **world**" to 8..13), "a reversed selection")
+        val emoji = apply("🦭 seal", 3, 7, FormatCommand.Italic)
+        expect(emoji == ("🦭 *seal*" to 4..8), "UTF-16 offsets after an emoji: $emoji")
+        expect(apply("a\nb", 0, 3, FormatCommand.TodoList)?.first == "- [ ] a\n- [ ] b", "lines across a newline")
+        expect(apply("Plan", 0, 0, FormatCommand.Heading(2))?.first == "## Plan", "heading level crosses")
+        expect(apply("a", 1, 1, FormatCommand.Outdent) == null, "no edit is null")
+        expect(apply("x", 0, 1, FormatCommand.Link) == ("[x](url)" to 4..7), "link selects the url")
     }
 }

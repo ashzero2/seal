@@ -65,6 +65,26 @@
     <string name="conflicted_copy_saved">This note changed elsewhere while you typed. Your text was saved as a conflicted copy.</string>
     <string name="note_missing">This note no longer exists.</string>
 
+    <string name="format_heading">Heading</string>
+    <string name="format_title">Title</string>
+    <string name="format_heading_2">Heading</string>
+    <string name="format_subheading">Subheading</string>
+    <string name="format_body">Body text</string>
+    <string name="format_checklist">Checklist</string>
+    <string name="format_lists">Lists</string>
+    <string name="format_bulleted">Bulleted list</string>
+    <string name="format_numbered">Numbered list</string>
+    <string name="format_quote">Quote</string>
+    <string name="format_bold">Bold</string>
+    <string name="format_italic">Italic</string>
+    <string name="format_highlight">Highlight</string>
+    <string name="format_strikethrough">Strikethrough</string>
+    <string name="format_link">Link</string>
+    <string name="format_code">Code</string>
+    <string name="format_indent">Indent</string>
+    <string name="format_outdent">Outdent</string>
+    <string name="action_hide_keyboard">Hide keyboard</string>
+
     <string name="account_title">Sync</string>
     <string name="action_sync_settings">Sync settings</string>
     <string name="sign_in">Sign In</string>
