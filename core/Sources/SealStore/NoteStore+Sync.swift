@@ -131,6 +131,22 @@ extension NoteStore {
         }
     }
 
+    /// Signing in to `server` as `account`: must the user first choose between uploading this library
+    /// and starting fresh? An empty library, a first sign-in, or the same account (including one bound
+    /// before accounts were recorded) needs no choice.
+    public func needsAccountChoice(server: String, account: String) throws -> Bool {
+        Self.needsAccountChoice(bound: try syncIdentity(), server: server, account: account, hasNotes: try hasNotes())
+    }
+
+    public static func needsAccountChoice(bound: SyncIdentity, server: String, account: String, hasNotes: Bool)
+        -> Bool
+    {
+        guard hasNotes, let boundServer = bound.server else { return false }
+        if boundServer != server { return true }
+        guard let boundAccount = bound.account else { return false }
+        return boundAccount != account
+    }
+
     /// Tombstones count: they are deletions this account's server still has to hear about.
     public func hasNotes() throws -> Bool {
         try dbWriter.read { db in try Note.fetchCount(db) > 0 }

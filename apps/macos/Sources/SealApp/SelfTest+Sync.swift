@@ -66,7 +66,7 @@ extension SelfTest {
 
     static func accountSwitchDecision() {
         step("signing in as another account asks first")
-        let ask = SyncController.mustAskBeforeSwitching
+        let ask: (NoteStore.SyncIdentity, String, String, Bool) -> Bool = NoteStore.needsAccountChoice
         let a = "https://a.example", b = "https://b.example"
         let bound = NoteStore.SyncIdentity(server: a, account: "alice-id", accountName: "alice")
         expect(ask(bound, a, "bob-id", true), "another account on the same server asks")

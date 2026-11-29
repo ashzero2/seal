@@ -146,10 +146,7 @@ final class SyncController {
             let c = Credentials(server: server, username: username, token: session.token, userID: session.userID)
             form.password = ""
             let bound = try store.syncIdentity()
-            let hasNotes = try store.hasNotes()
-            if Self.mustAskBeforeSwitching(
-                bound: bound, server: server.absoluteString, account: session.userID, hasNotes: hasNotes)
-            {
+            if try store.needsAccountChoice(server: server.absoluteString, account: session.userID) {
                 pendingSwitch = PendingSwitch(
                     credentials: c, previousAccount: bound.accountName, unsyncedEdits: try store.pendingPushes().count)
                 return
@@ -161,17 +158,6 @@ final class SyncController {
         } catch {
             formError = "Couldn't save your sign-in: \(error.localizedDescription)"
         }
-    }
-
-    /// A library already synced with another server or account needs the user's choice; an empty one, a
-    /// first sign-in, or the same account (including one saved before accounts were recorded) does not.
-    static func mustAskBeforeSwitching(
-        bound: NoteStore.SyncIdentity, server: String, account: String, hasNotes: Bool
-    ) -> Bool {
-        guard hasNotes, let boundServer = bound.server else { return false }
-        if boundServer != server { return true }
-        guard let boundAccount = bound.account else { return false }
-        return boundAccount != account
     }
 
     /// `keepNotes`: upload this Mac's notes to the new account; otherwise replace them with its notes.
