@@ -22,6 +22,8 @@ JNI bindings.
 - **Shared core in Swift:** `SealCore`, `SealStore` (GRDB, bundled SQLite with FTS5) and the sync
   engine compile for Android and are called from Kotlin. Kotlin owns UI only. The shared targets live
   in the top-level `core/` package, which both apps depend on.
+- **JNI: a narrow, hand-written facade** (`apps/android/swift/Sources/SealJNI`): a few coarse calls,
+  stores held as opaque handles, records as JSON, the per-keystroke line syntax as an int array.
 - **Sync on mobile:** long-poll the changes feed while open (spec change), sync on launch, return and
   after edits, and push pending edits from a WorkManager job when backgrounded.
 - Gate: Spike 1 (Swift core on a device: fixtures, store checks, sync round-trip, APK < 60 MB, cold
@@ -34,6 +36,9 @@ JNI bindings.
 - **Kotlin port of the core**: simplest build, but two implementations of every rule.
 - **Rust core via UniFFI**: mature, but replaces a working Swift core.
 - **Compose `BasicTextField` editor**: see above; revisit when it gains custom drawing.
+- **`swift-java` generated bindings (for now)**: pre-1.0 (0.7.0), and its runtime library must be built
+  with JDK 25 and published to a local Maven repo on every build machine. Revisit at 1.0 or once
+  SwiftKitCore is on Maven Central.
 
 ## Consequences
 

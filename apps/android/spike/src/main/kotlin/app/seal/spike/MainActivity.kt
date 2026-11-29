@@ -43,7 +43,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bench = intent.getBooleanExtra("bench", false)
         setContent { SpikeScreen(this, bench) }
-        Thread { coreCheck() }.start()
+        val server = intent.getStringExtra("server")
+        Thread {
+            coreCheck()
+            if (server != null) Log.i(Bench.TAG, SyncCheck.run(filesDir, server))
+        }.start()
     }
 
     // Spike 1: the Swift core loads in-process, agrees on text rules, and runs a file-backed store.
@@ -61,6 +65,7 @@ class MainActivity : ComponentActivity() {
         val db = java.io.File(filesDir, "spike.db")
         listOf("", "-wal", "-shm").forEach { java.io.File(db.path + it).delete() }
         Log.i(Bench.TAG, "CORE " + SealCore.storeCheck(db.path))
+        Log.i(Bench.TAG, FacadeCheck.run(filesDir))
     }
 }
 

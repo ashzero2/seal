@@ -21,6 +21,7 @@ let package = Package(
                 "CJNI",
                 .product(name: "SealCore", package: "core"),
                 .product(name: "SealStore", package: "core"),
+                .product(name: "SealSync", package: "core"),
             ],
             linkerSettings: networking
         ),

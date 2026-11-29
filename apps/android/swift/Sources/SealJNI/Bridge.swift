@@ -3,12 +3,12 @@ import Foundation
 import SealCore
 import SealStore
 
-// Hand-written JNI for app.seal.core.SealCore (generated bindings come later). Strings cross as
-// UTF-16: JNI's "modified UTF-8" functions encode emoji as surrogate pairs, which Swift would reject.
+// The hand-written JNI facade for app.seal.core.SealCore (ADR-004). Strings cross as UTF-16: JNI's
+// "modified UTF-8" functions encode emoji as surrogate pairs, which Swift would reject.
 
 public typealias Env = UnsafeMutablePointer<JNIEnv?>
 
-private func swiftString(_ env: Env, _ s: jstring?) -> String {
+func swiftString(_ env: Env, _ s: jstring?) -> String {
     guard let s, let jni = env.pointee?.pointee else { return "" }
     let length = Int(jni.GetStringLength(env, s))
     guard let chars = jni.GetStringChars(env, s, nil) else { return "" }
@@ -16,7 +16,7 @@ private func swiftString(_ env: Env, _ s: jstring?) -> String {
     return String(decoding: UnsafeBufferPointer(start: chars, count: length), as: UTF16.self)
 }
 
-private func javaString(_ env: Env, _ s: String) -> jstring? {
+func javaString(_ env: Env, _ s: String) -> jstring? {
     let units = Array(s.utf16)
     return units.withUnsafeBufferPointer { env.pointee?.pointee.NewString(env, $0.baseAddress, jsize($0.count)) }
 }
