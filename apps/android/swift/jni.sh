@@ -5,8 +5,9 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 NDK="${ANDROID_NDK_HOME:-$(ls -d "$HOME"/Library/Android/sdk/ndk/30.* | sort -V | tail -1)}"
 PREBUILT="$NDK/toolchains/llvm/prebuilt/darwin-x86_64"
-LIB="$("$HERE/build.sh" "$HERE" SealJNI | tail -1)"
-LIB="$(dirname "$LIB")/libSealJNI.so"
+# No pipe here: it would hide a failed build and stage the previous library.
+BUILT="$("$HERE/build.sh" "$HERE" SealJNI)"
+LIB="$(dirname "${BUILT##*$'\n'}")/libSealJNI.so"
 JNILIBS="$HERE/.build-android/jniLibs/arm64-v8a"
 mkdir -p "$JNILIBS"
 "$PREBUILT/bin/llvm-strip" --strip-unneeded -o "$JNILIBS/libSealJNI.so" "$LIB"

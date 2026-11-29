@@ -44,15 +44,15 @@ jobs:
         run: docker build -t seal-server:ci server
 
   macos-core:
-    name: macOS SealCore fixtures
+    name: Shared core and macOS app
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Run shared fixtures
-        working-directory: apps/macos
+        working-directory: core
         run: swift run SealFixtureCheck
       - name: Check SealStore (schema, smart views, tags, FTS5)
-        working-directory: apps/macos
+        working-directory: core
         run: swift run SealStoreCheck --no-perf  # perf budgets are checked locally, not on shared runners
       - name: Build editor spike and app
         working-directory: apps/macos
@@ -63,7 +63,7 @@ jobs:
         with:
           go-version-file: server/go.mod
       - name: Sync check (two devices against the real Go server)
-        working-directory: apps/macos
+        working-directory: core
         run: swift run SealSyncCheck
       - name: Build server binary for the app self-test
         run: go build -C server -o "$RUNNER_TEMP/seald" ./cmd/seald
@@ -73,4 +73,5 @@ jobs:
           SEAL_SERVER_BIN: ${{ runner.temp }}/seald
         run: swift run SealApp --demo --selftest
 
-  # Phase 4: mobile (jest, runs spec/fixtures).
+  # Android: the core runs spec/fixtures on a device via apps/android/swift (needs the swift.org
+  # toolchain and Swift SDK for Android; not on CI yet).

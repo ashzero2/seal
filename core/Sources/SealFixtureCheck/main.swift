@@ -20,7 +20,7 @@ func fixturesDirectory() -> URL {
     if CommandLine.arguments.count > 1 { return URL(fileURLWithPath: CommandLine.arguments[1]) }
     // Resolved from this source file, not the cwd, so `swift run` works from any directory.
     var url = URL(fileURLWithPath: #filePath)
-    for _ in 0..<5 { url.deleteLastPathComponent() }
+    for _ in 0..<4 { url.deleteLastPathComponent() }
     return url.appendingPathComponent("spec/fixtures")
 }
 

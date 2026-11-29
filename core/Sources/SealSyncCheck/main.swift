@@ -24,7 +24,7 @@ func expectEqual<T: Equatable>(_ got: T, _ want: T, _ message: String) {
 // MARK: Setup
 
 var repoRoot = URL(fileURLWithPath: #filePath)
-for _ in 0..<5 { repoRoot.deleteLastPathComponent() }
+for _ in 0..<4 { repoRoot.deleteLastPathComponent() }
 
 let workDir = FileManager.default.temporaryDirectory.appendingPathComponent("seal-sync-check-\(UUID().uuidString)")
 try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)

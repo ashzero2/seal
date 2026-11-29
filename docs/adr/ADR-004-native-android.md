@@ -20,8 +20,8 @@ JNI bindings.
   shown through a `TransformationMethod`, never in the Editable (see the Spike 2 notes). Compose's text
   field lacks custom drawing and struggles with long text.
 - **Shared core in Swift:** `SealCore`, `SealStore` (GRDB, bundled SQLite with FTS5) and the sync
-  engine compile for Android and are called from Kotlin. Kotlin owns UI only. Shared Swift targets move
-  out of `apps/macos` into a top-level package.
+  engine compile for Android and are called from Kotlin. Kotlin owns UI only. The shared targets live
+  in the top-level `core/` package, which both apps depend on.
 - **Sync on mobile:** long-poll the changes feed while open (spec change), sync on launch, return and
   after edits, and push pending edits from a WorkManager job when backgrounded.
 - Gate: Spike 1 (Swift core on a device: fixtures, store checks, sync round-trip, APK < 60 MB, cold

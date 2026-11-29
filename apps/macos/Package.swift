@@ -1,52 +1,34 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+// The macOS app. Rules, storage and sync live in the shared core (../../core).
 // No XCTest targets: everything must run with only the Command Line Tools installed.
 let package = Package(
     name: "Seal",
     platforms: [.macOS(.v14)],
-    products: [
-        .library(name: "SealCore", targets: ["SealCore"]),
-        .library(name: "SealStore", targets: ["SealStore"]),
-        .library(name: "SealSync", targets: ["SealSync"]),
-    ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0")
+        .package(path: "../../core"),
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
     ],
     targets: [
-        .target(name: "SealCore"),
-        .target(
-            name: "SealStore",
-            dependencies: [
-                "SealCore",
-                .product(name: "GRDB", package: "GRDB.swift"),
-            ]
-        ),
         .target(
             name: "SealEditor",
-            dependencies: ["SealCore"],
+            dependencies: [.product(name: "SealCore", package: "core")],
             // AppKit delegate protocols are not main-actor annotated; keep UI targets on Swift 5 mode.
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-        .target(name: "SealSync", dependencies: ["SealStore", "SealCore"]),
-        .executableTarget(name: "SealFixtureCheck", dependencies: ["SealCore"]),
-        .executableTarget(
-            name: "SealSyncCheck",
-            dependencies: ["SealSync", "SealStore", .product(name: "GRDB", package: "GRDB.swift")],
-            swiftSettings: [.swiftLanguageMode(.v5)]),
-        .executableTarget(
-            name: "SealStoreCheck",
-            dependencies: ["SealStore", .product(name: "GRDB", package: "GRDB.swift")],
-            swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "SealSpike",
-            dependencies: ["SealCore", "SealEditor"],
+            dependencies: [.product(name: "SealCore", package: "core"), "SealEditor"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
             name: "SealApp",
             dependencies: [
-                "SealCore", "SealStore", "SealEditor", "SealSync",
+                .product(name: "SealCore", package: "core"),
+                .product(name: "SealStore", package: "core"),
+                .product(name: "SealSync", package: "core"),
+                "SealEditor",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]

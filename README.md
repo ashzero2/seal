@@ -13,6 +13,7 @@ Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on
 | `spec/openapi.yaml` | Sync protocol — the contract for all clients |
 | `spec/fixtures/` | Shared test fixtures every client implementation must pass |
 | `server/` | Go sync server (Phase 3) |
+| `core/` | Shared Swift core: text rules, storage, sync (macOS and Android) |
 | `apps/macos/` | SwiftUI + AppKit app (Phases 1–2) |
 | `apps/android/` | Native Android app, Kotlin + Compose (Phase 4; editor spike so far) |
 | `scripts/` | Repo tooling (fixture validation, etc.) |
@@ -55,10 +56,19 @@ swift run -c release SealSpike                     # open the editor on a genera
 swift run -c release SealSpike --file note.md      # or your own markdown
 swift run -c release SealSpike --snapshot out.png  # render to PNG and exit (--light / --dark)
 swift run -c release SealSpike --bench             # time keystrokes on the 5k-word note
+```
+
+## Shared core (`core/`, used by macOS and Android)
+
+```sh
+cd core
 swift run SealFixtureCheck                         # shared fixtures against SealCore
 swift run -c release SealStoreCheck                # SealStore behaviour, sync rules + 10k-note perf budgets
 swift run SealSyncCheck                            # two simulated devices syncing via the real Go server (needs Go)
 ```
+
+For Android, `apps/android/swift/build.sh` cross-compiles the core with the swift.org toolchain and
+the Swift SDK for Android; `jni.sh` builds the library the Android app loads.
 
 ## Sync
 

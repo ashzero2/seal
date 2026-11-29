@@ -9,7 +9,8 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
 - Sync is revision-based and server-authoritative: `base_rev` on push, `409` on conflict, 3-way
   merge on the client, never drop an edit (conflicted copy instead). The server stores `body` as
   opaque text; title, tags and preview are derived on each client.
-- macOS targets (`apps/macos/Package.swift`), dependencies only point down this list:
+- Swift targets, dependencies only point down this list. The first three are the shared core
+  (`core/Package.swift`, also built for Android); the rest are the macOS app (`apps/macos/Package.swift`):
   - `SealCore`: pure Foundation text rules (`TextRules`, `TextFormat`, `TextMerge`, `Fence`). No AppKit, no I/O.
   - `SealStore`: GRDB + FTS5 persistence and every merge/apply decision. Depends on `SealCore` only.
   - `SealSync`: HTTP client and sync engine; moves data, decides nothing. Depends on `SealStore`.
@@ -47,11 +48,14 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
 ## Testing (no Xcode, so no XCTest: checks are executables)
 ```sh
 python3 scripts/validate_fixtures.py                 # fixture schema
-cd apps/macos && swift run SealFixtureCheck          # SealCore against spec/fixtures
-cd apps/macos && swift run -c release SealStoreCheck # store, smart views, perf budgets
+cd core && swift run SealFixtureCheck                # SealCore against spec/fixtures
+cd core && swift run -c release SealStoreCheck       # store, smart views, perf budgets
+cd core && swift run SealSyncCheck                   # two devices against the real Go server
 cd apps/macos && swift run SealApp --demo --selftest # app, editor, window shell (must exit 0)
 cd apps/macos && SEAL_DRIVE=all swift run SealApp --demo --drive /tmp/out   # types into the real window, saves screenshots
 cd server && gofmt -l . && go vet ./... && go test -race ./...
+apps/android/swift/run-on-device.sh "$(apps/android/swift/build.sh core SealFixtureCheck | tail -1)" \
+    --push spec/fixtures -- /data/local/tmp/seal/fixtures    # the same fixtures on an Android device
 ```
 - Every bug fix adds a check that fails without the fix. Behaviour defined in `spec/` gets a fixture.
 - UI changes: run `--drive` or `--snapshot` and look at the image before calling it done.
