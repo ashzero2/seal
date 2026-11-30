@@ -19,7 +19,7 @@ struct EditorChrome: View {
                 Spacer(minLength: 0)
                 if model.selectedNoteID != nil { TopCapsule() }
             }
-            .padding(.leading, model.isFocusMode ? Chrome.trafficLightsWidth : Space.xl)  // leftmost in focus mode
+            .padding(.leading, model.isFocusMode ? model.trafficLightsWidth : Space.xl)  // leftmost in focus mode
             .padding(.trailing, Space.m)
             .animation(.easeOut(duration: 0.15), value: model.titleScrolledAway)
             .frame(height: Chrome.headerHeight)

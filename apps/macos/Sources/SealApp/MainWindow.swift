@@ -7,7 +7,7 @@ import SwiftUI
 enum Chrome {
     /// Top row of every column; the window's empty toolbar centres the window buttons in it.
     static let headerHeight: CGFloat = 52
-    static let trafficLightsWidth: CGFloat = 84
+    static let gapAfterWindowButtons: CGFloat = 11
 }
 
 // MARK: App delegate
@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = MainWindowController(model: model)
         self.main = main
         main.showWindow(nil)
+        if let width = main.windowButtonsWidth() { model.trafficLightsWidth = width }
         NSApp.activate(ignoringOtherApps: true)
         AppRuntime.didShowWindow(main.window!)
     }
@@ -67,6 +68,13 @@ final class MainWindowController: NSWindowController {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    // The window buttons sit further right on macOS 26 than on 27, so headers clear the measured zoom button.
+    func windowButtonsWidth() -> CGFloat? {
+        guard let window, let zoom = window.standardWindowButton(.zoomButton) else { return nil }
+        window.contentView?.superview?.layoutSubtreeIfNeeded()
+        return zoom.convert(zoom.bounds, to: nil).maxX + Chrome.gapAfterWindowButtons
+    }
 }
 
 // MARK: Columns

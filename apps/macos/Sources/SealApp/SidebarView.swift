@@ -116,7 +116,7 @@ struct SidebarHeader: View {
             .help("Sidebar options")
             .accessibilityLabel("Sidebar options")
         }
-        .padding(.leading, Chrome.trafficLightsWidth)
+        .padding(.leading, model.trafficLightsWidth)
         .padding(.trailing, Space.m)
         .frame(height: Chrome.headerHeight, alignment: .center)
         .background(WindowDragArea())

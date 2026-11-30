@@ -119,7 +119,7 @@ struct NoteListHeader: View {
             }
         }
         // With the sidebar hidden this is the leftmost column, so it makes room for the window buttons.
-        .padding(.leading, model.sidebarCollapsed ? Chrome.trafficLightsWidth : Space.m)
+        .padding(.leading, model.sidebarCollapsed ? model.trafficLightsWidth : Space.m)
         .padding(.trailing, Space.m)
         .frame(height: Chrome.headerHeight)
         .background(WindowDragArea())

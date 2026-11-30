@@ -86,6 +86,7 @@ final class AppModel {
     var showingInfo = false
     var sidebarCollapsed = false
     var listCollapsed = false
+    var trafficLightsWidth: CGFloat = 84
     var isFocusMode: Bool { listCollapsed && sidebarCollapsed }
 
     var listPreviewLines = UserDefaults.standard.object(forKey: "listPreviewLines") as? Int ?? 2 {

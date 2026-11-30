@@ -31,8 +31,8 @@ extension SelfTest {
                 abs(centreFromTop - Chrome.headerHeight / 2) <= 1.5,
                 "window buttons centred in the \(Chrome.headerHeight)pt header: centre at \(centreFromTop)")
             expect(
-                zoom.convert(zoom.bounds, to: nil).maxX + 8 <= Chrome.trafficLightsWidth,
-                "trafficLightsWidth clears the zoom button")
+                zoom.convert(zoom.bounds, to: nil).maxX + 8 <= model.trafficLightsWidth,
+                "header content clears the zoom button: \(model.trafficLightsWidth)pt")
         } else {
             expect(false, "window has standard buttons")
         }
