@@ -76,3 +76,5 @@ apps/android/swift/jni.sh && cd apps/android && ./gradlew :app:testDebugUnitTest
   lines or fewer, no co-author trailers. Commit only when asked.
 - `docs/` is local-only (gitignored) except `docs/adr/`, which is committed. `.cide_bin` is not ours.
 - Never commit secrets, `.env`, databases, or `.build/`.
+- Releases: push a `vX.Y.Z[-beta.N]` tag; `release.yml` runs CI, then ships the DMG and APK with
+  generated notes (README "Releases"). The Android release key lives only in repository secrets.

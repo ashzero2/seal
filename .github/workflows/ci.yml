@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs these checks before it builds anything.
+  workflow_call:
 
 permissions:
   contents: read
@@ -73,5 +75,21 @@ jobs:
           SEAL_SERVER_BIN: ${{ runner.temp }}/seald
         run: swift run SealApp --demo --selftest
 
-  # Android: the core runs spec/fixtures on a device via apps/android/swift (needs the swift.org
-  # toolchain and Swift SDK for Android; not on CI yet).
+  # The shared core's fixtures also run on an Android device (apps/android/swift/run-on-device.sh);
+  # runners have no device, so this job checks the Kotlin side and that everything builds.
+  android:
+    name: Android app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: ./.github/actions/swift-android
+      - name: Build the shared core for Android (libSealJNI.so)
+        run: apps/android/swift/jni.sh
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests, lint and release build
+        working-directory: apps/android
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :editor:lintDebug :app:assembleRelease

@@ -1,0 +1,54 @@
+name: Swift for Android
+description: >
+  Installs what apps/android/swift/build.sh expects on a macOS runner: the swift.org toolchain in
+  ~/Library/Developer/Toolchains (Apple's Swift can't cross-compile), the matching Swift SDK for
+  Android, and NDK r30. The toolchain and SDK are cached; the NDK comes from sdkmanager.
+
+inputs:
+  swift-version:
+    description: swift.org release, matching SWIFT_VERSION in build.sh
+    default: 6.4.3
+  sdk-checksum:
+    description: SHA-256 of the Swift SDK for Android artifact bundle, from swift.org/install
+    default: a78839edf4ec161e03b9f1e22a0ef94e565ece3f3ce5c03e3c79246c6b71f0a9
+  ndk-version:
+    description: NDK package, matching ndk in gradle/libs.versions.toml
+    default: 30.0.16248370
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Swift toolchain and Android SDK
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/Library/Developer/Toolchains/swift-${{ inputs.swift-version }}-RELEASE.xctoolchain
+          ~/Library/org.swift.swiftpm/swift-sdks
+        key: swift-android-${{ runner.os }}-${{ runner.arch }}-${{ inputs.swift-version }}-${{ inputs.sdk-checksum }}
+
+    - name: Install swift.org toolchain and Swift SDK for Android
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.swift-version }}
+        CHECKSUM: ${{ inputs.sdk-checksum }}
+      run: |
+        base="https://download.swift.org/swift-$VERSION-release"
+        curl -fsSL -o "$RUNNER_TEMP/swift.pkg" "$base/xcode/swift-$VERSION-RELEASE/swift-$VERSION-RELEASE-osx.pkg"
+        installer -pkg "$RUNNER_TEMP/swift.pkg" -target CurrentUserHomeDirectory
+        swift="$HOME/Library/Developer/Toolchains/swift-$VERSION-RELEASE.xctoolchain/usr/bin/swift"
+        "$swift" --version
+        "$swift" sdk install \
+          "$base/android-sdk/swift-$VERSION-RELEASE/swift-$VERSION-RELEASE_android.artifactbundle.tar.gz" \
+          --checksum "$CHECKSUM"
+
+    - name: Install NDK
+      shell: bash
+      env:
+        NDK: ${{ inputs.ndk-version }}
+      run: |
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        yes | "$sdkmanager" --licenses > /dev/null || true
+        "$sdkmanager" --install "ndk;$NDK" > /dev/null
+        echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"

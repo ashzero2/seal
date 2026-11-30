@@ -15,18 +15,30 @@ android {
         applicationId = "dev.seal.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // Releases pass the tag (scripts/version.sh); local builds stay at 0.0.0.
+        versionName = providers.gradleProperty("sealVersionName").getOrElse("0.0.0")
+        versionCode = providers.gradleProperty("sealVersionCode").getOrElse("1").toInt()
         // The Swift core is built for arm64 only.
         ndk { abiFilters += "arm64-v8a" }
+    }
+    // Updates only install over an APK signed with the same key, so releases must use the one release key.
+    val releaseKeystore = providers.environmentVariable("SEAL_KEYSTORE").orNull
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("SEAL_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SEAL_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("SEAL_KEY_PASSWORD").get()
+            }
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Local builds only; store builds sign with the release key in CI.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

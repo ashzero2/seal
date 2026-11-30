@@ -2,7 +2,7 @@
 
 Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on macOS and Android, with your own sync server.
 
-> Status: the macOS app and the sync server work; the Android app is at the editor-spike stage.
+> Status: the macOS app, the Android app and the sync server work and sync with each other; pre-1.0.
 > Decisions are recorded in [docs/adr/](docs/adr/).
 
 ## Layout
@@ -90,6 +90,31 @@ server). Your token is kept in the macOS Keychain. It syncs at launch, when you 
 app, every minute, and a couple of seconds after you stop editing. If a sync changes the note you
 are typing in, the editor takes the change in place (caret kept) and your keystrokes are merged,
 never overwritten.
+
+## Releases
+
+Push a tag and [`release.yml`](.github/workflows/release.yml) does the rest. It runs every CI check,
+builds a universal `Seal-<version>.dmg` and a signed `Seal-<version>.apk`, and publishes them to
+GitHub Releases with `SHA256SUMS.txt` and notes built from the commit subjects.
+
+```sh
+git tag -a v0.2.0 -m "Short headline" -m "A paragraph of highlights for the top of the notes."
+git push origin v0.2.0               # or v0.2.0-beta.1 for a pre-release
+```
+
+- **Tags** are `vMAJOR.MINOR.PATCH`, optionally `-alpha.N`, `-beta.N` or `-rc.N` (N up to 32).
+  [`scripts/version.sh`](scripts/version.sh) turns them into the app versions, and Android's
+  version code always increases from alpha to beta to rc to final.
+- **Notes** come from [`scripts/release-notes.sh`](scripts/release-notes.sh). Preview them with
+  `scripts/release-notes.sh v0.2.0` after tagging locally.
+- **Android signing** needs four repository secrets: `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them the
+  release fails rather than ship an APK that can't update the last one. Keep the keystore backed up.
+- **macOS** builds are ad-hoc signed. Add `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`,
+  `MACOS_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` to sign with a
+  Developer ID and notarize. The notes then drop the first-launch step.
+- **Local packaging**: `apps/macos/scripts/package.sh 0.2.0 dist` builds `Seal.app` and the DMG for
+  this Mac's architecture (`ARCHS="arm64 x86_64"` needs full Xcode).
 
 ## Contributing to the spec
 
