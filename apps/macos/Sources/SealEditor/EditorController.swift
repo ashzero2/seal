@@ -115,6 +115,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         isLoading = true
         defer { isLoading = false }
         textView.string = text
+        textView.needsDisplay = true  // the empty-note placeholder; setting `string` skips didChangeText
         let saved = documentID.flatMap { documents[$0] }
         if let saved, saved.text == text {
             let len = (text as NSString).length
@@ -177,6 +178,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         isLoading = true
         defer { isLoading = false }
         storage.replaceCharacters(in: removed, with: inserted)  // directly on storage: no undo entry
+        textView.needsDisplay = true
         textView.setSelectedRange(NSRange(location: start, length: max(0, end - start)))
         textView.undoManager?.removeAllActions()
     }

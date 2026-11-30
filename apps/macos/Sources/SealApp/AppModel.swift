@@ -78,7 +78,9 @@ final class AppModel {
     private(set) var counts = SidebarCounts()
     private(set) var tagTree: [TagNode] = []
 
-    var selectedNoteID: String?
+    var selectedNoteID: String? {
+        didSet { if oldValue != selectedNoteID, oldValue != nil { showList() } }
+    }
     var focusRequest: String?
 
     @ObservationIgnored weak var activeEditor: EditorController?
@@ -153,6 +155,10 @@ final class AppModel {
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var sideTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var pendingSelectionID: String?
+    /// What the current view's query returned; `notes` may also hold the open note after it stops matching.
+    @ObservationIgnored private var listed: [Note] = []
+    /// False until a new view or search has listed once: that first result may drop the open note.
+    @ObservationIgnored private var listedOnce = false
 
     let sync: SyncController
 
@@ -289,16 +295,10 @@ final class AppModel {
     func note(_ id: String) -> Note? { try? store.note(id: id) }
 
     func newNote() {
-        // Inside a tag, new notes start tagged (Bear behaviour).
-        var body = ""
-        if case .tag(let path)? = sidebar { body = "\n#\(path)" }
-        // Views that cannot contain an empty, untagged note fall back to Notes so it stays visible.
-        switch sidebar {
-        case .trash?, .untagged?, .todo?, .pinned?, nil: selectSidebar(.all)
-        default: break
-        }
+        // An empty note shows in any view while it is open (showList), so only Trash needs leaving.
+        if sidebar == .trash || sidebar == nil { selectSidebar(.all) }
         setSearch("")
-        guard let note = try? store.createNote(body: body) else { return }
+        guard let note = try? store.createNote(body: "") else { return }
         // Selected in `apply`: selecting a row not yet listed makes SwiftUI's NSTableView re-enter its delegate.
         pendingSelectionID = note.id
         focusRequest = note.id
@@ -370,6 +370,7 @@ final class AppModel {
 
     private func restartListObservation() {
         listTask?.cancel()
+        listedOnce = false
         let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let observation = store.observeNotes(
             in: (sidebar ?? .all).filter, search: trimmed.isEmpty ? nil : trimmed, sort: sort)
@@ -384,14 +385,30 @@ final class AppModel {
     }
 
     private func apply(_ notes: [Note]) {
-        self.notes = notes
-        let ids = Set(notes.map(\.id))
+        listed = notes
+        showList()
+        listedOnce = true
+        let ids = Set(self.notes.map(\.id))
         if let pending = pendingSelectionID, ids.contains(pending) {
             pendingSelectionID = nil
             selectedNoteID = pending
             return
         }
         if let selected = selectedNoteID, ids.contains(selected) { return }
-        selectedNoteID = notes.first?.id
+        selectedNoteID = self.notes.first?.id
+    }
+
+    // Editing a note's tags must not yank it out from under the caret: like Bear, the open note keeps its
+    // row until you leave it, even when it no longer matches the view.
+    private func showList() {
+        var shown = listed
+        let open = pendingSelectionID ?? (listedOnce ? selectedNoteID : nil)
+        if let open, !shown.contains(where: { $0.id == open }),
+            let note = try? store.note(id: open), !note.deleted, note.trashed == (sidebar == .trash)
+        {
+            let index = notes.firstIndex(where: { $0.id == open }) ?? 0
+            shown.insert(note, at: min(index, shown.count))
+        }
+        notes = shown
     }
 }

@@ -21,6 +21,23 @@ public final class EditorTextView: NSTextView {
         }
     }
 
+    // MARK: Placeholder
+
+    public var placeholder = "Start with a title. Add #tags anywhere."
+
+    public override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, let container = textContainer else { return }
+        let origin = NSPoint(
+            x: textContainerOrigin.x + container.lineFragmentPadding, y: textContainerOrigin.y)
+        placeholder.draw(at: origin, withAttributes: [.font: Theme.font(), .foregroundColor: Theme.dim])
+    }
+
+    public override func didChangeText() {
+        super.didChangeText()
+        if string.count <= 1 { needsDisplay = true }
+    }
+
     // MARK: Focus
 
     /// Fires on focus gain and loss; the app shows its format bar only while focused.

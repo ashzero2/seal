@@ -86,13 +86,17 @@ enum Drive {
         await pause(0.6)
         guard let e = model.activeEditor else { return }
         window.makeFirstResponder(e.textView)
-        await snap("tag-0-new", e)
-        await type("# Desk Help", e); await snap("tag-1-title", e)
-        await key(String(UnicodeScalar(NSDownArrowFunctionKey)!), code: 125, e)
-        await key(String(UnicodeScalar(NSEndFunctionKey)!), code: 119, e)
-        await snap("tag-2-on-tag-line", e)
-        await type("\n- [ ] hehe", e); await snap("tag-3-checklist", e)
-        await type("\nsecond", e); await snap("tag-4-second", e)
+        await snap("tag-0-placeholder", e)
+        let id = model.selectedNoteID
+        await type("# Desk Help\n#work/desk", e); await snap("tag-1-tagged", e)
+        for _ in 0..<9 { await key("\u{7f}", code: 51, e) }
+        await snap("tag-2-tag-deleted", e)
+        await type("home/desk", e); await snap("tag-3-retagged", e)
+        print("drive: retag kept the note open: \(model.selectedNoteID == id && model.activeEditor === e)")
+        await type("\n- [ ] hehe", e); await snap("tag-4-checklist", e)
+        await type("\n#hello/", e); await snap("tag-5-half-nested", e)
+        await key(String(UnicodeScalar(NSUpArrowFunctionKey)!), code: 126, e)
+        await snap("tag-6-half-nested-away", e)
     }
 
     static func blocks(_ model: AppModel) async {

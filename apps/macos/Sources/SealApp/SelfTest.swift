@@ -50,15 +50,25 @@ enum SelfTest {
         model.newNote()
         await settle()
         guard let id = model.selectedNoteID else { expect(false, "new note is selected"); return finish() }
-        expect(
-            model.note(id)?.body == "\n#work",
-            "new note in a tag starts tagged: \(String(describing: model.note(id)?.body))")
-        expect(model.notes.contains { $0.id == id }, "new note appears in the tag list")
+        expect(model.note(id)?.body == "", "new note starts empty: \(String(describing: model.note(id)?.body))")
+        expect(model.sidebar == .tag("work"), "new note keeps the tag view")
+        expect(model.notes.contains { $0.id == id }, "new note appears in the tag list while open")
         expect(model.focusRequest == nil, "editor consumed the focus request for the new note")
 
-        step("edit")
+        step("retag the open note")
+        model.edit(id, "# Self test\n#wo")
+        await settle()
+        expect(model.selectedNoteID == id, "open note stays selected while its tag is half typed")
+        expect(model.notes.contains { $0.id == id }, "open note keeps its row after leaving the view's tag")
+        model.selectedNoteID = model.notes.first { $0.id != id }?.id
+        await settle()
+        expect(!model.notes.contains { $0.id == id }, "the row goes once you open another note")
         model.edit(id, "# Self test\n#work/selftest")
         await settle()
+        model.selectedNoteID = id
+        await settle()
+
+        step("edit")
         expect(model.selectedNoteID == id, "selection survives an edit")
         expect(model.notes.first { $0.id == id }?.title == "Self test", "list shows the new title")
         expect(
