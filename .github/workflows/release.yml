@@ -33,7 +33,7 @@ jobs:
   macos:
     name: macOS DMG
     needs: [version, checks]
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       VERSION: ${{ needs.version.outputs.name }}
     steps:
@@ -99,7 +99,7 @@ jobs:
   android:
     name: Android APK
     needs: [version, checks]
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       VERSION: ${{ needs.version.outputs.name }}
     steps:
