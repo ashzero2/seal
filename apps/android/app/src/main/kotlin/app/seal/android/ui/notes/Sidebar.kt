@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -60,13 +61,22 @@ fun Sidebar(
     onToggleTag: (String) -> Unit,
     sync: SyncState,
     onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.windowInsetsPadding(WindowInsets.systemBars)) {
         Brand()
         SidebarItems(selection, counts, tags, onSelect, onToggleTag, Modifier.weight(1f).padding(horizontal = Space.s))
         HorizontalDivider(color = SealTheme.colors.divider)
-        SyncLine(sync, onOpenAccount)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SyncLine(sync, onOpenAccount, Modifier.weight(1f))
+            IconButton(onClick = onOpenSettings, modifier = Modifier.padding(end = Space.s)) {
+                Icon(
+                    painterResource(R.drawable.ic_settings), stringResource(R.string.action_settings),
+                    tint = SealTheme.colors.secondaryText, modifier = Modifier.size(Size.icon),
+                )
+            }
+        }
     }
 }
 
@@ -99,7 +109,7 @@ internal fun SealMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SyncLine(sync: SyncState, onClick: () -> Unit) {
+private fun SyncLine(sync: SyncState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SealTheme.colors
     val label = stringResource(R.string.action_sync_settings)
     val dot = when {
@@ -109,11 +119,10 @@ private fun SyncLine(sync: SyncState, onClick: () -> Unit) {
     }
     val name = sync.account?.username ?: stringResource(R.string.account_title)
     Row(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .heightIn(min = Size.sidebarRow + Space.s)
             .clickable(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = Space.l + Space.s, vertical = Space.m),
+            .padding(start = Space.l + Space.s, end = Space.s, top = Space.m, bottom = Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(dot))

@@ -13,7 +13,10 @@ class SealApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = container.sync.onForeground()
+            override fun onStart(owner: LifecycleOwner) {
+                container.purgeOldTrash()
+                container.sync.onForeground()
+            }
             override fun onStop(owner: LifecycleOwner) = container.sync.onBackground()
         })
     }

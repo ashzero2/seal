@@ -181,6 +181,25 @@ public func storeTagTree(_ env: Env, _ this: jobject?, _ handle: jlong) -> jstri
 }
 
 /// Notes with changes the server hasn't received yet, deletions included.
+@_cdecl("Java_app_seal_core_SealCore_storePurgeTrash")
+public func storePurgeTrash(_ env: Env, _ this: jobject?, _ handle: jlong, _ beforeMillis: jlong) -> jint {
+    run(env, 0) {
+        jint(try store(handle).purgeTrash(trashedBefore: Date(timeIntervalSince1970: Double(beforeMillis) / 1000)))
+    }
+}
+
+private struct ExportRecord: Encodable {
+    let fileName: String
+    let body: String
+}
+
+@_cdecl("Java_app_seal_core_SealCore_storeExport")
+public func storeExport(_ env: Env, _ this: jobject?, _ handle: jlong) -> jstring? {
+    run(env, nil) {
+        try json(env, try store(handle).exportNotes().map { ExportRecord(fileName: $0.fileName, body: $0.body) })
+    }
+}
+
 @_cdecl("Java_app_seal_core_SealCore_storePendingCount")
 public func storePendingCount(_ env: Env, _ this: jobject?, _ handle: jlong) -> jint {
     run(env, 0) { jint(try store(handle).pendingPushes().count) }

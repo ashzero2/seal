@@ -5,6 +5,7 @@ import SealCore
 
 struct TagCase: Decodable { let name: String; let input: String; let tags: [String] }
 struct TitleCase: Decodable { let name: String; let input: String; let title: String; let preview: String }
+struct ExportCase: Decodable { let name: String; let titles: [String]; let files: [String] }
 struct TodoCase: Decodable { let name: String; let input: String; let hasTodo: Bool }
 struct FormatCase: Decodable {
     struct Result: Decodable { let text: String; let selection: [Int] }
@@ -58,6 +59,9 @@ for c in load("tags.json", as: TagCase.self) {
 for c in load("title.json", as: TitleCase.self) {
     check("title", c.name, got: TextRules.title(of: c.input), want: c.title)
     check("preview", c.name, got: TextRules.preview(of: c.input), want: c.preview)
+}
+for c in load("export.json", as: ExportCase.self) {
+    check("export", c.name, got: ExportNames.fileNames(forTitles: c.titles), want: c.files)
 }
 
 for c in load("todo.json", as: TodoCase.self) {

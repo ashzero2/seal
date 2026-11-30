@@ -199,6 +199,27 @@ public final class NoteStore: Sendable {
         }
     }
 
+    /// The "empty Trash after" setting: deletes, as Empty Trash would, notes trashed before `cutoff`.
+    @discardableResult
+    public func purgeTrash(trashedBefore cutoff: Date) throws -> Int {
+        try dbWriter.write { db in
+            let ids = try String.fetchAll(
+                db, sql: "SELECT id FROM note WHERE trashed = 1 AND deleted = 0 AND trashed_at < ?",
+                arguments: [cutoff])
+            for id in ids { try Self.deleteForever(db, id: id) }
+            return ids.count
+        }
+    }
+
+    /// Every note outside Trash, oldest first, named by RULES.md section 7.
+    public func exportNotes() throws -> [ExportedNote] {
+        let notes = try dbWriter.read { db in
+            try Note.filter(sql: "trashed = 0 AND deleted = 0").order(sql: "created_at, id").fetchAll(db)
+        }
+        let names = ExportNames.fileNames(forTitles: notes.map(\.title))
+        return zip(names, notes).map { ExportedNote(fileName: $0, body: $1.body) }
+    }
+
     private static func deleteForever(_ db: Database, id: String) throws {
         guard var note = try Note.fetchOne(db, key: id), !note.deleted else { return }
         // A synced note becomes a tombstone so the deletion can be pushed.

@@ -1,6 +1,7 @@
 package app.seal.android.ui.editor
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,15 +53,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.seal.android.R
+import app.seal.android.data.settings.NoteFont
+import app.seal.android.data.settings.Settings
 import app.seal.android.ui.notes.EmptyState
 import app.seal.android.ui.notes.MenuItem
 import app.seal.android.ui.theme.SealTheme
 import app.seal.android.ui.theme.Space
+import app.seal.editor.EditorTheme
 import app.seal.editor.SealEditText
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () -> Unit) {
+fun EditorRoute(viewModel: EditorViewModel, settings: Settings, focusOnOpen: Boolean, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = SealTheme.colors
     val snackbars = remember { SnackbarHostState() }
@@ -139,7 +143,15 @@ fun EditorRoute(viewModel: EditorViewModel, focusOnOpen: Boolean, onClose: () ->
                 AndroidView(
                     factory = { ctx ->
                         SealEditText(ctx).apply {
-                            typeface = ResourcesCompat.getFont(ctx, R.font.source_sans)
+                            configure(
+                                EditorTheme(ctx, colors.isDark, settings.textSizeSp.toFloat(), settings.lineSpacing.dp),
+                                settings.checksSpelling,
+                            )
+                            typeface = when (settings.font) {
+                                NoteFont.SOURCE_SANS -> ResourcesCompat.getFont(ctx, R.font.source_sans)
+                                NoteFont.SERIF -> Typeface.SERIF
+                                NoteFont.MONO -> Typeface.MONOSPACE
+                            }
                             setMarkdown(initial)
                             onTextChanged = viewModel::textChanged
                             onTagQuery = { query -> suggestions = if (query == null) emptyList() else suggestTags(query) }

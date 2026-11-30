@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -47,6 +48,7 @@ class SyncManager(
     private val now: () -> Long = System::currentTimeMillis,
     private val editDelayMs: Long = 2_000,
     private val pollMs: Long = 60_000,
+    paused: Flow<Boolean> = flowOf(false),
 ) : SyncController {
     private val mutable = MutableStateFlow(SyncState())
     override val state: StateFlow<SyncState> = mutable.asStateFlow()
@@ -56,6 +58,7 @@ class SyncManager(
 
     private val cycle = Mutex()
     @Volatile private var current: Credentials? = null
+    @Volatile private var isPaused = false
     private var running: Job? = null
     private var again = false
     private var polling: Job? = null
@@ -76,12 +79,19 @@ class SyncManager(
             }
         }
         scope.launch { library.localEdits.debounce(editDelayMs).collect { syncNow() } }
+        scope.launch {
+            paused.collect { p ->
+                isPaused = p
+                mutable.update { it.copy(paused = p) }
+                if (!p) syncNow()
+            }
+        }
     }
 
     /** One cycle now; a request during a cycle runs one more after it, since changes may have arrived meanwhile. */
     override fun syncNow() {
         scope.launch {
-            if (current == null) return@launch
+            if (current == null || isPaused) return@launch
             if (running?.isActive == true) {
                 again = true
                 return@launch
@@ -123,7 +133,7 @@ class SyncManager(
         scope.launch {
             runCatching { service.signOut(signedIn.server, signedIn.token) }
             credentials.clear()
-            mutable.update { SyncState() }
+            mutable.update { SyncState(paused = isPaused) }
         }
     }
 
@@ -132,6 +142,7 @@ class SyncManager(
     /** Also for background work: true if done (or nothing to do), false if worth retrying later. */
     suspend fun runOnce(): Boolean = cycle.withLock {
         val c = current ?: return@withLock true
+        if (isPaused) return@withLock true
         mutable.update { it.copy(syncing = true) }
         try {
             val summary = service.sync(c.server, c.token, c.userId)

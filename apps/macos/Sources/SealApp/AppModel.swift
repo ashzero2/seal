@@ -104,47 +104,37 @@ final class AppModel {
     var showsFormatBar = UserDefaults.standard.bool(forKey: Keys.formatBar) {
         didSet { UserDefaults.standard.set(showsFormatBar, forKey: Keys.formatBar) }
     }
-    var editorSettings = AppModel.loadEditorSettings() {
+    var editorSettings = EditorSettings.saved() {
         didSet {
-            AppModel.save(editorSettings)
+            editorSettings.save()
             activeEditor?.apply(settings: editorSettings)
         }
     }
+    var appearance = Appearance.saved() {
+        didSet { appearance.save(); appearance.apply() }
+    }
+    var trashRetention = TrashRetention.saved() {
+        didSet { trashRetention.save(); purgeOldTrash() }
+    }
     var titleScrolledAway = false
+    var exportMessage: String?
 
     private enum Keys {
         static let formatBar = "showsFormatBar"
-        static let font = "editorFont", size = "editorFontSize", width = "editorLineWidth"
     }
 
-    private static func loadEditorSettings() -> EditorSettings {
-        let d = UserDefaults.standard
-        var s = EditorSettings()
-        switch d.string(forKey: Keys.font) ?? "system" {
-        case "serif": s.font = .serif
-        case "mono": s.font = .monospaced
-        case let v where v.hasPrefix("family:"): s.font = .family(String(v.dropFirst("family:".count)))
-        default: s.font = .system
-        }
-        if d.object(forKey: Keys.size) != nil { s.size = min(28, max(12, CGFloat(d.double(forKey: Keys.size)))) }
-        if d.object(forKey: Keys.width) != nil {
-            s.lineWidth = min(1200, max(480, CGFloat(d.double(forKey: Keys.width))))
-        }
-        return s
+    /// Returns how many notes were written.
+    func exportNotes(to destination: URL) throws -> Int {
+        let notes = try store.exportNotes()
+        try NotesExport.write(notes, toZip: destination)
+        return notes.count
     }
 
-    private static func save(_ s: EditorSettings) {
-        let d = UserDefaults.standard
-        let font: String
-        switch s.font {
-        case .system: font = "system"
-        case .serif: font = "serif"
-        case .monospaced: font = "mono"
-        case .family(let name): font = "family:" + name
+    func purgeOldTrash(now: Date = Date()) {
+        guard let days = trashRetention.days else { return }
+        if (try? store.purgeTrash(trashedBefore: now.addingTimeInterval(-Double(days) * 86_400))) ?? 0 > 0 {
+            sync.noteChanged()
         }
-        d.set(font, forKey: Keys.font)
-        d.set(Double(s.size), forKey: Keys.size)
-        d.set(Double(s.lineWidth), forKey: Keys.width)
     }
 
     var isSearching = false

@@ -41,6 +41,11 @@ enum AppRuntime {
     // Xcode, and AppModel is a reference type that lives for the whole process anyway.
     static let model = makeModel()
 
+    /// Sheets such as sign-in present over the main window, so Settings brings it forward first.
+    static func showMainWindow() {
+        NSApp.windows.first { $0.contentViewController is ColumnsController }?.makeKeyAndOrderFront(nil)
+    }
+
     /// Headless modes need the window on screen, so they start here.
     static func didShowWindow(_ window: NSWindow) {
         if CommandLine.arguments.contains("--selftest") {
@@ -89,6 +94,8 @@ struct SealApp: App {
         Settings {
             SettingsView().environment(model)
         }
+        // As the app's only SwiftUI scene, Settings would otherwise open at every launch.
+        .defaultLaunchBehavior(.suppressed)
         .commands {
             CommandGroup(before: .sidebar) {
                 Button(model.sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar") {

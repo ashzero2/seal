@@ -8,6 +8,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -28,10 +31,19 @@ class SyncManagerTest {
     private val alice = Credentials("https://notes.example.com", "alice", "token-a", "id-a")
 
     // The manager's loops never end, so it gets its own scope on the test scheduler, cancelled after each test.
-    private suspend fun TestScope.manager(credentials: FakeCredentialStore, block: suspend TestScope.(SyncManager) -> Unit) {
+    private suspend fun TestScope.manager(
+        credentials: FakeCredentialStore,
+        paused: Flow<Boolean> = flowOf(false),
+        block: suspend TestScope.(SyncManager) -> Unit,
+    ) {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
         try {
-            block(SyncManager(service, credentials, library, { scheduled++ }, scope, now = { 42L }, editDelayMs = 2_000, pollMs = 60_000))
+            block(
+                SyncManager(
+                    service, credentials, library, { scheduled++ }, scope, now = { 42L }, editDelayMs = 2_000, pollMs = 60_000,
+                    paused = paused,
+                ),
+            )
         } finally {
             scope.cancel()
         }
@@ -48,6 +60,26 @@ class SyncManagerTest {
             assertEquals(1, service.syncCount)
             assertEquals(SyncState(SyncState.Account(alice.server, "alice"), lastSyncAt = 42L), sync.state.value)
             assertEquals(1, library.remoteChanges)
+        }
+    }
+
+    @Test
+    fun pausedSyncsNothingAndResumingSyncsTheQueue() = runTest {
+        val paused = MutableStateFlow(true)
+        manager(FakeCredentialStore(alice), paused) { sync ->
+            runCurrent()
+            sync.syncNow()
+            library.localEdits.tryEmit(Unit)
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertEquals(0, service.syncCount)
+            assertTrue(sync.state.value.paused)
+            assertTrue(sync.runOnce())
+            assertEquals(0, service.syncCount)
+            paused.value = false
+            runCurrent()
+            assertEquals(1, service.syncCount)
+            assertFalse(sync.state.value.paused)
         }
     }
 

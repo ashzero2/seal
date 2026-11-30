@@ -1,6 +1,7 @@
 package app.seal.android.data
 
 import app.seal.core.EditOutcome
+import app.seal.core.ExportedNote
 import app.seal.core.NoteFilter
 import app.seal.core.NoteRow
 import app.seal.core.SidebarCounts
@@ -75,6 +76,16 @@ class FakeNotesRepository : NotesRepository {
         notes.values.removeAll { it.trashed }
         version.update { it + 1 }
     }
+
+    val purges = mutableListOf<Long>()
+
+    override suspend fun purgeTrash(beforeMillis: Long): Int {
+        purges += beforeMillis
+        return 0
+    }
+
+    override suspend fun exportNotes() = notes.values.filter { !it.trashed }
+        .map { ExportedNote("${it.title}.md", it.body.orEmpty()) }
 
     override suspend fun sidebar() = SidebarData(
         SidebarCounts(notes.values.count { !it.trashed }, 0, 0, 0, 0, notes.values.count { it.trashed }),

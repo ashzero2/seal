@@ -161,6 +161,21 @@ are skipped when more than one line is selected.
 With an empty selection the caret stays on its line, shifted by the length change of the line's
 prefix. With a selection, the selection covers the changed lines (without their final newline).
 
+## 7. Export file names
+
+"Export all notes" writes one `.md` file per note that is not in Trash, holding its body as-is.
+Given the notes' titles (section 2) in export order (oldest created first):
+
+1. Start from the title; an empty title is `Untitled`.
+2. Replace each `/ \ : * ? " < > |` and each control character (U+0000-U+001F, U+007F) with `-`.
+3. Collapse whitespace runs to one space, then trim spaces and `.` from both ends.
+4. Keep at most 80 Unicode scalar values, then trim again as in step 3. Empty now: `Untitled`.
+5. Make names unique case-insensitively, in order: a name already used gets ` 2`, then ` 3`, and
+   so on, skipping any number that would collide too.
+6. Append `.md`.
+
+`spec/fixtures/export.json` pins the list.
+
 ## Open questions
 
 - Bear compatibility check for: numeric-only tags, tags directly after `(`/`>`, trailing

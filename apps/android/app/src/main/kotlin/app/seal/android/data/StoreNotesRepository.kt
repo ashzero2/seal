@@ -2,6 +2,7 @@ package app.seal.android.data
 
 import app.seal.android.data.sync.LibraryEvents
 import app.seal.core.EditOutcome
+import app.seal.core.ExportedNote
 import app.seal.core.NoteRow
 import app.seal.core.SealStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -66,6 +67,14 @@ class StoreNotesRepository(
     override suspend fun deleteForever(id: String) = write { deleteForever(id) }
 
     override suspend fun emptyTrash() = write { emptyTrash() }
+
+    override suspend fun purgeTrash(beforeMillis: Long): Int {
+        val purged = read { purgeTrash(beforeMillis) }
+        if (purged > 0) edited()
+        return purged
+    }
+
+    override suspend fun exportNotes(): List<ExportedNote> = read { exportNotes() }
 
     override suspend fun sidebar(): SidebarData = read { SidebarData(counts(), tagTree()) }
 }

@@ -10,6 +10,13 @@ extension SelfTest {
             let frameView = content.superview
         else { expect(false, "main window with ColumnsController exists"); return }
 
+        let others = NSApp.windows.filter { $0.isVisible && $0 !== window }.map(\.title)
+        expect(others.isEmpty, "only the main window opens at launch: also \(others)")
+        let appMenu = NSApp.mainMenu?.items.first?.submenu?.items ?? []
+        expect(
+            appMenu.contains { $0.keyEquivalent == "," && $0.keyEquivalentModifierMask == .command },
+            "Settings opens with Cmd-,")
+
         // AppKit restores the saved split state, so exercise the shell from a known visible layout.
         columns.listItem.isCollapsed = false
         columns.sidebarItem.isCollapsed = false

@@ -15,12 +15,14 @@ PACKAGE="$(dirname "$HERE")"
 arch_args=()
 for a in $ARCHS; do arch_args+=(--arch "$a"); done
 swift build --package-path "$PACKAGE" -c release --product SealApp "${arch_args[@]}"
-BIN="$(swift build --package-path "$PACKAGE" -c release --product SealApp "${arch_args[@]}" --show-bin-path)/SealApp"
+BIN_DIR="$(swift build --package-path "$PACKAGE" -c release --product SealApp "${arch_args[@]}" --show-bin-path)"
 
 APP="$OUT/Seal.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Seal"
+cp "$BIN_DIR/SealApp" "$APP/Contents/MacOS/Seal"
+# SwiftPM resource bundles (the editor's fonts); Bundle.module looks in Contents/Resources.
+for bundle in "$BIN_DIR"/*.bundle; do cp -R "$bundle" "$APP/Contents/Resources/"; done
 
 ICONSET="$(mktemp -d)/AppIcon.iconset"
 swift "$HERE/render-icon.swift" "$ICONSET"
@@ -39,7 +41,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>Seal contributors</string>

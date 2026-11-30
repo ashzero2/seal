@@ -17,6 +17,7 @@ fun SyncState.statusText(): String {
     return when {
         problem == SyncProblem.SignedOutByServer -> stringResource(R.string.status_signed_out_by_server)
         account == null -> stringResource(R.string.status_signed_out)
+        paused -> stringResource(R.string.status_paused)
         syncing -> stringResource(R.string.status_syncing)
         problem == SyncProblem.Offline -> stringResource(R.string.status_offline)
         problem == SyncProblem.AccountChanged -> stringResource(R.string.status_account_changed)

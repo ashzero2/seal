@@ -23,6 +23,7 @@ enum Drive {
         if scenario == "all" || scenario == "caret" { await caret(model) }
         if scenario == "all" || scenario == "tagnote" { await tagNote(model) }
         if scenario == "all" || scenario == "blocks" { await blocks(model) }
+        if scenario == "all" || scenario == "settings" { await settings() }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -158,6 +159,24 @@ enum Drive {
     static func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
 
     // MARK: Output
+
+    /// Opens Settings the way Cmd-, does and photographs each tab.
+    static func settings() async {
+        if let menu = NSApp.mainMenu?.items.first?.submenu,
+            let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," })
+        {
+            menu.performActionForItem(at: index)
+        }
+        for tab in ["appearance", "editor", "sync", "data"] {
+            UserDefaults.standard.set(tab, forKey: "settingsTab")
+            await pause(0.6)
+            guard let w = NSApp.windows.first(where: { $0.isVisible && $0 !== window && $0.frame.width > 200 }) else {
+                print("drive: no settings window"); return
+            }
+            shot += 1
+            AppRuntime.captureWindow(w, to: "\(dir)/\(String(format: "%02d", shot))-settings-\(tab).png")
+        }
+    }
 
     static func snap(_ name: String, _ e: EditorController) async {
         await pause(0.25)  // reveal updates and layout run on the next turns

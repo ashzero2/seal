@@ -56,10 +56,18 @@ object FacadeCheck {
             s.trash(groceries.id)
             expect(s.counts().all == 2 && s.counts().trash == 1, "trash moves it out of all notes")
             expect(s.notes(NoteFilter.Trash).map { it.id } == listOf(groceries.id), "trash filter")
+            val exported = s.exportNotes()
+            expect(exported.map { it.fileName } == listOf("Plan 🦭.md", "An untagged thought about android.md"),
+                "export skips Trash and names files: ${exported.map { it.fileName }}")
+            expect(exported.first().body == s.note(plan.id)?.body, "export carries the body")
+            expect(s.purgeTrash(System.currentTimeMillis() - 60_000) == 0, "purge keeps notes trashed after the cutoff")
             s.restore(groceries.id)
             expect(s.counts().all == 3, "restore")
             s.deleteForever(loose.id)
             expect(s.note(loose.id) == null && s.counts().all == 2, "delete forever")
+            s.trash(groceries.id)
+            expect(s.purgeTrash(System.currentTimeMillis() + 60_000) == 1 && s.note(groceries.id) == null,
+                "purge deletes notes trashed before the cutoff")
 
             val base = s.note(plan.id)!!.body!!
             val typed = base.replace("ship android", "ship android today")

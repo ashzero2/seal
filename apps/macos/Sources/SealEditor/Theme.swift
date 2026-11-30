@@ -24,22 +24,44 @@ enum CodeBlockPosition: Int {
 }
 
 public enum EditorFont: Hashable, Sendable {
+    case sourceSans  // bundled, as on Android
     case system
     case serif  // New York
     case monospaced  // SF Mono
     case family(String)
 }
 
+public enum LineSpacing: String, CaseIterable, Sendable {
+    case tight, normal, relaxed
+}
+
 /// Apply with `EditorController.apply(settings:)`.
 public struct EditorSettings: Equatable, Sendable {
-    public var font: EditorFont = .system
+    public var font: EditorFont = .sourceSans
     public var size: CGFloat = 17
     /// Width of the text column; wider windows centre it.
     public var lineWidth: CGFloat = 680
+    public var lineSpacing: LineSpacing = .normal
+    public var checksSpelling = true
+    /// Curly quotes and dashes while typing; off by default because they rewrite what you type.
+    public var smartPunctuation = false
     public init() {}
     public init(font: EditorFont, size: CGFloat, lineWidth: CGFloat) {
         self.font = font; self.size = size; self.lineWidth = lineWidth
     }
+}
+
+public enum BundledFonts {
+    /// Registers Source Sans 3 for this process; safe to call repeatedly.
+    public static func register() { _ = registered }
+
+    private static let registered: Void = {
+        for url in Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }()
+
+    static let sourceSans = "Source Sans 3"
 }
 
 enum Theme {
@@ -53,7 +75,13 @@ enum Theme {
 
     // Each markdown line is a paragraph: `paragraphGap` spaces prose and list items alike, while
     // lines of one block (quote, code) use `blockLineSpacing` so the block reads as one piece.
-    static let lineSpacing: CGFloat = 4
+    static var lineSpacing: CGFloat {
+        switch settings.lineSpacing {
+        case .tight: 2
+        case .normal: 4
+        case .relaxed: 8
+        }
+    }
     static let paragraphGap: CGFloat = 5
     static var blockLineSpacing: CGFloat { lineSpacing + paragraphGap }
     static func headingSpaceBefore(level: Int) -> CGFloat { level <= 2 ? 22 : 14 }
@@ -85,6 +113,13 @@ enum Theme {
     private static func textFont(size: CGFloat, bold: Bool) -> NSFont {
         let weight: NSFont.Weight = bold ? .bold : .regular
         switch settings.font {
+        case .sourceSans:
+            BundledFonts.register()
+            let fm = NSFontManager.shared
+            // Semibold, not bold: Source Sans's bold reads heavier than SF's at heading sizes.
+            guard let f = fm.font(withFamily: BundledFonts.sourceSans, traits: [], weight: bold ? 8 : 5, size: size)
+            else { return .systemFont(ofSize: size, weight: weight) }
+            return f
         case .system:
             return .systemFont(ofSize: size, weight: weight)
         case .serif:

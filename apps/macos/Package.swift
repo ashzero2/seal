@@ -5,7 +5,7 @@ import PackageDescription
 // No XCTest targets: everything must run with only the Command Line Tools installed.
 let package = Package(
     name: "Seal",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "../../core"),
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
@@ -14,6 +14,7 @@ let package = Package(
         .target(
             name: "SealEditor",
             dependencies: [.product(name: "SealCore", package: "core")],
+            resources: [.copy("Fonts")],
             // AppKit delegate protocols are not main-actor annotated; keep UI targets on Swift 5 mode.
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

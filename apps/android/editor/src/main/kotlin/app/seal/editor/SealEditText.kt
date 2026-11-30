@@ -42,8 +42,8 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     private var ready = false
     private var suppress = false
-    private val t = EditorTheme(context)
-    private val styler = SpanStyler(t)
+    private var t = EditorTheme(context)
+    private var styler = SpanStyler(t)
     private var styles = SpannableStringBuilder()
     private val reflow = ReflowSpan()
     private var starts = intArrayOf(0)
@@ -172,6 +172,19 @@ class SealEditText @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
         addTextChangedListener(watcher)
         ready = true
+    }
+
+    /** Call before [setMarkdown]: sizes and colours are baked into the styles it builds. */
+    fun configure(theme: EditorTheme, checksSpelling: Boolean) {
+        t = theme
+        styler = SpanStyler(t)
+        setTextColor(t.text)
+        highlightColor = t.selection
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, t.body)
+        setLineSpacing(t.lineSpacing, 1f)
+        textCursorDrawable = Caret()
+        val base = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        inputType = base or if (checksSpelling) InputType.TYPE_TEXT_FLAG_AUTO_CORRECT else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
     }
 
     fun setMarkdown(markdown: String) {

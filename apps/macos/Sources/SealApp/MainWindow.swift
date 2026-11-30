@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = AppRuntime.model
+        model.appearance.apply()
         let main = MainWindowController(model: model)
         self.main = main
         main.showWindow(nil)
@@ -26,9 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppRuntime.didShowWindow(main.window!)
     }
 
+    // Launch and every return to the app: cheap, and Trash past its retention empties promptly.
+    func applicationDidBecomeActive(_ notification: Notification) { AppRuntime.model.purgeOldTrash() }
+
+    // Handled here: returning true lets SwiftUI reopen its only scene, Settings, on a Dock click.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { main?.showWindow(nil) }
-        return true
+        return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -51,7 +56,6 @@ final class MainWindowController: NSWindowController {
         window.titlebarAppearsTransparent = true
         // Empty toolbar: gives the title bar our header height, which centres the window buttons.
         let toolbar = NSToolbar(identifier: "SealMainToolbar")
-        toolbar.showsBaselineSeparator = false
         toolbar.allowsUserCustomization = false
         window.toolbar = toolbar
         window.toolbarStyle = .unified

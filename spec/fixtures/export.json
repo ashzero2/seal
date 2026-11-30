@@ -1,0 +1,22 @@
+{
+  "$comment": "Rules: spec/RULES.md section 7. titles are the notes' titles in export order; files are the names written.",
+  "version": 0,
+  "name": "export",
+  "cases": [
+    { "name": "plain title", "titles": ["Groceries"], "files": ["Groceries.md"] },
+    { "name": "empty title", "titles": [""], "files": ["Untitled.md"] },
+    { "name": "reserved characters become dashes", "titles": ["a/b\\c:d*e?f\"g<h>i|j"], "files": ["a-b-c-d-e-f-g-h-i-j.md"] },
+    { "name": "control characters become dashes", "titles": ["tab\there"], "files": ["tab-here.md"] },
+    { "name": "whitespace collapses and ends trim", "titles": ["  two   spaces  "], "files": ["two spaces.md"] },
+    { "name": "dots trim from both ends", "titles": ["...hidden..."], "files": ["hidden.md"] },
+    { "name": "only dots is untitled", "titles": ["..."], "files": ["Untitled.md"] },
+    { "name": "markdown in the title is kept", "titles": ["**Bold** #tag"], "files": ["--Bold-- #tag.md"] },
+    { "name": "duplicates are numbered", "titles": ["Note", "Note", "Note"], "files": ["Note.md", "Note 2.md", "Note 3.md"] },
+    { "name": "duplicates ignore case", "titles": ["Plan", "plan"], "files": ["Plan.md", "plan 2.md"] },
+    { "name": "numbering skips taken names", "titles": ["A 2", "A", "A"], "files": ["A 2.md", "A.md", "A 3.md"] },
+    { "name": "untitled notes number too", "titles": ["", ""], "files": ["Untitled.md", "Untitled 2.md"] },
+    { "name": "long titles keep 80 scalars", "titles": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], "files": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.md"] },
+    { "name": "truncation trims a cut at a space", "titles": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbb"], "files": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.md"] },
+    { "name": "unicode is kept", "titles": ["Café ☕️ notes"], "files": ["Café ☕️ notes.md"] }
+  ]
+}

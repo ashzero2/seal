@@ -111,6 +111,7 @@ enum SelfTest {
         accountSwitchDecision()
         await renderAccountSwitch(model)
         keychainRoundTrip()
+        await settingsAndData(model)
         await syncFlows(model)
         finish()
     }

@@ -143,6 +143,7 @@ extension SelfTest {
             return
         }
         step("sync flows against the real server")
+        model.sync.isPaused = false
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
             "seal-app-selftest-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -240,7 +241,22 @@ extension SelfTest {
         let onServer = await serverNotes().first { $0.id == target.id }
         expect(onServer?.body == base + "\nedited locally", "server has the edit")
 
-        if let remote = onServer {
+        sync.isPaused = true
+        let pausedBase = model.note(target.id)!.body
+        _ = model.commitEdit(target.id, base: pausedBase, text: pausedBase + "\npaused edit")
+        sync.syncNow()
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        expect(
+            (try? model.store.pendingPushes().contains { $0.id == target.id }) == true,
+            "paused: the edit stays queued on this Mac")
+        expect(sync.statusText.contains("paused"), "status says sync is paused: \(sync.statusText)")
+        sync.isPaused = false
+        let resumed = await eventually {
+            sync.phase == .idle && !((try? model.store.pendingPushes().contains { $0.id == target.id }) ?? true)
+        }
+        expect(resumed, "resuming sends the queued edit")
+
+        if let remote = await serverNotes().first(where: { $0.id == target.id }) {
             var n = Note(
                 id: remote.id, body: remote.body + "\nedited remotely", createdAt: remote.createdAt, updatedAt: Date())
             n.pinned = remote.pinned

@@ -20,6 +20,8 @@ data class NoteRow(
     val body: String? = null,
 )
 
+data class ExportedNote(val fileName: String, val body: String)
+
 data class TagNode(val name: String, val path: String, val count: Int, val children: List<TagNode>)
 
 data class SidebarCounts(val all: Int, val untagged: Int, val todo: Int, val today: Int, val pinned: Int, val trash: Int)
@@ -85,6 +87,18 @@ class SealStore(path: String) : AutoCloseable {
     fun restore(id: String) = SealCore.storeChange(live(), id, 5)
     fun deleteForever(id: String) = SealCore.storeChange(live(), id, 6)
     fun emptyTrash() = SealCore.storeEmptyTrash(live())
+
+    /** Deletes, as [emptyTrash] would, notes trashed before [beforeMillis]; returns how many. */
+    fun purgeTrash(beforeMillis: Long): Int = SealCore.storePurgeTrash(live(), beforeMillis)
+
+    /** Every note outside Trash, oldest first, with file names from RULES.md section 7. */
+    fun exportNotes(): List<ExportedNote> {
+        val array = JSONArray(SealCore.storeExport(live()))
+        return List(array.length()) {
+            val o = array.getJSONObject(it)
+            ExportedNote(o.getString("fileName"), o.getString("body"))
+        }
+    }
 
     fun tagTree(): List<TagNode> = tags(JSONArray(SealCore.storeTagTree(live())))
 

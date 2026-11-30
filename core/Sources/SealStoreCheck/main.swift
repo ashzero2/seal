@@ -146,6 +146,26 @@ func run() throws {
     try store.emptyTrash()
     expect(try store.note(id: n6.id) == nil, "emptyTrash removes trashed notes")
 
+    // MARK: Trash auto-empty and export
+
+    let shelf = try NoteStore.inMemory()
+    let old = try shelf.createNote(body: "Old\nbody one")
+    let recent = try shelf.createNote(body: "Recent")
+    let kept = try shelf.createNote(body: "Old")
+    try shelf.trash(id: old.id, now: Date().addingTimeInterval(-40 * 86_400))
+    try shelf.trash(id: recent.id, now: Date().addingTimeInterval(-5 * 86_400))
+    expectEqual(
+        try shelf.exportNotes(), [ExportedNote(fileName: "Old.md", body: "Old")], "export skips Trash")
+    expectEqual(try shelf.purgeTrash(trashedBefore: Date().addingTimeInterval(-30 * 86_400)), 1, "purge count")
+    expect(try shelf.note(id: old.id) == nil, "purge removes notes trashed before the cutoff")
+    expect(try shelf.note(id: recent.id)?.trashed == true, "purge keeps recently trashed notes")
+    try shelf.restore(id: recent.id)
+    _ = try shelf.createNote(body: "old")
+    expectEqual(
+        try shelf.exportNotes().map(\.fileName), ["Recent.md", "Old.md", "old 2.md"],
+        "export names follow RULES.md section 7 in creation order")
+    expect(kept.title == "Old", "export fixture note has its title")
+
     // MARK: Persistence across reopen (WAL file)
 
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("seal-store-check-\(UUID().uuidString)")

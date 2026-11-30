@@ -92,7 +92,12 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 @Composable
-fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolean) -> Unit, onOpenAccount: () -> Unit) {
+fun NotesRoute(
+    viewModel: NotesViewModel,
+    onOpenNote: (id: String, isNew: Boolean) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val snackbars = remember { SnackbarHostState() }
@@ -144,6 +149,10 @@ fun NotesRoute(viewModel: NotesViewModel, onOpenNote: (id: String, isNew: Boolea
                     onOpenAccount = {
                         scope.launch { drawer.close() }
                         onOpenAccount()
+                    },
+                    onOpenSettings = {
+                        scope.launch { drawer.close() }
+                        onOpenSettings()
                     },
                 )
             }

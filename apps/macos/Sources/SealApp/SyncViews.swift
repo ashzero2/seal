@@ -9,7 +9,11 @@ struct SyncMenu: View {
             Text(sync.statusText)
             Divider()
             if let account = sync.credentials {
-                Button("Sync Now") { sync.syncNow() }
+                if sync.isPaused {
+                    Button("Resume Sync") { sync.isPaused = false }
+                } else {
+                    Button("Sync Now") { sync.syncNow() }
+                }
                 Button("Sign Out of \(account.server.host ?? "server")…") { Task { await sync.signOut() } }
             } else {
                 Button("Sign In…") { sync.presentSignIn() }
@@ -17,6 +21,7 @@ struct SyncMenu: View {
         } label: {
             Group {
                 switch sync.phase {
+                case _ where sync.isPaused && sync.credentials != nil: Image(systemName: "pause.circle")
                 case .syncing: ProgressView().controlSize(.small)
                 case .signedOut: Image(systemName: "icloud.slash")
                 case .failed: Image(systemName: "exclamationmark.icloud")
@@ -28,7 +33,9 @@ struct SyncMenu: View {
             .frame(width: 30, height: 30)
             .contentShape(Rectangle())
         } primaryAction: {
-            if sync.credentials == nil { sync.presentSignIn() } else { sync.syncNow() }
+            if sync.credentials == nil { sync.presentSignIn() } else if sync.isPaused { sync.isPaused = false } else {
+                sync.syncNow()
+            }
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

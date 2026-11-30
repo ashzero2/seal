@@ -40,6 +40,8 @@ object SealCore {
     external fun storeCommitEdit(handle: Long, id: String, base: String, text: String): String
     external fun storeChange(handle: Long, id: String, change: Int)
     external fun storeEmptyTrash(handle: Long)
+    external fun storePurgeTrash(handle: Long, beforeMillis: Long): Int
+    external fun storeExport(handle: Long): String
     external fun storeTagTree(handle: Long): String
     external fun storeCounts(handle: Long): String
     external fun storePendingCount(handle: Long): Int

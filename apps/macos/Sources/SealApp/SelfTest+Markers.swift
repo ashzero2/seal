@@ -28,7 +28,8 @@ extension SelfTest {
 
         expect(hidden(style("==x=="), 0) && hidden(style("`x`"), 0), "highlight and code markers hide")
 
-        let plain = NSAttributedString(string: "a b c", attributes: [.font: NSFont.systemFont(ofSize: 17)]).size().width
+        let body = away.attribute(.font, at: 0, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 17)
+        let plain = NSAttributedString(string: "a b c", attributes: [.font: body]).size().width
         let styled = away.size().width
         expect(abs(styled - plain) < 3, "hidden markers are zero-width: \(styled) vs \(plain)")
 

@@ -1,6 +1,7 @@
 package app.seal.android.data
 
 import app.seal.core.EditOutcome
+import app.seal.core.ExportedNote
 import app.seal.core.NoteFilter
 import app.seal.core.NoteRow
 import app.seal.core.NoteSort
@@ -34,5 +35,11 @@ interface NotesRepository {
     suspend fun restore(id: String)
     suspend fun deleteForever(id: String)
     suspend fun emptyTrash()
+
+    /** Deletes notes trashed before [beforeMillis], as Empty Trash would; returns how many. */
+    suspend fun purgeTrash(beforeMillis: Long): Int
+
+    /** Every note outside Trash, named for export (RULES.md section 7). */
+    suspend fun exportNotes(): List<ExportedNote>
     suspend fun sidebar(): SidebarData
 }

@@ -6,6 +6,8 @@ data class SyncState(
     val syncing: Boolean = false,
     val lastSyncAt: Long? = null,
     val problem: SyncProblem? = null,
+    /** Paused in Settings: edits queue on this device until it resumes. */
+    val paused: Boolean = false,
 ) {
     data class Account(val server: String, val username: String)
 }

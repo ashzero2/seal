@@ -97,6 +97,15 @@ public enum NoteSort: Equatable, Sendable {
     case updatedDescending, createdDescending, titleAscending
 }
 
+public struct ExportedNote: Equatable, Sendable {
+    public let fileName: String
+    public let body: String
+
+    public init(fileName: String, body: String) {
+        self.fileName = fileName; self.body = body
+    }
+}
+
 public struct SidebarCounts: Equatable, Sendable {
     public var all = 0, untagged = 0, todo = 0, today = 0, pinned = 0, trash = 0
 

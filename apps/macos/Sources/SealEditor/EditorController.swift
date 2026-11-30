@@ -207,6 +207,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
     public static var settings: EditorSettings { Theme.settings }
 
     public func apply(settings: EditorSettings) {
+        textView.isContinuousSpellCheckingEnabled = settings.checksSpelling
+        textView.isAutomaticQuoteSubstitutionEnabled = settings.smartPunctuation
+        textView.isAutomaticDashSubstitutionEnabled = settings.smartPunctuation
         guard settings != Theme.settings || textView.font != Theme.font() else { return }
         Theme.settings = settings
         styleCache.removeAll()

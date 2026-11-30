@@ -5,19 +5,25 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.util.TypedValue
 
-// Sizes follow SealEditor/Theme.swift, in sp/dp instead of points.
-class EditorTheme(context: Context) {
+// Sizes follow SealEditor/Theme.swift, in sp/dp instead of points; headings scale with the body size.
+// [dark] is passed in because the app's theme setting can differ from the system's.
+class EditorTheme(
+    context: Context,
+    val dark: Boolean = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES,
+    bodySp: Float = 18f,
+    lineSpacingDp: Float = 4f,
+) {
     private val dm = context.resources.displayMetrics
-    val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-        Configuration.UI_MODE_NIGHT_YES
 
     fun dp(v: Float) = v * dm.density
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, dm)
+    private val scale = bodySp / 18f
 
-    val body = sp(18f)
-    val title = sp(31f)
-    val headings = floatArrayOf(26f, 22f, 19f, 17f, 17f, 17f).map { sp(it) }
-    val lineSpacing = dp(4f)
+    val body = sp(bodySp)
+    val title = sp(31f * scale)
+    val headings = floatArrayOf(26f, 22f, 19f, 17f, 17f, 17f).map { sp(it * scale) }
+    val lineSpacing = dp(lineSpacingDp)
     val paragraphGap = dp(5f).toInt()
     fun headingSpaceBefore(level: Int) = dp(if (level <= 2) 22f else 14f).toInt()
 

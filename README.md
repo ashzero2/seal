@@ -39,6 +39,9 @@ socket address, so behind a proxy all clients currently share one limit.
 
 ## macOS app (Phase 2, in progress)
 
+Needs macOS 15 or later. Settings (Cmd-,) covers appearance, the editor's font and spacing, sync,
+and exporting every note as a zip of Markdown files.
+
 ```sh
 cd apps/macos
 swift run -c release SealApp --demo               # 3-column shell on in-memory demo notes

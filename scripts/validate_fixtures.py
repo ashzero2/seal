@@ -13,6 +13,7 @@ SHAPES = {
     "merge.json": {"name": str, "base": str, "local": str, "remote": str},  # merged: str | null, checked below
     "format.json": {"name": str, "text": str, "selection": list, "command": str},  # result: object | null
     "flags.json": {"name": str, "local": bool, "remote": bool, "merged": bool},  # base: bool | null
+    "export.json": {"name": str, "titles": list, "files": list},
 }
 
 

@@ -61,7 +61,7 @@ fi
     section "Performance" "${perf[@]+"${perf[@]}"}"
     section "Under the hood" "${inner[@]+"${inner[@]}"}"
     printf '### Install\n\n'
-    printf '**macOS** (14 Sonoma or later, Apple silicon and Intel): open the `.dmg` and drag Seal to Applications.'
+    printf '**macOS** (15 Sequoia or later, Apple silicon and Intel): open the `.dmg` and drag Seal to Applications.'
     if [ "${MACOS_NOTARIZED:-false}" = true ]; then
         printf '\n\n'
     else

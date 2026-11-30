@@ -42,6 +42,14 @@ final class SyncController {
         let unsyncedEdits: Int
     }
 
+    /// Edits keep queueing while paused; resuming syncs them.
+    var isPaused = UserDefaults.standard.bool(forKey: "syncPaused") {
+        didSet {
+            UserDefaults.standard.set(isPaused, forKey: "syncPaused")
+            if !isPaused { syncNow() }
+        }
+    }
+
     var showingSignIn = false
     let form = SignInForm()
     private(set) var formError: String?
@@ -233,7 +241,7 @@ final class SyncController {
 
     /// Call after any local change; syncs shortly after the user pauses.
     func noteChanged() {
-        guard engine != nil else { return }
+        guard engine != nil, !isPaused else { return }
         debounceTask?.cancel()
         debounceTask = Task { [weak self] in
             try? await Task.sleep(for: self?.editDebounce ?? .seconds(2))
@@ -251,6 +259,7 @@ final class SyncController {
             if credentials == nil { phase = .signedOut }
             return
         }
+        if isPaused { return }
         if inFlight { runAgain = true; return }
         inFlight = true
         phase = .syncing
@@ -321,6 +330,7 @@ final class SyncController {
     // MARK: Display
 
     var statusText: String {
+        if isPaused, credentials != nil { return "Sync is paused on this Mac." }
         switch phase {
         case .signedOut: return "Not syncing. Sign in to sync with your server."
         case .syncing: return "Syncing…"
