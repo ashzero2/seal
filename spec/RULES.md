@@ -29,7 +29,9 @@ A note's tags are derived from its body; they are never stored as separate truth
       punctuation (`.,;:!?)]}'"`). The tag text is everything between the two `#`s and must not
       itself contain `#`. It must contain at least one space (otherwise it is a plain tag, case 2).
    2. **Plain tag** — read until the next whitespace or `#`. Then strip trailing punctuation
-      (`.,;:!?)]}'"` and `/`) repeatedly.
+      (`.,;:!?)]}'"` and `/`) repeatedly. Slashes directly after the remaining text are still
+      consumed as part of the tag (not its path): `#a/` is tag `a` with the `/` drawn inside it and
+      dropped from the preview, so typing toward `#a/b` stays one token.
 5. Scanning resumes after the consumed text.
 
 ### Validity

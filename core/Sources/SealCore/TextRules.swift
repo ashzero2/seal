@@ -142,6 +142,8 @@ public enum TextRules {
                 }
                 text = candidate
                 end = i + 1 + candidate.count
+                // RULES.md: slashes right after the path stay in the tag, so `#a/` on its way to `#a/b` is one token.
+                while end < k, b[end] == "/" { end += 1 }
             }
 
             if let text, isValidTag(text) {

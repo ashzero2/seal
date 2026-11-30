@@ -34,6 +34,12 @@
       "preview": "Body text"
     },
     {
+      "name": "half-typed nested tag keeps its slash",
+      "input": "Help\n#hello/\nsee #a/, then",
+      "title": "Help",
+      "preview": "see , then"
+    },
+    {
       "name": "h2 marker stripped",
       "input": "## Heading two",
       "title": "Heading two",
