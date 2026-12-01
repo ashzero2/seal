@@ -24,6 +24,7 @@ enum Drive {
         if scenario == "all" || scenario == "tagnote" { await tagNote(model) }
         if scenario == "all" || scenario == "blocks" { await blocks(model) }
         if scenario == "all" || scenario == "settings" { await settings() }
+        if scenario == "all" || scenario == "wrap" { await wrappedItems(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -159,6 +160,19 @@ enum Drive {
     static func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
 
     // MARK: Output
+
+    /// Long list items in a wide monospaced font: wrapped lines must line up under the item text.
+    static func wrappedItems(_ model: AppModel) async {
+        let saved = model.editorSettings
+        defer { model.editorSettings = saved }
+        model.editorSettings = EditorSettings(font: .monospaced, size: 17, lineWidth: 560)
+        guard let e = await freshNote(model) else { return }
+        await type("Wrapping\n", e)
+        await type("- [ ] req - iteration - datasource - sdk - page data source usage - feedback - dev phase\n", e)
+        await type("- a bullet long enough to wrap onto a second line in this column width\n", e)
+        await type("\n1. a numbered item long enough to wrap onto a second line here too\n", e)
+        await snap("wrap-mono", e)
+    }
 
     /// Opens Settings the way Cmd-, does and photographs each tab.
     static func settings() async {

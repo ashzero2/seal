@@ -92,6 +92,19 @@ extension SelfTest {
         let bodyFont = tagged.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
         let tagFont = tagged.attribute(.font, at: 6, effectiveRange: nil) as? NSFont
         expect(bodyFont?.familyName == tagFont?.familyName, "tags use the selected editor font")
+
+        // A wrapped item's second line starts at the paragraph's headIndent, so the first line's text must too.
+        for font in [EditorFont.sourceSans, .monospaced] {
+            editor.apply(settings: EditorSettings(font: font, size: 17, lineWidth: 680))
+            for (line, start) in [("- [ ] task", 6), ("- [x] done", 6), ("- bullet", 2), ("12. twelfth", 4)] {
+                let s = style(line)
+                let prefix = s.attributedSubstring(from: NSRange(location: 0, length: start)).size().width
+                let head = (s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? -1
+                expect(
+                    abs(prefix - head) < 0.5,
+                    "\(font) \"\(line)\": text starts at \(prefix), wrapped lines at \(head)")
+            }
+        }
         editor.apply(settings: EditorSettings())
 
         func indent(_ s: NSAttributedString) -> CGFloat {

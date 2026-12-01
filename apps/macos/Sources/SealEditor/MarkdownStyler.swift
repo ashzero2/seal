@@ -59,13 +59,14 @@ public enum MarkdownStyler {
             }
         }
         // The pad goes on the marker, not the trailing space: TextKit drops the kern of a line's
-        // last glyph, which put the caret of an empty item onto its bullet or checkbox.
+        // last glyph, which put the caret of an empty item onto its bullet or checkbox. It may be
+        // negative: in a wide font the prefix outgrows listOffset, and wrapped lines start at listOffset.
         func padListPrefix(from: Int, to end: Int, kernAt: Int) {
             guard end > from else { return }
             let used = width(NSRange(location: from, length: end - from))
             let existing = out.attribute(.kern, at: kernAt, effectiveRange: nil) as? CGFloat ?? 0
             out.addAttribute(
-                .kern, value: existing + max(0, Theme.listOffset - used), range: NSRange(location: kernAt, length: 1))
+                .kern, value: existing + Theme.listOffset - used, range: NSRange(location: kernAt, length: 1))
         }
 
         var baseSize = Theme.bodySize
@@ -119,8 +120,9 @@ public enum MarkdownStyler {
                 let used =
                     (ns.substring(with: marker) as NSString).size(withAttributes: [.font: Theme.font(bold: true)]).width
                     + width(afterMarker)
+                // Shrinks by at most the space after the number, so the digits never touch the text.
                 out.addAttribute(
-                    .kern, value: max(0, Theme.listOffset - used),
+                    .kern, value: max(-width(afterMarker), Theme.listOffset - used),
                     range: NSRange(location: marker.upperBound - 1, length: 1))
             }
         case .heading(let level, let hashes, let marker, let revealed):
