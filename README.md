@@ -63,8 +63,15 @@ socket address, so behind a proxy all clients currently share one limit.
 
 ## macOS app (Phase 2, in progress)
 
-Needs macOS 15 or later. Settings (Cmd-,) covers appearance, the editor's font and spacing, sync,
-and exporting every note as a zip of Markdown files.
+Needs macOS 15 or later. Install or update it from the latest release with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/mac.sh | bash
+```
+
+Downloaded this way the app isn't quarantined, so macOS opens it without the Privacy & Security
+step that an un-notarized browser download needs. Settings (Cmd-,) covers appearance, the editor's
+font and spacing, sync, and exporting every note as a zip of Markdown files.
 
 ```sh
 cd apps/macos

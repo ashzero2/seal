@@ -61,11 +61,14 @@ fi
     section "Performance" "${perf[@]+"${perf[@]}"}"
     section "Under the hood" "${inner[@]+"${inner[@]}"}"
     printf '### Install\n\n'
-    printf '**macOS** (15 Sequoia or later, Apple silicon and Intel): open the `.dmg` and drag Seal to Applications.'
     if [ "${MACOS_NOTARIZED:-false}" = true ]; then
-        printf '\n\n'
+        printf '**macOS** (15 Sequoia or later, Apple silicon and Intel): open the `.dmg` and drag Seal to Applications.\n\n'
     else
-        printf ' This build\nisn\x27t notarized yet, so the first launch needs one extra step: right-click Seal, choose **Open**,\nthen **Open** again (or allow it under System Settings → Privacy & Security).\n\n'
+        printf '**macOS** (15 Sequoia or later, Apple silicon and Intel): run this in Terminal to install or update\n'
+        printf 'Seal and open it, with no security prompts:\n\n'
+        printf '```sh\ncurl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/mac.sh | bash\n```\n\n'
+        printf 'Or open the `.dmg` and drag Seal to Applications. This build isn\x27t notarized yet, so macOS blocks\n'
+        printf 'the first launch of each version: open System Settings → Privacy & Security and click **Open Anyway**.\n\n'
     fi
     printf '**Android** (10 or later, 64-bit ARM): download the `.apk` on your phone and open it. Android asks\n'
     printf 'once to allow installs from your browser or file manager. Later releases install over this one.\n\n'
