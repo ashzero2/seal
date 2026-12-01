@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -18,13 +19,45 @@ import (
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	run := serve
+	// `seald backup <file>`: a consistent copy of the live database, taken without stopping the server.
+	if len(os.Args) == 3 && os.Args[1] == "backup" {
+		run = func(log *slog.Logger) error { return backup(log, os.Args[2]) }
+	} else if len(os.Args) > 1 {
+		log.Error("usage: seald [backup <file>]")
+		os.Exit(2)
+	}
 	if err := run(log); err != nil {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func backup(log *slog.Logger, dest string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(cfg.DBPath); err != nil {
+		return fmt.Errorf("no database at %s: %w", cfg.DBPath, err)
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if err := st.Backup(ctx, dest); err != nil {
+		return fmt.Errorf("backup to %s: %w", dest, err)
+	}
+	if err := os.Chmod(dest, 0o600); err != nil {
+		return err
+	}
+	log.Info("backup written", "file", dest)
+	return nil
+}
+
+func serve(log *slog.Logger) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err

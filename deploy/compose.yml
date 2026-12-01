@@ -1,0 +1,34 @@
+# Seal on a server: the sync server behind Caddy, which serves HTTPS with free automatic certificates.
+# Run it through deploy/seal (install, update, backup, restore); settings live in deploy/.env.
+name: seal
+
+services:
+  seal:
+    build: ../server
+    restart: unless-stopped
+    environment:
+      SEAL_REGISTRATION: ${SEAL_REGISTRATION:-first}
+    volumes:
+      - seal-data:/data
+      - ./backups:/backups
+    # No published port: only Caddy reaches it, so the plain-HTTP API never faces the internet.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [seal]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SEAL_DOMAIN: ${SEAL_DOMAIN:?run deploy/seal install first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  seal-data:
+  caddy-data:
+  caddy-config:

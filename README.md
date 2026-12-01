@@ -20,6 +20,30 @@ Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on
 
 ## Server (Phase 3)
 
+### On your own server (VPS)
+
+You need a Debian or Ubuntu server and a domain (or subdomain) whose DNS **A record** points at it.
+Then, on the server:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/get.sh | sudo bash
+```
+
+It asks for the domain and whether to back up nightly, then installs Docker, gets an HTTPS
+certificate (Caddy), and starts Seal. Sign in from the apps with `https://your-domain` and choose
+**Create Account** the first time; only that first account can sign up. Afterwards:
+
+| Command | |
+|---|---|
+| `seal status` | is it up, latest backup |
+| `seal update` | back up, pull the latest Seal, restart |
+| `seal backup` | copy the database now (safe while running; the last 14 are kept in `/opt/seal/deploy/backups`) |
+| `seal restore <file>` | put a backup back (backs up the current state first) |
+| `seal accounts open\|first\|closed` | who may create accounts |
+| `seal logs` | follow the logs |
+
+### Locally
+
 ```sh
 docker compose up -d --build        # http://localhost:8080, data in the `seal-data` volume
 cd server && go test -race ./...    # includes validating every response against spec/openapi.yaml

@@ -44,6 +44,39 @@ func TestMigrationsAreIdempotentAndDataSurvivesReopen(t *testing.T) {
 	}
 }
 
+func TestBackupIsACompleteCopyWhileTheStoreStaysOpen(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	live := open(t, filepath.Join(dir, "seal.db"))
+	u, err := live.CreateUser(ctx, "alice", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if _, err := live.PutNote(ctx, u.ID, NoteWrite{ID: "n1", Body: "kept", BodyFormat: "markdown", CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A second handle, as `seald backup` is a second process beside the server.
+	other := open(t, filepath.Join(dir, "seal.db"))
+	dest := filepath.Join(dir, "backup.db")
+	if err := other.Backup(ctx, dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Backup(ctx, dest); err == nil {
+		t.Fatal("backup overwrote an existing file")
+	}
+
+	copied := open(t, dest)
+	n, err := copied.GetNote(ctx, u.ID, "n1")
+	if err != nil || n.Body != "kept" {
+		t.Fatalf("note in backup: %+v, %v", n, err)
+	}
+	if _, err := copied.UserByUsername(ctx, "alice"); err != nil {
+		t.Fatalf("user in backup: %v", err)
+	}
+}
+
 func TestRefusesNewerSchema(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "seal.db")

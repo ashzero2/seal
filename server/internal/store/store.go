@@ -48,6 +48,13 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
+// Backup writes a consistent copy of the database to dest, which must not exist yet. VACUUM INTO reads
+// one snapshot, so it is safe while another process (the running server) keeps writing.
+func (s *Store) Backup(ctx context.Context, dest string) error {
+	_, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, dest)
+	return err
+}
+
 func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 
 func formatTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

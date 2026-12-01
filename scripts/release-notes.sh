@@ -69,7 +69,7 @@ fi
     fi
     printf '**Android** (10 or later, 64-bit ARM): download the `.apk` on your phone and open it. Android asks\n'
     printf 'once to allow installs from your browser or file manager. Later releases install over this one.\n\n'
-    printf '**Server**: run `seald` with Docker as the [README](%s#server-phase-3) shows.\n\n' "$REPO"
+    printf '**Server**: on a Debian or Ubuntu server, run `curl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/get.sh | sudo bash` ([details](%s#on-your-own-server-vps)).\n\n' "$REPO"
     printf 'Check a download against `SHA256SUMS.txt` with `shasum -a 256 -c SHA256SUMS.txt`.\n'
     if [ -n "$previous" ]; then
         printf '\n**Full changelog**: [%s...%s](%s/compare/%s...%s)\n' "$previous" "$TAG" "$REPO" "$previous" "$TAG"

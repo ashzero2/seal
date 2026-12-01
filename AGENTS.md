@@ -38,7 +38,8 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
 - Settings (ADR-007): one short set on both apps (appearance, editor, sync, data); Source Sans 3 is the
   editor default everywhere; export names and Trash purging live in the shared core. Mac needs macOS 15.
 - Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
-  thin; SQL lives in `internal/store`.
+  thin; SQL lives in `internal/store`. `deploy/` is the self-host kit: `get.sh` bootstraps, `seal`
+  manages (install, update, backup via `seald backup`, restore); Caddy terminates TLS.
 - New decisions that change any of the above get an ADR in `docs/adr/ADR-NNN-title.md`
   (Context, Decision, Rejected, Consequences, max one page) and a one-line update here.
 

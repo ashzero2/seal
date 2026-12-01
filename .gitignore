@@ -90,3 +90,6 @@ __pycache__/
 *.log
 tmp/
 .claude/settings.local.json
+
+# --- Deploy ---
+/deploy/backups/

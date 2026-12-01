@@ -1,0 +1,4 @@
+{$SEAL_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy seal:8080
+}
