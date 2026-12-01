@@ -25,6 +25,7 @@ enum Drive {
         if scenario == "all" || scenario == "blocks" { await blocks(model) }
         if scenario == "all" || scenario == "settings" { await settings() }
         if scenario == "all" || scenario == "wrap" { await wrappedItems(model) }
+        if scenario == "all" || scenario == "tags" { await tagPills(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -172,6 +173,13 @@ enum Drive {
         await type("- a bullet long enough to wrap onto a second line in this column width\n", e)
         await type("\n1. a numbered item long enough to wrap onto a second line here too\n", e)
         await snap("wrap-mono", e)
+    }
+
+    /// Tag capsules at a line start and after text, single- and multi-word: the # to text gap must match.
+    static func tagPills(_ model: AppModel) async {
+        guard let e = await freshNote(model) else { return }
+        await type("Tags\n#alpha\nx #beta\n#gamma delta#\nx #epsilon zeta#\n\n", e)
+        await snap("tags", e)
     }
 
     /// Opens Settings the way Cmd-, does and photographs each tab.
