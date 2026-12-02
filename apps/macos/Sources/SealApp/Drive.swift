@@ -182,22 +182,31 @@ enum Drive {
         await snap("tags", e)
     }
 
-    /// Opens Settings the way Cmd-, does and photographs each tab.
+    /// Opens Settings the way Cmd-, does and photographs each tab in both appearances.
     static func settings() async {
         if let menu = NSApp.mainMenu?.items.first?.submenu,
             let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," })
         {
             menu.performActionForItem(at: index)
         }
-        for tab in ["appearance", "editor", "sync", "data"] {
-            UserDefaults.standard.set(tab, forKey: "settingsTab")
-            await pause(0.6)
-            guard let w = NSApp.windows.first(where: { $0.isVisible && $0 !== window && $0.frame.width > 200 }) else {
-                print("drive: no settings window"); return
+        let saved = AppRuntime.model.appearance
+        for appearance in [Appearance.light, .dark] {
+            AppRuntime.model.appearance = appearance
+            await pause(0.5)
+            for tab in ["appearance", "editor", "sync", "data"] {
+                UserDefaults.standard.set(tab, forKey: "settingsTab")
+                await pause(0.6)
+                guard let w = NSApp.windows.first(where: { $0.isVisible && $0 !== window && $0.frame.width > 200 })
+                else {
+                    print("drive: no settings window")
+                    return
+                }
+                shot += 1
+                AppRuntime.captureWindow(
+                    w, to: "\(dir)/\(String(format: "%02d", shot))-settings-\(appearance.rawValue)-\(tab).png")
             }
-            shot += 1
-            AppRuntime.captureWindow(w, to: "\(dir)/\(String(format: "%02d", shot))-settings-\(tab).png")
         }
+        AppRuntime.model.appearance = saved
     }
 
     static func snap(_ name: String, _ e: EditorController) async {

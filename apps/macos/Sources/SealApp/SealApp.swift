@@ -96,6 +96,7 @@ struct SealApp: App {
         }
         // As the app's only SwiftUI scene, Settings would otherwise open at every launch.
         .defaultLaunchBehavior(.suppressed)
+        .windowResizability(.contentSize)
         .commands {
             CommandGroup(before: .sidebar) {
                 Button(model.sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar") {

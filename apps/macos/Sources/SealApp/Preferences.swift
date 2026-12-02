@@ -7,7 +7,7 @@ enum Appearance: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .system: "Match System"
+        case .system: "System"
         case .light: "Light"
         case .dark: "Dark"
         }
@@ -43,7 +43,13 @@ enum TrashRetention: String, CaseIterable, Identifiable {
 }
 
 extension LineSpacing {
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .tight: "Compact"
+        case .normal: "Normal"
+        case .relaxed: "Spacious"
+        }
+    }
 }
 
 extension EditorSettings {
