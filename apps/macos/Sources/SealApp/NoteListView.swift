@@ -128,7 +128,7 @@ struct NoteListHeader: View {
 
             Spacer(minLength: Space.s)
 
-            HeaderIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)", accent: true) { model.newNote() }
+            HeaderIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)") { model.newNote() }
             HeaderIconButton(systemName: "magnifyingglass", help: "Search (⇧⌘F)", active: model.isSearching) {
                 if model.isSearching { model.closeSearch() } else { model.openSearch() }
             }
