@@ -24,6 +24,8 @@ type Server struct {
 	store   *store.Store
 	log     *slog.Logger
 	limiter *limiter
+	// Registration hashes before it can know whether an account is allowed, so it gets its own budget.
+	registerLimiter *limiter
 
 	registerMu sync.Mutex // serialises the "is registration open?" check with user creation
 }
@@ -34,7 +36,8 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
 	}
 	return &Server{
 		cfg: cfg, store: st, log: log,
-		limiter: newLimiter(10, 15*time.Minute),
+		limiter:         newLimiter(10, 15*time.Minute),
+		registerLimiter: newLimiter(10, 15*time.Minute),
 	}
 }
 

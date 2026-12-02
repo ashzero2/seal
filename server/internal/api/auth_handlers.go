@@ -25,13 +25,30 @@ type sessionJSON struct {
 	UserID   string `json:"user_id"`
 }
 
-// Only the socket address is trusted: behind a reverse proxy, all clients share one key.
-func clientKey(r *http.Request) string {
+// clientKey is the rate-limit identity: normally the socket address. Behind a proxy all clients
+// share that address, so when TrustProxy is set the last X-Forwarded-For hop is used instead.
+func clientKey(r *http.Request, trustProxy bool) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	return host
+	if !trustProxy {
+		return host
+	}
+	forwarded := r.Header.Values("X-Forwarded-For")
+	if len(forwarded) == 0 {
+		return host
+	}
+	// Caddy appends the address it saw, so the rightmost entry is the one it can vouch for.
+	parts := strings.Split(forwarded[len(forwarded)-1], ",")
+	last := strings.TrimSpace(parts[len(parts)-1])
+	if last == "" {
+		return host
+	}
+	if h, _, err := net.SplitHostPort(last); err == nil {
+		last = h
+	}
+	return last
 }
 
 func (c *credentials) validate() (problem string) {
@@ -70,6 +87,14 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request, status int, 
 }
 
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+	key := clientKey(r, s.cfg.TrustProxy)
+	if !s.registerLimiter.allow(key) {
+		w.Header().Set("Retry-After", "900")
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many registration attempts; try again later")
+		return
+	}
+	s.registerLimiter.fail(key) // every attempt costs an Argon2 hash, so successes count too
+
 	var c credentials
 	if !s.decodeJSON(w, r, &c) {
 		return
@@ -121,7 +146,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeJSON(w, r, &c) {
 		return
 	}
-	key := clientKey(r)
+	key := clientKey(r, s.cfg.TrustProxy)
 	if !s.limiter.allow(key) {
 		w.Header().Set("Retry-After", "900")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many failed logins; try again later")

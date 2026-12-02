@@ -1,6 +1,9 @@
 package api
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -44,5 +47,33 @@ func TestLimiterWindow(t *testing.T) {
 	l.reset("ip")
 	if len(l.fails) != 0 {
 		t.Fatal("reset should clear the key")
+	}
+}
+
+func TestLimiterBoundsKeys(t *testing.T) {
+	l := newLimiter(3, time.Minute)
+	l.maxKeys = 4
+	for i := 0; i < 100; i++ {
+		l.fail(fmt.Sprintf("ip-%d", i))
+	}
+	if len(l.fails) > l.maxKeys {
+		t.Fatalf("limiter must bound its key map: %d > %d", len(l.fails), l.maxKeys)
+	}
+}
+
+func TestClientKeyTrustsProxyOnlyWhenAsked(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
+	r.RemoteAddr = "172.18.0.5:41234"
+	r.Header.Set("X-Forwarded-For", "203.0.113.9, 198.51.100.7")
+
+	if got := clientKey(r, false); got != "172.18.0.5" {
+		t.Fatalf("direct: got %q", got)
+	}
+	if got := clientKey(r, true); got != "198.51.100.7" {
+		t.Fatalf("proxied: got %q, want the rightmost hop", got)
+	}
+	r.Header.Del("X-Forwarded-For")
+	if got := clientKey(r, true); got != "172.18.0.5" {
+		t.Fatalf("no header: got %q", got)
 	}
 }

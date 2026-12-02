@@ -123,6 +123,22 @@ func TestLoginRateLimit(t *testing.T) {
 	}
 }
 
+func TestRegisterRateLimit(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.Registration = config.RegistrationOpen })
+	for i := 0; i < 10; i++ {
+		body := obj{"username": "user" + strings.Repeat("x", i), "password": "correct horse battery", "device_name": "d"}
+		if s, out := e.call("POST", "/v1/auth/register", "", body); s != 201 {
+			t.Fatalf("attempt %d: want 201, got %d %v", i+1, s, out)
+		}
+	}
+	s, out, hdr := e.callRaw(
+		"POST", "/v1/auth/register", "",
+		obj{"username": "one-too-many", "password": "correct horse battery", "device_name": "d"}, true)
+	if s != 429 || out["error"].(obj)["code"] != "rate_limited" || hdr.Get("Retry-After") == "" {
+		t.Fatalf("11th registration should be rate limited: %d %v", s, out)
+	}
+}
+
 func TestAuthRequiredAndLogout(t *testing.T) {
 	e := newEnv(t)
 	token := e.register("alice", "d")

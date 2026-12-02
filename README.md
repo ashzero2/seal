@@ -56,10 +56,11 @@ cd server && go run ./cmd/seald     # run without Docker (SEAL_DB defaults to ./
 | `SEAL_DB` | `./data/seal.db` | SQLite file (created `0600`) |
 | `SEAL_REGISTRATION` | `first` | `first` = only the first account, `open`, or `closed` |
 | `SEAL_MAX_BODY_BYTES` | `5242880` | per-note body limit |
+| `SEAL_TRUST_PROXY` | unset | `1` behind a reverse proxy that appends `X-Forwarded-For` (the deploy kit sets it) |
 
 Put it behind a TLS-terminating reverse proxy for anything beyond localhost: the server speaks plain
-HTTP and bearer tokens must not cross the network unencrypted. Login rate limiting keys on the
-socket address, so behind a proxy all clients currently share one limit.
+HTTP and bearer tokens must not cross the network unencrypted. Only set `SEAL_TRUST_PROXY` when
+something in front of the server appends the client address, or clients could spoof it.
 
 ## macOS app (Phase 2, in progress)
 

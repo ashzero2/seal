@@ -8,6 +8,8 @@ services:
     restart: unless-stopped
     environment:
       SEAL_REGISTRATION: ${SEAL_REGISTRATION:-first}
+      # Caddy appends the real client address; without this every client shares one rate-limit key.
+      SEAL_TRUST_PROXY: "1"
     volumes:
       - seal-data:/data
       - ./backups:/backups

@@ -3,14 +3,14 @@ package config
 import "testing"
 
 func TestDefaults(t *testing.T) {
-	for _, k := range []string{"SEAL_ADDR", "SEAL_DB", "SEAL_REGISTRATION", "SEAL_MAX_BODY_BYTES"} {
+	for _, k := range []string{"SEAL_ADDR", "SEAL_DB", "SEAL_REGISTRATION", "SEAL_MAX_BODY_BYTES", "SEAL_TRUST_PROXY"} {
 		t.Setenv(k, "")
 	}
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != ":8080" || c.DBPath != "./data/seal.db" || c.Registration != RegistrationFirst || c.MaxBodyBytes != 5<<20 {
+	if c.Addr != ":8080" || c.DBPath != "./data/seal.db" || c.Registration != RegistrationFirst || c.MaxBodyBytes != 5<<20 || c.TrustProxy {
 		t.Fatalf("defaults: %+v", c)
 	}
 }
