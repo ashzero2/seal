@@ -14,6 +14,8 @@ SHAPES = {
     "format.json": {"name": str, "text": str, "selection": list, "command": str},  # result: object | null
     "flags.json": {"name": str, "local": bool, "remote": bool, "merged": bool},  # base: bool | null
     "export.json": {"name": str, "titles": list, "files": list},
+    "retag.json": {"name": str, "input": str, "tag": str, "output": str},  # to: str | null
+    "tagicon.json": {"name": str, "path": str},  # icon: str | null
 }
 
 
@@ -60,6 +62,10 @@ def main() -> int:
                         and all(isinstance(n, int) for n in result["selection"])
                     ):
                         errors.append(f"{where}: 'result.selection' must be two integers")
+            if fname == "retag.json" and not ("to" in case and (case["to"] is None or isinstance(case["to"], str))):
+                errors.append(f"{where}: 'to' must be a string or null")
+            if fname == "tagicon.json" and not ("icon" in case and (case["icon"] is None or isinstance(case["icon"], str))):
+                errors.append(f"{where}: 'icon' must be a string or null")
             if fname == "export.json":
                 for key in ("titles", "files"):
                     if not all(isinstance(t, str) for t in case.get(key, [])):

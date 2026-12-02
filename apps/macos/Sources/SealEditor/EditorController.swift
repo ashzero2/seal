@@ -216,6 +216,19 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.font = Theme.font()
         textView.typingAttributes = Theme.baseAttributes()
         textView.setFrameSize(textView.frame.size)
+        restyleAll()
+    }
+
+    /// The SF Symbol drawn in a tag's capsule instead of `#`, by tag path; nil keeps the `#`.
+    public var tagSymbol: ((String) -> String?)? {
+        didSet { restyleAll() }
+    }
+
+    /// Call when what `tagSymbol` returns has changed.
+    public func tagSymbolsChanged() { restyleAll() }
+
+    // Fragments are rebuilt only for edited paragraphs, so an attribute-only edit redraws everything.
+    private func restyleAll() {
         guard let storage = textView.textStorage, storage.length > 0 else { return }
         storage.beginEditing()
         storage.edited(.editedAttributes, range: NSRange(location: 0, length: storage.length), changeInLength: 0)
@@ -631,6 +644,8 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textLayoutFragmentFor location: NSTextLocation,
         in textElement: NSTextElement
     ) -> NSTextLayoutFragment {
-        DecorationLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        let fragment = DecorationLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        if Theme.settings.showsTagIcons { fragment.tagSymbol = tagSymbol }
+        return fragment
     }
 }

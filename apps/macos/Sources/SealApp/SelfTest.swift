@@ -113,6 +113,7 @@ enum SelfTest {
         keychainRoundTrip()
         await settingsAndData(model)
         await syncFlows(model)
+        await tagManagement(model)
         finish()
     }
 

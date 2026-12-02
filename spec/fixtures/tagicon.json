@@ -1,0 +1,20 @@
+{
+  "$comment": "Rules: spec/RULES.md section 9. icon is a TagIcons id, or null for the plain #.",
+  "version": 0,
+  "name": "tagicon",
+  "cases": [
+    { "name": "exact keyword", "path": "home", "icon": "home" },
+    { "name": "case-insensitive", "path": "Work", "icon": "work" },
+    { "name": "last segment decides", "path": "work/meetings", "icon": "meetings" },
+    { "name": "trailing s dropped", "path": "recipes", "icon": "food" },
+    { "name": "plural keyword", "path": "groceries", "icon": "shopping" },
+    { "name": "first matching word", "path": "reading list", "icon": "books" },
+    { "name": "words split on dashes", "path": "side-projects", "icon": "projects" },
+    { "name": "words split on underscores", "path": "daily_notes", "icon": "daily" },
+    { "name": "whole segment before words", "path": "inbox zero", "icon": "mail" },
+    { "name": "plural of a plural-less keyword", "path": "cats", "icon": "pets" },
+    { "name": "no match", "path": "sidekicks/seal", "icon": null },
+    { "name": "digits are no keyword", "path": "q1", "icon": null },
+    { "name": "unicode stays unmatched", "path": "café", "icon": null }
+  ]
+}

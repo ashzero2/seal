@@ -27,6 +27,10 @@ struct NoteEditorView: NSViewRepresentable {
         c.controller.scrollView.automaticallyAdjustsContentInsets = false
         c.controller.textView.backgroundColor = .sealEditor
         c.controller.apply(settings: model.editorSettings)
+        let model = self.model
+        c.controller.tagSymbol = { [weak model] path in
+            MainActor.assumeIsolated { model?.tagIcon(for: path)?.symbol }
+        }
 
         let clip = c.controller.scrollView.contentView
         clip.postsBoundsChangedNotifications = true

@@ -196,6 +196,35 @@ func run() throws {
     expect(seen.last == 2 && seen.first == 0, "observation delivers initial value and changes: \(seen)")
 }
 
+// MARK: Renaming and deleting tags
+
+func tagEdits() throws {
+    let store = try NoteStore.inMemory()
+    let a = Note(body: "A\n#work/a x", createdAt: twoDaysAgo, updatedAt: twoDaysAgo)
+    let b = Note(body: "B\n#Work", createdAt: now, updatedAt: now)
+    let c = Note(body: "C\n#work", trashed: true, createdAt: now, updatedAt: now)
+    let d = Note(body: "D\n#workshop", createdAt: now, updatedAt: now)
+    let e = Note(body: "E\n```\n#work\n```", createdAt: now, updatedAt: now)
+    try store.insert([a, b, c, d, e])
+    try store.markSynced(id: a.id, rev: 1, baseBody: a.body)
+
+    expectEqual(try store.renameTag("work", to: "a#b"), 0, "an invalid name renames nothing")
+    expectEqual(try store.renameTag("work", to: "job"), 3, "rename rewrites tagged notes, Trash included")
+    expectEqual(try store.note(id: a.id)?.body, "A\n#job/a x", "subtags follow the rename")
+    expectEqual(try store.note(id: c.id)?.body, "C\n#job", "a trashed note is renamed too")
+    expectEqual(try store.note(id: e.id)?.body, "E\n```\n#work\n```", "code is left alone")
+    expectEqual(try store.note(id: a.id)?.updatedAt, twoDaysAgo, "a rename keeps the modified date")
+    expectEqual(try store.note(id: a.id)?.dirty, true, "a renamed note is queued for sync")
+    expectEqual(try store.tagTree().map(\.id), ["job", "workshop"], "the tag tree follows the rename")
+    expectEqual(try store.tagTree().first?.children.map(\.id), ["job/a"], "subtags move under the new name")
+
+    expectEqual(try store.deleteTag("job"), 3, "delete rewrites tagged notes")
+    expectEqual(try store.note(id: a.id)?.body, "A\nx", "delete keeps the note's other text")
+    expectEqual(try store.note(id: b.id)?.body, "B", "delete drops a tag-only line")
+    expectEqual(try store.tagTree().map(\.id), ["workshop"], "a deleted tag leaves the tree")
+    expectEqual(try store.notes(in: .all).count, 4, "deleting a tag keeps its notes")
+}
+
 // MARK: Sync rules (no rule may lose an edit)
 
 func syncRules() throws {
@@ -540,6 +569,7 @@ func perf() throws {
 
 do {
     try run()
+    try tagEdits()
     try syncRules()
     if !CommandLine.arguments.contains("--no-perf") { try perf() }
 } catch {

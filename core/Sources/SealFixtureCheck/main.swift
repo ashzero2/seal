@@ -15,6 +15,8 @@ struct MergeCase: Decodable {
     let name: String; let base: String; let local: String; let remote: String; let merged: String?
 }
 struct FlagCase: Decodable { let name: String; let base: Bool?; let local: Bool; let remote: Bool; let merged: Bool }
+struct RetagCase: Decodable { let name: String; let input: String; let tag: String; let to: String?; let output: String }
+struct TagIconCase: Decodable { let name: String; let path: String; let icon: String? }
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -73,6 +75,23 @@ for c in load("merge.json", as: MergeCase.self) {
 }
 for c in load("flags.json", as: FlagCase.self) {
     check("flags", c.name, got: FlagMerge.merge(base: c.base, local: c.local, remote: c.remote), want: c.merged)
+}
+
+for c in load("retag.json", as: RetagCase.self) {
+    let got = c.to.map { TagEdit.rename(c.tag, to: $0, in: c.input) } ?? TagEdit.remove(c.tag, from: c.input)
+    check("retag", c.name, got: got, want: c.output)
+}
+for c in load("tagicon.json", as: TagIconCase.self) {
+    check("tagicon", c.name, got: TagIcons.defaultIcon(forPath: c.path)?.id, want: c.icon)
+}
+do {
+    let keywords = TagIcons.all.flatMap(\.keywords)
+    let repeated = Dictionary(grouping: keywords, by: { $0 }).filter { $1.count > 1 }.keys.sorted()
+    check("tagicon", "a keyword belongs to one icon", got: repeated, want: [])
+    check("tagicon", "ids are unique", got: Set(TagIcons.all.map(\.id)).count, want: TagIcons.all.count)
+    check(
+        "tagicon", "keywords are lower-case",
+        got: keywords.filter { $0 != $0.lowercased() }, want: [])
 }
 
 // MARK: Formatting commands

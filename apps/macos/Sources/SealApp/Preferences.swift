@@ -57,6 +57,7 @@ extension EditorSettings {
         static let font = "editorFont", size = "editorFontSize", width = "editorLineWidth"
         static let spacing = "editorLineSpacing", spelling = "editorChecksSpelling", smart = "editorSmartPunctuation"
         static let fontsMigrated = "editorFontSourceSansDefault"
+        static let tagIcons = "editorShowsTagIcons"
     }
 
     static func saved() -> EditorSettings {
@@ -81,6 +82,7 @@ extension EditorSettings {
         s.lineSpacing = d.string(forKey: Keys.spacing).flatMap(LineSpacing.init(rawValue:)) ?? .normal
         if d.object(forKey: Keys.spelling) != nil { s.checksSpelling = d.bool(forKey: Keys.spelling) }
         s.smartPunctuation = d.bool(forKey: Keys.smart)
+        if d.object(forKey: Keys.tagIcons) != nil { s.showsTagIcons = d.bool(forKey: Keys.tagIcons) }
         return s
     }
 
@@ -100,5 +102,6 @@ extension EditorSettings {
         d.set(lineSpacing.rawValue, forKey: Keys.spacing)
         d.set(checksSpelling, forKey: Keys.spelling)
         d.set(smartPunctuation, forKey: Keys.smart)
+        d.set(showsTagIcons, forKey: Keys.tagIcons)
     }
 }

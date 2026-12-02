@@ -45,6 +45,8 @@ public struct EditorSettings: Equatable, Sendable {
     public var checksSpelling = true
     /// Curly quotes and dashes while typing; off by default because they rewrite what you type.
     public var smartPunctuation = false
+    /// A tag's icon in place of its `#` in the capsule, when it has one (`EditorController.tagSymbol`).
+    public var showsTagIcons = true
     public init() {}
     public init(font: EditorFont, size: CGFloat, lineWidth: CGFloat) {
         self.font = font; self.size = size; self.lineWidth = lineWidth

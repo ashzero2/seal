@@ -121,7 +121,11 @@ struct EditorSettingsPane: View {
                 SettingsToggleRow(
                     title: "Smart quotes and dashes",
                     detail: "Can change Markdown links and code.",
-                    isOn: binding(\.smartPunctuation),
+                    isOn: binding(\.smartPunctuation))
+                SettingsToggleRow(
+                    title: "Show tag icons in notes",
+                    detail: "Replaces the # in a tag with its icon from the sidebar.",
+                    isOn: binding(\.showsTagIcons),
                     showsDivider: false)
             }
 

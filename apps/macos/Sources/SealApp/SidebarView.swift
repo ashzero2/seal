@@ -29,6 +29,26 @@ struct SidebarView: View {
             model.selectAdjacentSidebarRow(1); return .handled
         }
         .accessibilityLabel("Sidebar")
+        .sheet(
+            item: Binding(get: { model.editingTag }, set: { if $0 == nil { model.editingTag = nil } })
+        ) { _ in
+            TagEditSheet().environment(model)
+        }
+        .confirmationDialog(
+            "Delete #\(model.tagToDelete?.path ?? "")?",
+            isPresented: Binding(get: { model.tagToDelete != nil }, set: { if !$0 { model.tagToDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Tag", role: .destructive) { model.confirmDeleteTag() }
+        } message: {
+            Text(deleteMessage)
+        }
+    }
+
+    private var deleteMessage: String {
+        let n = model.tagToDelete?.noteCount ?? 0
+        let notes = n == 1 ? "1 note" : "\(n) notes"
+        return "The tag and its subtags are removed from \(notes). The notes themselves stay."
     }
 }
 
@@ -64,6 +84,13 @@ struct SidebarRowView: View {
         .onTapGesture {
             focus.wrappedValue = true
             model.selectSidebar(row.item)
+        }
+        .contextMenu {
+            if let path = row.tagPath {
+                Button("Edit Tag…") { model.editTag(path) }
+                Divider()
+                Button("Delete Tag…", role: .destructive) { model.askDeleteTag(path) }
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

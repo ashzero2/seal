@@ -26,6 +26,7 @@ enum Drive {
         if scenario == "all" || scenario == "settings" { await settings() }
         if scenario == "all" || scenario == "wrap" { await wrappedItems(model) }
         if scenario == "all" || scenario == "tags" { await tagPills(model) }
+        if scenario == "all" || scenario == "tagicons" { await tagIcons(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -180,6 +181,22 @@ enum Drive {
         guard let e = await freshNote(model) else { return }
         await type("Tags\n#alpha\nx #beta\n#gamma delta#\nx #epsilon zeta#\n\n", e)
         await snap("tags", e)
+    }
+
+    /// Tag icons in the sidebar and the editor, the setting that hides the inline ones, and the Edit Tag sheet.
+    static func tagIcons(_ model: AppModel) async {
+        guard let e = await freshNote(model) else { return }
+        await type("Trip\n#travel plans and #home/cooking\n#reading list# with #seal\n\n", e)
+        await snap("tagicons-inline", e)
+        model.editorSettings.showsTagIcons = false
+        await snap("tagicons-inline-off", e)
+        model.editorSettings.showsTagIcons = true
+        model.editTag("travel")
+        await pause(0.8)
+        guard let sheet = window.attachedSheet else { print("drive: no Edit Tag sheet"); return }
+        shot += 1
+        AppRuntime.captureWindow(sheet, to: "\(dir)/\(String(format: "%02d", shot))-tagicons-edit-sheet.png")
+        model.editingTag = nil
     }
 
     /// Opens Settings the way Cmd-, does and photographs each tab in both appearances.

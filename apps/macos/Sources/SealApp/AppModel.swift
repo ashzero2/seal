@@ -63,6 +63,8 @@ struct SidebarRow: Identifiable, Equatable {
     let isExpanded: Bool
     let count: Int?
     var startsSection = false
+    /// As spelled in notes, for tag rows only.
+    var tagPath: String?
 }
 
 // The editor's view of a save. `failed` means the store refused the write; the text stays on
@@ -147,6 +149,10 @@ final class AppModel {
         }
     }
 
+    var tagIcons: TagIconChoices
+    var editingTag: TagDraft?
+    var tagToDelete: TagDeletion?
+
     var isSearching = false
     var showCounts = false
     /// Absent = the default (Notes and top-level tags open).
@@ -164,8 +170,9 @@ final class AppModel {
 
     let sync: SyncController
 
-    init(store: NoteStore, credentials: CredentialStore) {
+    init(store: NoteStore, credentials: CredentialStore, defaults: UserDefaults = .standard) {
         self.store = store
+        self.tagIcons = TagIconChoices(defaults: defaults)
         self.sync = SyncController(store: store, credentialStore: credentials)
         startSidebarObservers()
         restartListObservation()
@@ -217,9 +224,10 @@ final class AppModel {
                 let open = isExpanded(id, default: depth == 0)
                 rows.append(
                     SidebarRow(
-                        id: id, item: .tag(node.id), title: node.name, symbol: "number", depth: depth,
+                        id: id, item: .tag(node.id), title: node.name,
+                        symbol: tagIcons.icon(for: node.path)?.symbol ?? "number", depth: depth,
                         hasChildren: !node.children.isEmpty, isExpanded: open, count: count(node.count),
-                        startsSection: first))
+                        startsSection: first, tagPath: node.path))
                 first = false
                 if open { walk(node.children, depth: depth + 1) }
             }
@@ -244,6 +252,24 @@ final class AppModel {
             for n in nodes { toggledGroups["tag:" + n.id] = true; mark(n.children) }
         }
         mark(tagTree)
+    }
+
+    /// Expanded and collapsed tags keep their state through a rename.
+    func moveGroups(_ tag: String, to path: String) {
+        let moving = toggledGroups.compactMap { key, open in
+            key.hasPrefix("tag:")
+                ? TagEdit.renamedPath(String(key.dropFirst(4)), tag: tag, to: path.lowercased()).map { (key, $0, open) }
+                : nil
+        }
+        for (key, _, _) in moving { toggledGroups[key] = nil }
+        for (_, moved, open) in moving { toggledGroups["tag:" + moved] = open }
+    }
+
+    /// Like `selectSidebar`, but the open note stays open (a renamed tag is the same view).
+    func retargetSidebar(_ item: SidebarItem) {
+        sidebar = item
+        pendingSelectionID = selectedNoteID
+        restartListObservation()
     }
 
     // MARK: Keyboard navigation

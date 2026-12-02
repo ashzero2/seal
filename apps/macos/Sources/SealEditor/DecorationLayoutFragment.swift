@@ -21,6 +21,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
     /// Must match the spacing MarkdownStyler adds around tags, or neighbouring capsules touch.
     static let capsulePadX: CGFloat = 9
     static var tagIconWidth: CGFloat { Theme.bodySize * 1.18 }
+    var tagSymbol: ((String) -> String?)?
 
     override var renderingSurfaceBounds: CGRect {
         // Room for the quote bar, which is drawn half a line spacing below the fragment.
@@ -176,7 +177,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             }
         }
         text.enumerateAttribute(.sealTag, in: whole) { value, run, _ in
-            if let icon = value as? Bool { drawCapsule(run, icon: icon, at: point, in: context) }
+            if let icon = value as? Bool { drawCapsule(run, in: text, icon: icon, at: point, in: context) }
         }
         text.enumerateAttribute(.sealBullet, in: whole) { value, run, _ in
             if let level = value as? Int { drawBullet(run, level: level, at: point, in: context) }
@@ -188,7 +189,10 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
 
     private func glyphX(_ line: NSTextLineFragment, _ index: Int) -> CGFloat { GlyphGeometry.x(line, index) }
 
-    private func drawCapsule(_ run: NSRange, icon: Bool, at point: CGPoint, in context: CGContext) {
+    private func drawCapsule(
+        _ run: NSRange, in text: NSAttributedString, icon: Bool, at point: CGPoint, in context: CGContext
+    ) {
+        let symbol = icon ? symbolName(forTagIn: run, of: text) : nil
         for line in textLineFragments {
             let part = NSIntersectionRange(line.characterRange, run)
             guard part.length > 0 else { continue }
@@ -219,9 +223,34 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
             context.fillPath()
             if icon && part.location == run.location {
-                drawTagIcon(at: CGPoint(x: point.x + b.minX + x0, y: rect.midY), in: context)
+                let origin = CGPoint(x: point.x + b.minX + x0, y: rect.midY)
+                if let symbol, drawSymbol(symbol, at: origin, in: context) { continue }
+                drawTagIcon(at: origin, in: context)
             }
         }
+    }
+
+    private func symbolName(forTagIn run: NSRange, of text: NSAttributedString) -> String? {
+        guard let tagSymbol else { return nil }
+        let scalars = Array(text.attributedSubstring(from: run).string.unicodeScalars)
+        return TextRules.scanTags(inLine: scalars).first.flatMap { tagSymbol($0.path) }
+    }
+
+    /// Centred where the drawn `#` sits; false when the symbol doesn't exist, so the `#` is drawn instead.
+    private func drawSymbol(_ name: String, at point: CGPoint, in context: CGContext) -> Bool {
+        let config = NSImage.SymbolConfiguration(pointSize: Theme.bodySize * 0.78, weight: .medium)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.secondaryLabelColor]))
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(config)
+        else { return false }
+        let size = image.size
+        let centerX = point.x + 7.5 * Theme.bodySize / 17
+        let rect = CGRect(x: centerX - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+        return true
     }
 
     private func drawTagIcon(at point: CGPoint, in context: CGContext) {

@@ -15,8 +15,10 @@ private func makeModel() -> AppModel {
         if CommandLine.arguments.contains("--demo") {
             let store = try NoteStore.inMemory()
             try store.insert(DemoData.notes())
-            // Demo mode never touches the Keychain.
-            return AppModel(store: store, credentials: MemoryCredentialStore())
+            // Demo mode never touches the Keychain, and its tag icon choices start empty each run.
+            let defaults = UserDefaults(suiteName: "app.seal.demo") ?? .standard
+            defaults.removePersistentDomain(forName: "app.seal.demo")
+            return AppModel(store: store, credentials: MemoryCredentialStore(), defaults: defaults)
         }
         let path: String
         if let custom = argument(after: "--db") {
