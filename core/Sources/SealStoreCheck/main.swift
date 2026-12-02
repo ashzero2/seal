@@ -149,9 +149,10 @@ func run() throws {
     // MARK: Trash auto-empty and export
 
     let shelf = try NoteStore.inMemory()
-    let old = try shelf.createNote(body: "Old\nbody one")
-    let recent = try shelf.createNote(body: "Recent")
-    let kept = try shelf.createNote(body: "Old")
+    let exportT0 = Date()
+    let old = try shelf.createNote(body: "Old\nbody one", now: exportT0)
+    let recent = try shelf.createNote(body: "Recent", now: exportT0.addingTimeInterval(1))
+    let kept = try shelf.createNote(body: "Old", now: exportT0.addingTimeInterval(2))
     try shelf.trash(id: old.id, now: Date().addingTimeInterval(-40 * 86_400))
     try shelf.trash(id: recent.id, now: Date().addingTimeInterval(-5 * 86_400))
     expectEqual(
@@ -160,7 +161,7 @@ func run() throws {
     expect(try shelf.note(id: old.id) == nil, "purge removes notes trashed before the cutoff")
     expect(try shelf.note(id: recent.id)?.trashed == true, "purge keeps recently trashed notes")
     try shelf.restore(id: recent.id)
-    _ = try shelf.createNote(body: "old")
+    _ = try shelf.createNote(body: "old", now: exportT0.addingTimeInterval(3))
     expectEqual(
         try shelf.exportNotes().map(\.fileName), ["Recent.md", "Old.md", "old 2.md"],
         "export names follow RULES.md section 7 in creation order")
