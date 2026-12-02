@@ -436,6 +436,18 @@ func syncRules() throws {
 
     do {
         let s = try fresh()
+        try synced(s, id, "clean")
+        try s.setPinned(id: id, false)
+        try s.setArchived(id: id, false)
+        try s.restore(id: id)
+        expectEqual(try s.pendingPushes().count, 0, "no-op flag writes stay clean")
+        try s.setPinned(id: id, true)
+        let n = try s.note(id: id)!
+        expect(n.dirty && n.pinned, "a real flag change is queued")
+    }
+
+    do {
+        let s = try fresh()
         try synced(s, id, "x")
         try s.markNeverSynced(id: id)
         let n = try s.note(id: id)!

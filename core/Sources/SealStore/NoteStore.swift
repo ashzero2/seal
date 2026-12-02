@@ -182,7 +182,9 @@ public final class NoteStore: Sendable {
     private func modify(_ id: String, _ change: (inout Note) -> Void) throws {
         try dbWriter.write { db in
             guard var note = try Note.fetchOne(db, key: id), !note.deleted else { return }
+            let before = note
             change(&note)
+            guard note != before else { return }  // a no-op flag write must not queue a push
             note.dirty = true
             try note.update(db)
         }
