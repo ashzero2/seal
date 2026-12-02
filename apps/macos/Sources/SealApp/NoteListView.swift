@@ -14,6 +14,21 @@ struct NoteListView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBanner() }
         .background(Color.listBackground)
+        .confirmationDialog(
+            model.dangerAction == .emptyTrash ? "Empty Trash?" : "Delete this note permanently?",
+            isPresented: Binding(
+                get: { model.dangerAction != nil },
+                set: { if !$0 { model.dangerAction = nil } }),
+            titleVisibility: .visible
+        ) {
+            if model.dangerAction == .emptyTrash {
+                Button("Empty Trash", role: .destructive) { model.confirmDanger() }
+            } else {
+                Button("Delete Permanently", role: .destructive) { model.confirmDanger() }
+            }
+        } message: {
+            Text("A note that has never synced is gone for good.")
+        }
     }
 
     private var list: some View {
@@ -95,7 +110,7 @@ struct NoteListHeader: View {
                 Toggle("Compact Rows", isOn: Binding(get: { model.listCompact }, set: { model.listCompact = $0 }))
                 if model.isTrash {
                     Divider()
-                    Button("Empty Trash…", role: .destructive) { model.emptyTrash() }
+                    Button("Empty Trash…", role: .destructive) { model.askEmptyTrash() }
                         .disabled(model.notes.isEmpty)
                 }
             } label: {
@@ -113,7 +128,7 @@ struct NoteListHeader: View {
 
             Spacer(minLength: Space.s)
 
-            HeaderIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)") { model.newNote() }
+            HeaderIconButton(systemName: "square.and.pencil", help: "New Note (⌘N)", accent: true) { model.newNote() }
             HeaderIconButton(systemName: "magnifyingglass", help: "Search (⇧⌘F)", active: model.isSearching) {
                 if model.isSearching { model.closeSearch() } else { model.openSearch() }
             }
@@ -228,7 +243,7 @@ struct NoteContextMenu: View {
     var body: some View {
         if note.trashed {
             Button("Restore") { model.restore(note.id) }
-            Button("Delete Permanently", role: .destructive) { model.deleteForever(note.id) }
+            Button("Delete Permanently", role: .destructive) { model.askDeleteForever(note.id) }
         } else {
             Button(note.pinned ? "Unpin" : "Pin") { model.togglePin(note.id) }
             Divider()

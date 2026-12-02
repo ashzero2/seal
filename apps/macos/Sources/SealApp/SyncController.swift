@@ -256,7 +256,12 @@ final class SyncController {
     /// If a cycle is running, one more runs after it: changes may have arrived mid-cycle.
     func syncNow() {
         guard let engine else {
-            if credentials == nil { phase = .signedOut }
+            if credentials == nil {
+                phase = .signedOut
+            } else {
+                // The library is bound to another account; signing in again leads to the upload-or-fresh choice.
+                showingSignIn = true
+            }
             return
         }
         if isPaused { return }
@@ -292,6 +297,9 @@ final class SyncController {
         for r in summary.rejected {
             let title = (try? store.note(id: r.noteID))?.title ?? "A note"
             notices.append(Notice(text: "“\(title.isEmpty ? "Untitled" : title)” can't sync: \(r.message)"))
+        }
+        if summary.incomplete {
+            notices.append(Notice(text: "Some notes still need to sync. Seal will try again on the next cycle."))
         }
         if runAgain { runAgain = false; syncNow() }
     }

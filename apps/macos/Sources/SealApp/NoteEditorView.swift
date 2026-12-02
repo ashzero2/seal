@@ -53,7 +53,11 @@ struct NoteEditorView: NSViewRepresentable {
                 c.knownBody = body
                 c.controller.adoptExternalText(body)
             case .missing:
-                break
+                // Deleted under us (Trash emptied, or another device): stop typing into a tombstone.
+                c.controller.textView.isEditable = false
+                model.noteMissingWhileEditing(id)
+            case .failed:
+                break  // AppModel posted a notice; the text stays and the next keystroke retries
             }
         }
         return c.controller.scrollView
@@ -68,7 +72,7 @@ struct NoteEditorView: NSViewRepresentable {
 
         if c.loadedID != id || id == nil && c.controller.textView.isEditable {
             c.loadedID = id
-            if let id, let note = model.note(id) {
+            if let id, let note = model.note(id), !note.deleted {
                 c.knownBody = note.body
                 c.controller.load(note.body, documentID: id)
                 c.controller.textView.isEditable = true

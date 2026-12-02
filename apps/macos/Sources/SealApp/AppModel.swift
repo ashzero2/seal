@@ -65,6 +65,16 @@ struct SidebarRow: Identifiable, Equatable {
     var startsSection = false
 }
 
+// The editor's view of a save. `failed` means the store refused the write; the text stays on
+// screen and the next keystroke retries from the same base.
+enum EditorSaveResult {
+    case saved
+    case merged(body: String)
+    case conflicted(body: String, copyID: String)
+    case missing
+    case failed
+}
+
 // Lists are driven by GRDB observations, so every write (sync included) updates the UI.
 @MainActor @Observable
 final class AppModel {
@@ -149,6 +159,8 @@ final class AppModel {
     @ObservationIgnored private var listed: [Note] = []
     /// False until a new view or search has listed once: that first result may drop the open note.
     @ObservationIgnored private var listedOnce = false
+    @ObservationIgnored private var saveFailureShown = false
+    @ObservationIgnored private var missingNoticeFor: String?
 
     let sync: SyncController
 
@@ -296,20 +308,46 @@ final class AppModel {
     }
 
     /// If a sync changed the note since `base`, the store merges, and the editor must adopt the returned text.
-    func commitEdit(_ id: String, base: String, text: String) -> EditOutcome {
-        let outcome = (try? store.commitEdit(id: id, base: base, text: text)) ?? .saved
-        if case .conflicted = outcome {
-            sync.post(
-                "A sync changed this note while you were typing. Your text was saved as a “Conflicted copy”.",
-                showsConflicts: true)
+    func commitEdit(_ id: String, base: String, text: String) -> EditorSaveResult {
+        do {
+            let outcome = try store.commitEdit(id: id, base: base, text: text)
+            saveFailureShown = false
+            sync.noteChanged()
+            switch outcome {
+            case .saved: return .saved
+            case .merged(let body): return .merged(body: body)
+            case .conflicted(let body, let copyID):
+                sync.post(
+                    "A sync changed this note while you were typing. Your text was saved as a “Conflicted copy”.",
+                    showsConflicts: true)
+                return .conflicted(body: body, copyID: copyID)
+            case .missing: return .missing
+            }
+        } catch {
+            // Never pretend a failed write succeeded: the editor keeps the text, but it is not stored.
+            if !saveFailureShown {
+                saveFailureShown = true
+                sync.post(
+                    "Seal couldn't save this note (\(error.localizedDescription)). Your text is still on screen; "
+                        + "copy it somewhere safe if this keeps happening.")
+            }
+            return .failed
         }
-        sync.noteChanged()
-        return outcome
+    }
+
+    /// The open note became a tombstone while it was being edited.
+    func noteMissingWhileEditing(_ id: String) {
+        guard missingNoticeFor != id else { return }
+        missingNoticeFor = id
+        sync.post("This note was deleted, so editing stopped. Its text is still on screen.")
     }
 
     /// No merge: for callers that are not an editor.
-    func edit(_ id: String, _ body: String) {
-        _ = try? store.updateBody(id: id, body)
+    func edit(_ id: String, _ body: String) {        do {
+            _ = try store.updateBody(id: id, body)
+        } catch {
+            sync.post("Seal couldn't save this note (\(error.localizedDescription)).")
+        }
         sync.noteChanged()
     }
 
@@ -317,6 +355,22 @@ final class AppModel {
         guard let note = note(id) else { return }
         try? store.setPinned(id: id, !note.pinned)
         sync.noteChanged()
+    }
+
+    /// Deleting without a confirmation lost never-synced notes for good.
+    enum DangerAction: Equatable { case emptyTrash, deleteForever(String) }
+    var dangerAction: DangerAction?
+
+    func askEmptyTrash() { dangerAction = .emptyTrash }
+    func askDeleteForever(_ id: String) { dangerAction = .deleteForever(id) }
+
+    func confirmDanger() {
+        guard let action = dangerAction else { return }
+        dangerAction = nil
+        switch action {
+        case .emptyTrash: emptyTrash()
+        case .deleteForever(let id): deleteForever(id)
+        }
     }
 
     func trash(_ id: String) { try? store.trash(id: id); sync.noteChanged() }
@@ -349,12 +403,19 @@ final class AppModel {
         let store = self.store
         sideTasks.append(
             Task { [weak self] in
-                do { for try await c in store.observeCounts().values(in: store.dbWriter) { self?.counts = c } } catch {}
+                do {
+                    for try await c in store.observeCounts().values(in: store.dbWriter) { self?.counts = c }
+                } catch {
+                    NSLog("Seal: counts observation stopped: %@", String(describing: error))
+                }
             })
         sideTasks.append(
             Task { [weak self] in
-                do { for try await t in store.observeTagTree().values(in: store.dbWriter) { self?.tagTree = t } } catch
-                {}
+                do {
+                    for try await t in store.observeTagTree().values(in: store.dbWriter) { self?.tagTree = t }
+                } catch {
+                    NSLog("Seal: tag tree observation stopped: %@", String(describing: error))
+                }
             })
     }
 
@@ -370,7 +431,9 @@ final class AppModel {
                 for try await notes in observation.values(in: store.dbWriter) {
                     self?.apply(notes)
                 }
-            } catch {}
+            } catch {
+                NSLog("Seal: note list observation stopped: %@", String(describing: error))
+            }
         }
     }
 
