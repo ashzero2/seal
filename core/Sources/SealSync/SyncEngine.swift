@@ -84,6 +84,8 @@ public actor SyncEngine {
         var pages = 0
         while true {
             let page = try await api.changes(token: token, since: cursor, limit: 200)
+            // A rebind can land between pages; never merge another account's notes into this library.
+            try verifyBinding()
             let progressed = page.cursor != cursor
             // Page and cursor commit together, so a crash re-pulls the page rather than skipping it.
             let report = try store.applyRemote(page.notes, cursor: page.cursor)
@@ -94,6 +96,12 @@ public actor SyncEngine {
             guard progressed else { throw SyncError.invalidResponse("changes cursor did not advance") }
             guard pages < 10_000 else { throw SyncError.invalidResponse("too many changes pages") }
         }
+    }
+
+    private func verifyBinding() throws {
+        let known = try store.syncIdentity()
+        guard known.server == api.baseURL.absoluteString else { throw SyncError.accountChanged }
+        if let account, let bound = known.account, bound != account { throw SyncError.accountChanged }
     }
 
     private func push(into summary: inout SyncSummary) async throws {
