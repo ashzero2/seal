@@ -78,7 +78,11 @@ public enum TextMerge {
     /// Concatenating the tokens reproduces the input exactly.
     static func tokenize(_ s: String) -> [Substring] {
         enum Kind { case newline, space, word }
-        func kind(_ c: Character) -> Kind { c.isNewline ? .newline : (c.isWhitespace ? .space : .word) }
+        // Same grapheme cluster, explicit kinds: only \n, \r\n and \r end a line (RULES.md section 5.1).
+    func kind(_ c: Character) -> Kind {
+        if c == "\n" || c == "\r\n" || c == "\r" { return .newline }
+        return c.isWhitespace ? .space : .word
+    }
 
         var tokens: [Substring] = []
         var start = s.startIndex
