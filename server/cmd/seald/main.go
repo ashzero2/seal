@@ -42,12 +42,21 @@ func backup(log *slog.Logger, dest string) error {
 		return fmt.Errorf("no database at %s: %w", cfg.DBPath, err)
 	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, cfg.DBPath)
+	st, err := store.OpenExisting(ctx, cfg.DBPath)
 	if err != nil {
 		return err
 	}
 	defer st.Close()
-	if err := st.Backup(ctx, dest); err != nil {
+	// VACUUM INTO refuses an existing file; write beside it and rename so a failed backup never
+	// leaves a partial file in the rotation.
+	tmp := dest + ".tmp"
+	_ = os.Remove(tmp)
+	if err := st.Backup(ctx, tmp); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("backup to %s: %w", dest, err)
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		_ = os.Remove(tmp)
 		return fmt.Errorf("backup to %s: %w", dest, err)
 	}
 	if err := os.Chmod(dest, 0o600); err != nil {
