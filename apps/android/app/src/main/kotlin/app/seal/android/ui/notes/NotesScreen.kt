@@ -316,6 +316,7 @@ private fun SearchBar(state: NotesUiState, onOpen: () -> Unit, onSearch: (String
 private fun noticeText(notice: SyncNotice): String = when (notice) {
     is SyncNotice.ConflictedCopies -> pluralStringResource(R.plurals.notice_conflicts, notice.count, notice.count)
     is SyncNotice.Refused -> pluralStringResource(R.plurals.notice_refused, notice.count, notice.count, notice.reason)
+    is SyncNotice.Incomplete -> stringResource(R.string.notice_incomplete)
 }
 
 @Composable

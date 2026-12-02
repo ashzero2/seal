@@ -190,6 +190,7 @@ class SyncManager(
             if (summary.rejected.isNotEmpty()) {
                 add(SyncNotice.Refused(++noticeIds, summary.rejected.size, summary.rejected.first().message))
             }
+            if (summary.incomplete) add(SyncNotice.Incomplete(++noticeIds))
         }
         if (added.isNotEmpty()) noticeList.update { it + added }
     }

@@ -140,6 +140,7 @@
         <item quantity="one">A note can’t sync: %2$s</item>
         <item quantity="other">%1$d notes can’t sync: %2$s</item>
     </plurals>
+    <string name="notice_incomplete">Some notes still need to sync. Seal will try again.</string>
     <string name="action_show">Show</string>
 
     <string name="date_just_now">Just now</string>

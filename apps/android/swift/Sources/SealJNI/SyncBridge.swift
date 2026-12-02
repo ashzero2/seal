@@ -69,6 +69,7 @@ private struct SummaryRecord: Encodable {
     let conflictedCopies: [String]
     let conflictedNotes: [String]
     let rejected: [Rejection]
+    let incomplete: Bool
 
     init(_ s: SyncSummary) {
         pushed = s.pushed; inserted = s.pull.inserted; replaced = s.pull.replaced; merged = s.pull.merged
@@ -76,6 +77,7 @@ private struct SummaryRecord: Encodable {
         conflictedCopies = s.pull.conflictedCopies
         conflictedNotes = s.pull.conflictedNotes
         rejected = s.rejected.map { Rejection(noteId: $0.noteID, code: $0.code, message: $0.message) }
+        incomplete = s.incomplete
     }
 }
 

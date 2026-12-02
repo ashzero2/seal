@@ -33,4 +33,7 @@ sealed interface SyncNotice {
 
     /** Notes the server refused (e.g. too large); they stay queued. */
     data class Refused(override val id: Long, val count: Int, val reason: String) : SyncNotice
+
+    /** Push rounds ran out before everything was uploaded; the next cycle carries on. */
+    data class Incomplete(override val id: Long) : SyncNotice
 }

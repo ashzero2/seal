@@ -25,9 +25,11 @@ data class SyncSummary(
     val conflictedNotes: List<String>,
     /** Notes the server refused (e.g. too large); they stay queued. */
     val rejected: List<Rejection>,
+    /** Push rounds ran out with notes still queued; the next cycle carries on. */
+    val incomplete: Boolean = false,
 ) {
     data class Rejection(val noteId: String, val code: String, val message: String)
-    val needsAttention get() = conflictedCopies.isNotEmpty() || rejected.isNotEmpty()
+    val needsAttention get() = incomplete || conflictedCopies.isNotEmpty() || rejected.isNotEmpty()
 }
 
 data class SyncIdentity(val server: String?, val account: String?, val accountName: String?)
@@ -55,6 +57,7 @@ object SealSync {
                 val r = rejected.getJSONObject(it)
                 SyncSummary.Rejection(r.getString("noteId"), r.getString("code"), r.getString("message"))
             },
+            o.optBoolean("incomplete"),
         )
     }
 }
