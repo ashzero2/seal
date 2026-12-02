@@ -3,6 +3,7 @@ package app.seal.android.ui.editor
 import app.seal.android.data.FakeNotesRepository
 import app.seal.core.EditOutcome
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -104,6 +105,23 @@ class EditorViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf(Triple("n", "a", "ab"), Triple("n", "ab", "abc")), repository.commits)
         assertFalse(vm.state.value.conflictSaved)
+    }
+
+    @Test
+    fun typingDuringAMergeKeepsTheNewerKeystrokes() = runTest(dispatcher) {
+        repository.add("n", body = "a")
+        val vm = editor("n")
+        val gate = CompletableDeferred<Unit>()
+        repository.commitGate = gate
+        repository.nextOutcome = EditOutcome.Merged("a remote")
+        vm.textChanged("a local")
+        advanceTimeBy(450)
+        vm.textChanged("a local more")
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.adopt)  // the newer text stays on screen
+        assertEquals(Triple("n", "a remote", "a local more"), repository.commits.last())
     }
 
     @Test

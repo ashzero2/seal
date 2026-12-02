@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.seal.android.data.NotesRepository
 import app.seal.core.EditOutcome
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -118,28 +119,35 @@ class EditorViewModel(
     internal fun finish() {
         appScope.launch {
             flush()
-            if (isNew && stored != null && stored == initial) repository.deleteForever(noteId)
+            val discard = withContext(Dispatchers.Main) { isNew && stored != null && stored == initial }
+            if (discard) repository.deleteForever(noteId)
         }
     }
 
     private suspend fun flush() {
-        pendingSave?.cancel()
+        withContext(Dispatchers.Main) { pendingSave?.cancel() }
         save()
     }
 
     private suspend fun save() = saving.withLock {
-        val text = typed ?: return@withLock
-        val base = stored ?: return@withLock
+        // `stored` and `typed` belong to the main thread; save may run on the app scope after the screen is gone.
+        val text = withContext(Dispatchers.Main) { typed } ?: return@withLock
+        val base = withContext(Dispatchers.Main) { stored } ?: return@withLock
         if (text == base) return@withLock
         when (val outcome = repository.commitEdit(noteId, base, text)) {
-            EditOutcome.Saved -> stored = text
-            is EditOutcome.Merged -> adopt(outcome.body)
-            is EditOutcome.Conflicted -> {
-                adopt(outcome.body)
+            EditOutcome.Saved -> withContext(Dispatchers.Main) { stored = text }
+            is EditOutcome.Merged -> withContext(Dispatchers.Main) { adoptUnlessTypedSince(text, outcome.body) }
+            is EditOutcome.Conflicted -> withContext(Dispatchers.Main) {
+                adoptUnlessTypedSince(text, outcome.body)
                 mutable.update { it.copy(conflictSaved = true) }
             }
-            EditOutcome.Missing -> mutable.update { it.copy(missing = true) }
+            EditOutcome.Missing -> withContext(Dispatchers.Main) { mutable.update { it.copy(missing = true) } }
         }
+    }
+
+    /** A merge must not overwrite keystrokes that arrived while the save was in flight. */
+    private fun adoptUnlessTypedSince(snapshot: String, body: String) {
+        if (typed == snapshot) adopt(body) else stored = body
     }
 
     private fun adopt(body: String) {

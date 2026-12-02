@@ -6,6 +6,7 @@ import app.seal.core.NoteFilter
 import app.seal.core.NoteRow
 import app.seal.core.SidebarCounts
 import app.seal.core.TagNode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,9 @@ class FakeNotesRepository : NotesRepository {
     var tags: List<TagNode> = emptyList()
     /** When set, the next commitEdit returns it instead of saving. */
     var nextOutcome: EditOutcome? = null
+
+    /** When set, commitEdit waits on it after recording the commit, like a slow store round trip. */
+    var commitGate: CompletableDeferred<Unit>? = null
 
     /** Time a commit takes to come back after it has written, like the real store's trip off the main thread. */
     var commitReturnDelayMs = 0L
@@ -55,6 +59,7 @@ class FakeNotesRepository : NotesRepository {
 
     override suspend fun commitEdit(id: String, base: String, text: String): EditOutcome {
         commits += Triple(id, base, text)
+        commitGate?.await()
         nextOutcome?.let { nextOutcome = null; return it }
         val note = notes[id] ?: return EditOutcome.Missing
         notes[id] = note.copy(body = text)
