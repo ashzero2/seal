@@ -349,13 +349,14 @@ func runAll() async throws {
     }
 
     await scenario("two syncs started together share one cycle") {
-        _ = try b.create("# Raced\n\nonly once")
-        async let first = b.sync()
-        async let second = b.sync()
+        let device = b
+        _ = try device.create("# Raced\n\nonly once")
+        async let first = device.sync()
+        async let second = device.sync()
         let (s1, s2) = try await (first, second)
         expect(s1 == s2, "both callers see the same cycle")
         expectEqual(s1.pushed, 1, "the note is pushed once")
-        expectEqual(try b.store.pendingPushes().count, 0, "nothing stays queued")
+        expectEqual(try device.store.pendingPushes().count, 0, "nothing stays queued")
     }
 
     let shared = ServerProcess(
