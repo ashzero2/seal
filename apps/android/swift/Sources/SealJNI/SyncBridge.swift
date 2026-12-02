@@ -25,7 +25,6 @@ private func blocking<T>(_ work: @escaping @Sendable () async throws -> T) throw
 }
 
 private func raiseSync(_ env: Env, _ error: Error) {
-    guard let jni = env.pointee?.pointee, let cls = jni.FindClass(env, "app/seal/core/SyncException") else { return }
     let message: String
     switch error as? SyncError {
     case .unauthorized?: message = "unauthorized: \(error.localizedDescription)"
@@ -35,7 +34,7 @@ private func raiseSync(_ env: Env, _ error: Error) {
     case .accountChanged?: message = "account_changed: \(error.localizedDescription)"
     case nil: message = "other: \(error)"
     }
-    _ = jni.ThrowNew(env, cls, message)
+    throwJava(env, "app/seal/core/SyncException", message)
 }
 
 private func runSync<T>(_ env: Env, _ fallback: T, _ body: () throws -> T) -> T {

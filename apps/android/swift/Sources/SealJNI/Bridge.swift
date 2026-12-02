@@ -84,3 +84,45 @@ public func storeCheck(_ env: Env, _ this: jobject?, _ path: jstring?) -> jstrin
     }
     return javaString(env, report)
 }
+
+// MARK: Exceptions
+
+/// ThrowNew wants "modified UTF-8": supplementary scalars as CESU-8 surrogate pairs and NUL as
+/// C0 80. Passing Swift's native UTF-8 makes CheckJNI abort on emoji in an error message.
+private func modifiedUTF8(_ message: String) -> [CChar] {
+    var out: [UInt8] = []
+    func append(_ unit: UInt32) {
+        if unit < 0x80 {
+            out.append(UInt8(unit))
+        } else if unit < 0x800 {
+            out.append(UInt8(0xC0 | (unit >> 6)))
+            out.append(UInt8(0x80 | (unit & 0x3F)))
+        } else {
+            out.append(UInt8(0xE0 | (unit >> 12)))
+            out.append(UInt8(0x80 | ((unit >> 6) & 0x3F)))
+            out.append(UInt8(0x80 | (unit & 0x3F)))
+        }
+    }
+    for scalar in message.unicodeScalars {
+        let value = scalar.value
+        if value == 0 {
+            out += [0xC0, 0x80]
+        } else if value < 0x10000 {
+            append(value)
+        } else {
+            let pair = value - 0x10000
+            append(0xD800 + (pair >> 10))
+            append(0xDC00 + (pair & 0x3FF))
+        }
+    }
+    return out.map { CChar(bitPattern: $0) } + [0]
+}
+
+/// Throws a Java exception carrying `message` without stepping outside modified UTF-8.
+func throwJava(_ env: Env, _ className: String, _ message: String) {
+    guard let jni = env.pointee?.pointee, let cls = jni.FindClass(env, className) else { return }
+    let bytes = modifiedUTF8(message)
+    bytes.withUnsafeBufferPointer { buffer in
+        if let base = buffer.baseAddress { _ = jni.ThrowNew(env, cls, base) }
+    }
+}

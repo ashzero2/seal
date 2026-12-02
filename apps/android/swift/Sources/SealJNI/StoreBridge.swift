@@ -16,10 +16,7 @@ func store(_ handle: jlong) -> NoteStore {
 
 /// Raises a Java IllegalStateException; the JNI return value is then ignored by the VM.
 private func raise(_ env: Env, _ error: Error) {
-    guard let jni = env.pointee?.pointee, let cls = jni.FindClass(env, "java/lang/IllegalStateException") else {
-        return
-    }
-    _ = jni.ThrowNew(env, cls, "\(error)")
+    throwJava(env, "java/lang/IllegalStateException", "\(error)")
 }
 
 private func run<T>(_ env: Env, _ fallback: T, _ body: () throws -> T) -> T {
