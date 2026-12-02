@@ -33,7 +33,7 @@ val swiftSources = fileTree("$rootDir/swift") {
     include("Package.swift", "Sources/**/*.swift")
 }
 val coreSources = fileTree(rootDir.resolve("../../core")) {
-    include("Package.swift", "Sources/**/*.swift")
+    include("Package.swift", "Sources/SealCore/**/*.swift", "Sources/SealStore/**/*.swift", "Sources/SealSync/**/*.swift")
 }
 val jniLibrary = file("$rootDir/swift/.build-android/jniLibs/arm64-v8a/libSealJNI.so")
 

@@ -81,12 +81,13 @@ struct NoteEditorView: NSViewRepresentable {
                 c.controller.load("")
                 c.controller.textView.isEditable = false
             }
-        } else if let id, !c.controller.textView.hasMarkedText(),
-            let stored = model.note(id), !stored.deleted, stored.body != c.knownBody
-        {
+        } else if let id, !c.controller.textView.hasMarkedText(), let stored = model.note(id), !stored.deleted {
             // Read the store, not the list (a list delivery can be stale); never during IME composition.
-            c.knownBody = stored.body
-            c.controller.adoptExternalText(stored.body)
+            c.controller.textView.isEditable = true
+            if stored.body != c.knownBody {
+                c.knownBody = stored.body
+                c.controller.adoptExternalText(stored.body)
+            }
         }
 
         // Take focus only once the row exists: first responder mid-insert re-enters NSTableView's delegate.
