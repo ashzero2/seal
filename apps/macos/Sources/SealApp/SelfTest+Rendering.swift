@@ -99,7 +99,8 @@ extension SelfTest {
             for (line, start) in [("- [ ] task", 6), ("- [x] done", 6), ("- bullet", 2), ("12. twelfth", 4)] {
                 let s = style(line)
                 let prefix = s.attributedSubstring(from: NSRange(location: 0, length: start)).size().width
-                let head = (s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? -1
+                let head =
+                    (s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.headIndent ?? -1
                 expect(
                     abs(prefix - head) < 0.5,
                     "\(font) \"\(line)\": text starts at \(prefix), wrapped lines at \(head)")
@@ -116,6 +117,73 @@ extension SelfTest {
         expect(hidden(row, 0) && hidden(row, 4) && hidden(row, 9), "table pipes are hidden")
         let cellStart = row.attributedSubstring(from: NSRange(location: 0, length: 6)).size().width
         expect(abs(cellStart - 120 - 8) < 6, "the second cell starts one column over: \(cellStart)")
+        decorationGeometry()
+    }
+
+    /// Capsules are drawn from glyph positions; after a kerned character the caret offset is off by half the kern.
+    static func decorationGeometry() {
+        let editor = EditorController()
+        editor.textView.setFrameSize(NSSize(width: 800, height: 400))
+        editor.load("x #beta")
+        guard let tlm = editor.textView.textLayoutManager else { expect(false, "editor has TextKit 2"); return }
+        tlm.ensureLayout(for: tlm.documentRange)
+        var checked = false
+        tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location, options: [.ensuresLayout]) { f in
+            guard let line = f.textLineFragments.first else { return true }
+            let text = line.attributedString
+            var drawn: CGFloat = 0
+            for i in 0..<4 {  // x, space, #, b
+                let x = GlyphGeometry.x(line, line.characterRange.location + i)
+                expect(abs(x - drawn) < 0.75, "glyph \(i) of \"x #beta\" is drawn at \(drawn), placed at \(x)")
+                let font = text.attribute(.font, at: i, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 17)
+                let kern = text.attribute(.kern, at: i, effectiveRange: nil) as? CGFloat ?? 0
+                drawn +=
+                    (text.string as NSString).substring(with: NSRange(location: i, length: 1))
+                    .size(withAttributes: [.font: font]).width + kern
+            }
+            checked = true
+            return false
+        }
+        expect(checked, "\"x #beta\" was laid out")
+
+        func spaceBefore(_ s: NSAttributedString) -> CGFloat {
+            (s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.paragraphSpacingBefore
+                ?? -1
+        }
+        let afterText = MarkdownStyler.style(paragraph: "## Plan", fence: .none, followsBlank: false)
+        let afterBlank = MarkdownStyler.style(paragraph: "## Plan", fence: .none, followsBlank: true)
+        expect(spaceBefore(afterText) > 0, "a heading right after text keeps its top spacing")
+        expect(spaceBefore(afterBlank) == 0, "a blank line above a heading replaces its top spacing")
+
+        // Live: the editor must tell the styler what is above, and restyle when that changes.
+        func headingSpacing(_ body: String) -> CGFloat {
+            editor.load(body)
+            var found: CGFloat = -1
+            tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location, options: [.ensuresLayout]) { f in
+                guard let p = f.textElement as? NSTextParagraph, p.attributedString.string.hasPrefix("## ") else {
+                    return true
+                }
+                found = spaceBefore(p.attributedString)
+                return false
+            }
+            return found
+        }
+        expect(headingSpacing("Title\nText\n\n## Plan") == 0, "live: heading after a blank line has no extra gap")
+        expect(headingSpacing("Title\nText\n## Plan") > 0, "live: heading right after text keeps its gap")
+        editor.load("Title\nText\n\n## Plan")
+        if let storage = editor.textView.textStorage {
+            storage.replaceCharacters(in: NSRange(location: 11, length: 0), with: "x")  // type into the blank line
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        var restyled: CGFloat = -1
+        tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location, options: [.ensuresLayout]) { f in
+            guard let p = f.textElement as? NSTextParagraph, p.attributedString.string.hasPrefix("## ") else {
+                return true
+            }
+            restyled = spaceBefore(p.attributedString)
+            return false
+        }
+        expect(restyled > 0, "typing into the blank line above a heading gives it its gap back: \(restyled)")
     }
 }
 

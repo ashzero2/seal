@@ -546,6 +546,13 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         line.drop(while: { $0 == " " || $0 == "\t" }).first == ">"
     }
 
+    /// A blank line above already spaces a heading, so it drops its own top spacing (no double gap).
+    static func previousLineIsBlank(before range: NSRange, in ns: NSString) -> Bool {
+        guard range.location > 0 else { return false }
+        let prev = ns.substring(with: ns.lineRange(for: NSRange(location: range.location - 1, length: 0)))
+        return prev.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     static func nextLineIsQuote(after range: NSRange, in ns: NSString) -> Bool {
         guard range.upperBound < ns.length else { return false }
         return isQuoteLine(ns.substring(with: ns.lineRange(for: NSRange(location: range.upperBound, length: 0))))
@@ -570,6 +577,7 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let reveal: [Int]?
         let table: TableRowContext?
         let endsQuote: Bool
+        let followsBlank: Bool
     }
     /// TextKit re-requests unchanged paragraphs after an edit, so styled results are memoized by content.
     private var styleCache: [StyleKey: NSAttributedString] = [:]
@@ -602,13 +610,15 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         let fence = fenceRole(atLineStart: range.location)
         let table = fence == .none ? tableContext(forLine: range, in: storage.string as NSString) : nil
         let endsQuote = !Self.nextLineIsQuote(after: range, in: storage.string as NSString)
+        let followsBlank = Self.previousLineIsBlank(before: range, in: storage.string as NSString)
         let key = StyleKey(
             text: text, fence: fence, isTitle: range.location == titleStart,
-            reveal: reveal.map { [$0.location, $0.length] }, table: table, endsQuote: endsQuote)
+            reveal: reveal.map { [$0.location, $0.length] }, table: table, endsQuote: endsQuote,
+            followsBlank: followsBlank)
         if let hit = styleCache[key] { return NSTextParagraph(attributedString: hit) }
         let styled = MarkdownStyler.style(
             paragraph: key.text, fence: key.fence, isTitle: key.isTitle, reveal: reveal, table: table,
-            endsQuote: endsQuote)
+            endsQuote: endsQuote, followsBlank: followsBlank)
         if styleCache.count > 4096 { styleCache.removeAll(keepingCapacity: true) }
         styleCache[key] = styled
         return NSTextParagraph(attributedString: styled)

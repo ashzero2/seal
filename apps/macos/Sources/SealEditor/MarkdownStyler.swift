@@ -34,7 +34,7 @@ public enum MarkdownStyler {
     public static func style(
         paragraph text: String, fence: FenceLine, isTitle: Bool = false,
         reveal: NSRange? = nil, table: TableRowContext? = nil,
-        endsQuote: Bool = true
+        endsQuote: Bool = true, followsBlank: Bool = false
     ) -> NSAttributedString {
         let ns = text as NSString
         var lineLen = ns.length
@@ -131,7 +131,8 @@ public enum MarkdownStyler {
                 [
                     .font: Theme.font(size: baseSize, bold: true),
                     .paragraphStyle: Theme.paragraphStyle(
-                        before: isTitle ? 0 : Theme.headingSpaceBefore(level: level), after: isTitle ? 14 : 8,
+                        before: isTitle || followsBlank ? 0 : Theme.headingSpaceBefore(level: level),
+                        after: isTitle ? 14 : 8,
                         lineSpacing: 3),
                 ], range: lineRange)
             if revealed {

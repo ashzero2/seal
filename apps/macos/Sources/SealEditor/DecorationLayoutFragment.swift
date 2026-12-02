@@ -1,6 +1,20 @@
 import AppKit
 import SealCore
 
+public enum GlyphGeometry {
+    // locationForCharacter is a caret offset, which sits halfway into the previous glyph's kern; adding
+    // that half back gives where the glyph is drawn. Without it a tag after a word drifted 6pt left.
+    public static func x(_ line: NSTextLineFragment, _ index: Int) -> CGFloat {
+        var x = line.locationForCharacter(at: index).x
+        if index > line.characterRange.location,
+            let kern = line.attributedString.attribute(.kern, at: index - 1, effectiveRange: nil) as? CGFloat
+        {
+            x += kern / 2
+        }
+        return x
+    }
+}
+
 /// Paints code blocks, quote bars, tag capsules, bullets and checkboxes over plain markdown text.
 /// The syntax they replace is zero-width (see `MarkdownStyler`), so this fragment paints over it.
 final class DecorationLayoutFragment: NSTextLayoutFragment {
@@ -172,11 +186,13 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         }
     }
 
+    private func glyphX(_ line: NSTextLineFragment, _ index: Int) -> CGFloat { GlyphGeometry.x(line, index) }
+
     private func drawCapsule(_ run: NSRange, icon: Bool, at point: CGPoint, in context: CGContext) {
         for line in textLineFragments {
             let part = NSIntersectionRange(line.characterRange, run)
             guard part.length > 0 else { continue }
-            let x0 = line.locationForCharacter(at: part.location).x
+            let x0 = glyphX(line, part.location)
             // TextKit can drop the trailing kern at line ends; measure the visible glyph instead.
             let lastHidden =
                 part.upperBound == run.upperBound && part.length > 1
@@ -184,7 +200,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
                     as? NSColor) == .clear
             let x1: CGFloat
             if lastHidden {
-                x1 = line.locationForCharacter(at: part.upperBound - 1).x
+                x1 = glyphX(line, part.upperBound - 1)
             } else {
                 let ns = line.attributedString.string as NSString
                 let last = ns.rangeOfComposedCharacterSequence(at: part.upperBound - 1)
@@ -192,7 +208,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
                     line.attributedString.attribute(.font, at: last.location, effectiveRange: nil) as? NSFont
                     ?? Theme.font()
                 let width = (ns.substring(with: last) as NSString).size(withAttributes: [.font: font]).width
-                x1 = line.locationForCharacter(at: last.location).x + width
+                x1 = glyphX(line, last.location) + width
             }
             let b = line.typographicBounds
             let rect = CGRect(
@@ -248,8 +264,8 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             let lastWidth = (ns.substring(with: NSRange(location: last, length: 1)) as NSString).size(withAttributes: [
                 .font: font
             ]).width
-            let x0 = line.locationForCharacter(at: part.location).x
-            let x1 = line.locationForCharacter(at: last).x + lastWidth
+            let x0 = glyphX(line, part.location)
+            let x1 = glyphX(line, last) + lastWidth
             let b = line.typographicBounds
             let style = text.attribute(.paragraphStyle, at: part.location, effectiveRange: nil) as? NSParagraphStyle
             let spacing = style?.lineSpacing ?? Theme.lineSpacing
