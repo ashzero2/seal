@@ -3,6 +3,7 @@ import SealStore
 import SwiftUI
 
 struct EditorChrome: View {
+    @Environment(\.sealColors) private var palette
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -27,9 +28,9 @@ struct EditorChrome: View {
             // Solid band with a short fade: scrolled text must not collide with the capsule.
             .background(alignment: .top) {
                 VStack(spacing: 0) {
-                    Color.editorBackground.frame(height: Chrome.headerHeight - 6)
+                    palette.editor.frame(height: Chrome.headerHeight - 6)
                     LinearGradient(
-                        colors: [.editorBackground, .editorBackground.opacity(0)], startPoint: .top, endPoint: .bottom
+                        colors: [palette.editor, palette.editor.opacity(0)], startPoint: .top, endPoint: .bottom
                     )
                     .frame(height: 18)
                 }
@@ -49,6 +50,7 @@ struct EditorChrome: View {
 // MARK: Top capsule
 
 private struct TopCapsule: View {
+    @Environment(\.sealColors) private var palette
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -59,7 +61,7 @@ private struct TopCapsule: View {
                 Image(systemName: "bold.italic.underline")
                     .font(.system(size: 14))
                     .foregroundStyle(
-                        model.showsFormatBar ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary)
+                        model.showsFormatBar ? AnyShapeStyle(palette.accent) : AnyShapeStyle(.secondary)
                     )
                     .frame(width: 36, height: 32)
                     .contentShape(Rectangle())

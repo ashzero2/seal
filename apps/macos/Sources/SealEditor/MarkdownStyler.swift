@@ -92,7 +92,7 @@ public enum MarkdownStyler {
                 lineSpacing: Theme.blockLineSpacing)
             out.addAttributes([.sealQuote: depth, .paragraphStyle: quoteStyle], range: lineRange)
             out.addAttribute(
-                .foregroundColor, value: NSColor.secondaryLabelColor,
+                .foregroundColor, value: Theme.secondary,
                 range: NSRange(location: prefix.upperBound, length: lineLen - prefix.upperBound))
         case .listItem(let item):
             let x = CGFloat(item.level) * Theme.listIndent
@@ -110,13 +110,14 @@ public enum MarkdownStyler {
                 padListPrefix(from: box.lowerBound, to: box.upperBound, kernAt: box.lowerBound + 2)  // on "]"
                 if checked {
                     let rest = NSRange(location: item.contentStart, length: lineLen - item.contentStart)
-                    out.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: rest)
+                    out.addAttribute(.foregroundColor, value: Theme.secondary, range: rest)
                 }
             case .bullet:
                 out.addAttributes([.foregroundColor: NSColor.clear, .sealBullet: item.level % 3], range: marker)
                 padListPrefix(from: marker.location, to: afterMarker.upperBound, kernAt: marker.upperBound - 1)
             case .ordered:
-                out.addAttributes([.foregroundColor: Theme.accent, .font: Theme.font(bold: true)], range: marker)
+                out.addAttributes(
+                    [.foregroundColor: Theme.palette.marker, .font: Theme.font(bold: true)], range: marker)
                 let used =
                     (ns.substring(with: marker) as NSString).size(withAttributes: [.font: Theme.font(bold: true)]).width
                     + width(afterMarker)
@@ -166,7 +167,7 @@ public enum MarkdownStyler {
         out.addAttributes(
             [
                 .font: Theme.font(mono: true),
-                .foregroundColor: isFence ? Theme.dim : NSColor.labelColor,
+                .foregroundColor: isFence ? Theme.dim : Theme.text,
                 .sealCodeBlock: position.rawValue,
                 .paragraphStyle: style,
             ], range: lineRange)
@@ -259,7 +260,7 @@ public enum MarkdownStyler {
             guard let target = URL(string: url) else { return }
             out.addAttributes(
                 [
-                    .link: target, .foregroundColor: NSColor.linkColor,
+                    .link: target, .foregroundColor: Theme.palette.link,
                     .underlineStyle: NSUnderlineStyle.single.rawValue,
                 ], range: r)
         }
@@ -283,7 +284,7 @@ public enum MarkdownStyler {
                 let whole = Self.ns(r), alt = Self.ns(altRange)
                 if revealed {
                     dim(whole)
-                    out.addAttribute(.foregroundColor, value: NSColor.labelColor, range: alt)
+                    out.addAttribute(.foregroundColor, value: Theme.text, range: alt)
                 } else {
                     hide(NSRange(location: whole.location, length: 2), in: out)  // "!["
                     hide(NSRange(location: alt.upperBound, length: whole.upperBound - alt.upperBound), in: out)
@@ -335,7 +336,7 @@ public enum MarkdownStyler {
         let lo = range.location, hi = range.upperBound
         out.addAttributes(
             [
-                .foregroundColor: NSColor.labelColor,
+                .foregroundColor: Theme.palette.tagText,
                 .font: Theme.font(size: min(baseSize, Theme.bodySize)),
                 .sealTag: !editing,
             ], range: range)

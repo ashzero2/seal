@@ -94,7 +94,7 @@ struct SealApp: App {
     var body: some Scene {
         // The main window is AppKit (see MainWindow.swift); this scene only carries the menus.
         Settings {
-            SettingsView().environment(model)
+            Themed { SettingsView() }.environment(model)
         }
         // As the app's only SwiftUI scene, Settings would otherwise open at every launch.
         .defaultLaunchBehavior(.suppressed)

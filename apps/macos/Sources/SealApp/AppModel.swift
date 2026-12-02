@@ -149,6 +149,16 @@ final class AppModel {
         }
     }
 
+    @ObservationIgnored let defaults: UserDefaults
+    /// Per device, like Appearance (ADR-008).
+    var themeID: String {
+        didSet { if themeID != oldValue { applyTheme() } }
+    }
+    var customAccent: ThemeColor? {
+        didSet { if customAccent != oldValue { applyTheme() } }
+    }
+    var colors: SealColors
+
     var tagIcons: TagIconChoices
     var editingTag: TagDraft?
     var tagToDelete: TagDeletion?
@@ -172,7 +182,13 @@ final class AppModel {
 
     init(store: NoteStore, credentials: CredentialStore, defaults: UserDefaults = .standard) {
         self.store = store
+        self.defaults = defaults
         self.tagIcons = TagIconChoices(defaults: defaults)
+        let saved = Self.savedTheme(defaults)
+        themeID = saved.id
+        customAccent = saved.accent
+        AppTheme.apply(Themes.theme(id: saved.id), accent: saved.accent)
+        colors = SealColors(AppTheme.surfaces)
         self.sync = SyncController(store: store, credentialStore: credentials)
         startSidebarObservers()
         restartListObservation()
@@ -369,7 +385,8 @@ final class AppModel {
     }
 
     /// No merge: for callers that are not an editor.
-    func edit(_ id: String, _ body: String) {        do {
+    func edit(_ id: String, _ body: String) {
+        do {
             _ = try store.updateBody(id: id, body)
         } catch {
             sync.post("Seal couldn't save this note (\(error.localizedDescription)).")

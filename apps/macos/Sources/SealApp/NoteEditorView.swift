@@ -15,7 +15,12 @@ struct NoteEditorView: NSViewRepresentable {
         var knownBody = ""
         weak var model: AppModel?
         var scrollObserver: NSObjectProtocol?
-        deinit { if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) } }
+        var themeObserver: NSObjectProtocol?
+        deinit {
+            for observer in [scrollObserver, themeObserver].compactMap({ $0 }) {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -27,6 +32,12 @@ struct NoteEditorView: NSViewRepresentable {
         c.controller.scrollView.automaticallyAdjustsContentInsets = false
         c.controller.textView.backgroundColor = .sealEditor
         c.controller.apply(settings: model.editorSettings)
+        c.controller.apply(theme: model.theme, accent: model.customAccent)
+        c.themeObserver = NotificationCenter.default.addObserver(
+            forName: .sealThemeChanged, object: nil, queue: .main
+        ) { [weak c] _ in
+            MainActor.assumeIsolated { c?.controller.textView.backgroundColor = .sealEditor }
+        }
         let model = self.model
         c.controller.tagSymbol = { [weak model] path in
             MainActor.assumeIsolated { model?.tagIcon(for: path)?.symbol }

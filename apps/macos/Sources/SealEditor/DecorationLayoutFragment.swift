@@ -114,7 +114,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             // Quote lines have no paragraph spacing, so consecutive bars join without a gap.
             let (y, h) = contentSpan(text, at: point)
             let spacing = lineSpacing(of: text)
-            context.setFillColor(NSColor.tertiaryLabelColor.cgColor)
+            context.setFillColor(Theme.dim.cgColor)
             for level in 0..<depth {
                 let bar = CGRect(
                     x: point.x + left + CGFloat(level) * Theme.quoteIndent, y: y + spacing / 2, width: 3, height: h)
@@ -167,7 +167,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         text.enumerateAttribute(.sealImage, in: whole) { value, run, _ in
             if value != nil {
                 drawRun(
-                    run, in: text, fill: NSColor.controlAccentColor.withAlphaComponent(0.16), padX: 4, radius: 5,
+                    run, in: text, fill: Theme.palette.imageFill, padX: 4, radius: 5,
                     at: point, context: context)
             }
         }
@@ -219,7 +219,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
                 x: point.x + b.minX + x0 - Self.capsulePadX, y: point.y + b.minY - 2,
                 width: (x1 - x0) + 2 * Self.capsulePadX, height: b.height - Theme.lineSpacing + 6)
             let radius = rect.height / 2
-            context.setFillColor(Theme.capsuleFill.cgColor)
+            context.setFillColor(Theme.palette.tagFill.cgColor)
             context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
             context.fillPath()
             if icon && part.location == run.location {
@@ -239,13 +239,15 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
     /// Centred where the drawn `#` sits; false when the symbol doesn't exist, so the `#` is drawn instead.
     private func drawSymbol(_ name: String, at point: CGPoint, in context: CGContext) -> Bool {
         let config = NSImage.SymbolConfiguration(pointSize: Theme.bodySize * 0.78, weight: .medium)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [.secondaryLabelColor]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [Theme.palette.tagIcon]))
+        guard
+            let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(config)
         else { return false }
         let size = image.size
         let centerX = point.x + 7.5 * Theme.bodySize / 17
-        let rect = CGRect(x: centerX - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height)
+        let rect = CGRect(
+            x: centerX - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
@@ -256,7 +258,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
     private func drawTagIcon(at point: CGPoint, in context: CGContext) {
         let scale = Theme.bodySize / 17
         let x = point.x + 1 * scale, y = point.y
-        context.setStrokeColor(NSColor.secondaryLabelColor.cgColor)
+        context.setStrokeColor(Theme.palette.tagIcon.cgColor)
         context.setLineWidth(1.6 * scale)
         context.setLineCap(.round)
         for offset: CGFloat in [4, 10] {
@@ -314,7 +316,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         let y = lineCenterY(line, at: point)
         let d = Theme.bulletSize
         let rect = CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)
-        let accent = Theme.accent.cgColor
+        let accent = Theme.palette.marker.cgColor
         switch level {
         case 0:
             context.setFillColor(accent)
@@ -345,11 +347,11 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         let path = CGPath(
             roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), cornerWidth: 4.5, cornerHeight: 4.5, transform: nil)
         if checked {
-            context.setStrokeColor(NSColor.secondaryLabelColor.withAlphaComponent(0.65).cgColor)
+            context.setStrokeColor(Theme.secondary.withAlphaComponent(0.65).cgColor)
             context.setLineWidth(1.2)
             context.addPath(path)
             context.strokePath()
-            context.setStrokeColor(NSColor.secondaryLabelColor.cgColor)
+            context.setStrokeColor(Theme.secondary.cgColor)
             context.setLineWidth(1.8)
             context.setLineCap(.round)
             context.setLineJoin(.round)
@@ -358,7 +360,7 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             context.addLine(to: CGPoint(x: rect.minX + s * 0.74, y: rect.minY + s * 0.32))
             context.strokePath()
         } else {
-            context.setStrokeColor(NSColor.labelColor.withAlphaComponent(0.40).cgColor)
+            context.setStrokeColor(Theme.text.withAlphaComponent(0.40).cgColor)
             context.setLineWidth(1.5)
             context.addPath(path)
             context.strokePath()

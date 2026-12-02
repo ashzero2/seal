@@ -10,10 +10,34 @@ struct AppearanceSettings: View {
     var body: some View {
         @Bindable var model = model
         SettingsPane {
-            SettingsSection("Theme") {
-                SettingsThemePicker(appearance: $model.appearance)
+            SettingsSection("Appearance") {
+                SettingsThemePicker(appearance: $model.appearance, theme: model.theme)
             }
-            SettingsFooter("System follows your Mac. Seal's paper tones are the same in light and dark.")
+            SettingsFooter("System follows your Mac.")
+
+            SettingsSection("Theme") {
+                SettingsThemeGrid(selection: $model.themeID)
+                SettingsRow(
+                    title: "Accent colour",
+                    detail: model.customAccent == nil ? "The theme's own." : "Yours, in every theme.",
+                    showsDivider: false
+                ) {
+                    HStack(spacing: Space.s) {
+                        if model.customAccent != nil {
+                            SettingsButton("Use Theme's") { model.customAccent = nil }
+                        }
+                        ColorPicker(
+                            "Accent colour",
+                            selection: Binding(
+                                get: { Color(nsColor: AppTheme.surfaces.accent) },
+                                set: { model.setCustomAccent(NSColor($0)) }),
+                            supportsOpacity: false
+                        )
+                        .labelsHidden()
+                    }
+                }
+            }
+            SettingsFooter("Themes and accent are set per device, not synced.")
 
             SettingsSection("Reading") {
                 SettingsRow(
@@ -140,7 +164,7 @@ struct EditorSettingsPane: View {
 
             SettingsSection("Preview") {
                 SettingsWell {
-                    SettingsTypeSpecimen(settings: model.editorSettings)
+                    SettingsTypeSpecimen(settings: model.editorSettings, theme: model.theme, accent: model.customAccent)
                 }
                 .frame(height: 166)
                 .accessibilityHidden(true)

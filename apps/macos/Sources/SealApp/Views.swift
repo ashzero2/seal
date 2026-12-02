@@ -2,6 +2,7 @@ import SealStore
 import SwiftUI
 
 struct EditorPane: View {
+    @Environment(\.sealColors) private var palette
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -11,7 +12,7 @@ struct EditorPane: View {
             .overlay {
                 if model.selectedNoteID == nil {
                     ZStack {
-                        Color.editorBackground
+                        palette.editor
                         Text("No note selected  ·  ⌘N for a new one")
                             .font(.system(size: 13))
                             .foregroundStyle(.tertiary)
@@ -27,7 +28,7 @@ struct EditorPane: View {
                     get: { model.sync.showingSignIn },
                     set: { if !$0 { model.sync.cancelSignIn() } })
             ) {
-                SignInSheet().environment(model)
+                Themed { SignInSheet() }.environment(model)
             }
     }
 }

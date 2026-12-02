@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Custom rows, not a system `List`: selection is a neutral fill, not accent blue.
 struct SidebarView: View {
+    @Environment(\.sealColors) private var palette
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
 
@@ -18,7 +19,7 @@ struct SidebarView: View {
             .padding(.bottom, Space.l)
         }
         .safeAreaInset(edge: .top, spacing: 0) { SidebarHeader() }
-        .background(Color.sidebarBackground)
+        .background(palette.sidebar)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -32,7 +33,7 @@ struct SidebarView: View {
         .sheet(
             item: Binding(get: { model.editingTag }, set: { if $0 == nil { model.editingTag = nil } })
         ) { _ in
-            TagEditSheet().environment(model)
+            Themed { TagEditSheet() }.environment(model)
         }
         .confirmationDialog(
             "Delete #\(model.tagToDelete?.path ?? "")?",

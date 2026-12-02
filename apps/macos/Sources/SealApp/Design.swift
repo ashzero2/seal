@@ -1,4 +1,6 @@
 import AppKit
+import SealCore
+import SealEditor
 import SwiftUI
 
 enum Space {
@@ -36,17 +38,82 @@ extension NSColor {
         }
     }
 
-    static let sealSidebar = seal(light: 0xEEEEEF, dark: 0x2A2A2C)
-    static let sealList = seal(light: 0xF7F7F7, dark: 0x242425)
-    static let sealEditor = seal(light: 0xFFFFFF, dark: 0x1E1E1E)
-    static let sealDivider = seal(light: 0xDEDEE0, dark: 0x141415)
+    static var sealSidebar: NSColor { AppTheme.surfaces.sidebar }
+    static var sealList: NSColor { AppTheme.surfaces.list }
+    static var sealEditor: NSColor { AppTheme.surfaces.editor }
+    static var sealDivider: NSColor { AppTheme.surfaces.divider }
+}
+
+/// The current theme's surfaces (ADR-008). Main thread only; `AppModel.applyTheme` replaces them and
+/// posts `sealThemeChanged` for AppKit views, while SwiftUI reads them from `\.sealColors`.
+enum AppTheme {
+    struct Surfaces {
+        let key: String
+        let sidebar, list, editor, divider, accent: NSColor
+
+        init(theme: SealTheme, accent: ThemeColor?) {
+            key = theme.id + (accent.map { ":\($0.light)" } ?? "")
+            sidebar = .themed(theme.sidebar)
+            list = .themed(theme.list)
+            editor = .themed(theme.editor)
+            divider = .themed(theme.divider)
+            self.accent = (accent ?? theme.accent).map { .themed($0) } ?? .controlAccentColor
+        }
+    }
+
+    nonisolated(unsafe) private(set) static var surfaces = Surfaces(theme: Themes.standard, accent: nil)
+
+    static func apply(_ theme: SealTheme, accent: ThemeColor?) {
+        surfaces = Surfaces(theme: theme, accent: accent)
+        NotificationCenter.default.post(name: .sealThemeChanged, object: nil)
+    }
+}
+
+extension Notification.Name {
+    static let sealThemeChanged = Notification.Name("seal.themeChanged")
+}
+
+/// SwiftUI's view of `AppTheme`: an environment value, so every view that reads it redraws on a change.
+struct SealColors: Equatable {
+    let key: String
+    let sidebar, list, editor, divider, accent: Color
+
+    init(_ s: AppTheme.Surfaces) {
+        key = s.key
+        sidebar = Color(nsColor: s.sidebar)
+        list = Color(nsColor: s.list)
+        editor = Color(nsColor: s.editor)
+        divider = Color(nsColor: s.divider)
+        accent = Color(nsColor: s.accent)
+    }
+
+    static func == (a: SealColors, b: SealColors) -> Bool { a.key == b.key }
+}
+
+private struct SealColorsKey: EnvironmentKey {
+    static let defaultValue = SealColors(AppTheme.Surfaces(theme: Themes.standard, accent: nil))
+}
+
+extension EnvironmentValues {
+    var sealColors: SealColors {
+        get { self[SealColorsKey.self] }
+        set { self[SealColorsKey.self] = newValue }
+    }
+}
+
+/// Wrap each window's root view: reading `model.colors` here is what makes a theme change redraw it.
+struct Themed<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    let content: Content
+
+    init(@ViewBuilder _ content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        content.environment(\.sealColors, model.colors)
+    }
 }
 
 extension Color {
-    static let sidebarBackground = Color(nsColor: .sealSidebar)
-    static let listBackground = Color(nsColor: .sealList)
-    static let editorBackground = Color(nsColor: .sealEditor)
-
     /// Neutral on purpose: accent blue is reserved for things you can act on, never for "where am I".
     static var selectionFill: Color { Color.primary.opacity(0.09) }
     static var hairline: Color { Color.primary.opacity(0.07) }

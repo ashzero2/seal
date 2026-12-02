@@ -1,4 +1,5 @@
 import AppKit
+import SealCore
 
 extension NSAttributedString.Key {
     static let sealTag = NSAttributedString.Key("seal.tag")
@@ -139,8 +140,13 @@ enum Theme {
         }
     }
 
-    static var dim: NSColor { .tertiaryLabelColor }
-    static var accent: NSColor { .controlAccentColor }
+    /// Main thread only, like `settings`; set by `EditorController.apply(theme:accent:)`.
+    nonisolated(unsafe) static var palette = EditorPalette(theme: Themes.standard, accent: nil)
+
+    static var text: NSColor { palette.text }
+    static var secondary: NSColor { palette.secondary }
+    static var dim: NSColor { palette.dim }
+    static var accent: NSColor { palette.accent }
     /// Amber rather than yellow: yellow over a dark page turns olive.
     static var highlightBackground: NSColor {
         NSColor(name: nil) { a in
@@ -155,8 +161,11 @@ enum Theme {
         NSColor(name: nil) { _ in NSColor.labelColor.withAlphaComponent(alpha) }
     }
 
-    /// Tag capsule, code block and inline-code fills: neutral, so they work on any background.
-    static var capsuleFill: NSColor { translucentLabel(0.17) }
+    static func translucentAccent(_ alpha: CGFloat) -> NSColor {
+        NSColor(name: nil) { _ in NSColor.controlAccentColor.withAlphaComponent(alpha) }
+    }
+
+    /// Code block and inline-code fills: neutral, so they work on any background.
     static var codeBlockFill: NSColor { translucentLabel(0.06) }
     static var inlineCodeFill: NSColor { translucentLabel(0.09) }
 
@@ -176,7 +185,7 @@ enum Theme {
     static func baseAttributes() -> [NSAttributedString.Key: Any] {
         [
             .font: font(),
-            .foregroundColor: NSColor.labelColor,
+            .foregroundColor: Theme.text,
             .paragraphStyle: paragraphStyle(),
         ]
     }

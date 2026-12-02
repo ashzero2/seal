@@ -1,11 +1,14 @@
 import AppKit
+import SealCore
 import SealEditor
 import SwiftUI
 
 // MARK: - Theme
 
 struct SettingsThemePicker: View {
+    @Environment(\.sealColors) private var palette
     @Binding var appearance: Appearance
+    let theme: SealTheme
 
     var body: some View {
         HStack(spacing: 10) {
@@ -15,13 +18,13 @@ struct SettingsThemePicker: View {
                     appearance = option
                 } label: {
                     VStack(spacing: 7) {
-                        ThemeThumbnail(appearance: option)
+                        ThemeThumbnail(appearance: option, theme: theme)
                             .frame(height: 76)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(
-                                        selected ? Color.primary.opacity(0.55) : Color(nsColor: .sealDivider),
+                                        selected ? Color.primary.opacity(0.55) : palette.divider,
                                         lineWidth: selected ? 1.5 : 1)
                             }
                         Text(option.label)
@@ -40,69 +43,116 @@ struct SettingsThemePicker: View {
     }
 }
 
+/// Every theme as a light/dark split thumbnail; the selected one is outlined.
+struct SettingsThemeGrid: View {
+    @Environment(\.sealColors) private var palette
+    @Binding var selection: String
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(Themes.all) { theme in
+                let selected = selection == theme.id
+                Button {
+                    selection = theme.id
+                } label: {
+                    VStack(spacing: 6) {
+                        ThemeThumbnail(appearance: .system, theme: theme, scale: 0.62)
+                            .frame(height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(
+                                        selected ? Color.primary.opacity(0.55) : palette.divider,
+                                        lineWidth: selected ? 1.5 : 1)
+                            }
+                        Text(theme.name)
+                            .font(.system(size: 11.5, weight: selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? Color.primary : Color.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(theme.name) theme")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.top, 2)
+        .padding(.bottom, 6)
+    }
+}
+
 private struct ThemeThumbnail: View {
     let appearance: Appearance
+    let theme: SealTheme
+    /// The bars have fixed widths, so a narrow thumbnail needs them smaller.
+    var scale: CGFloat = 1
 
     var body: some View {
         switch appearance {
         case .system:
-            GeometryReader { geo in
-                ZStack {
-                    MiniWindow(dark: false)
-                    MiniWindow(dark: true)
-                        .mask(alignment: .trailing) {
-                            Rectangle().frame(width: geo.size.width / 2)
+            ZStack {
+                MiniWindow(theme: theme, dark: false, scale: scale)
+                MiniWindow(theme: theme, dark: true, scale: scale)
+                    .mask {
+                        HStack(spacing: 0) {
+                            Color.clear; Color.black
                         }
-                }
+                    }
             }
         case .light:
-            MiniWindow(dark: false)
+            MiniWindow(theme: theme, dark: false, scale: scale)
         case .dark:
-            MiniWindow(dark: true)
+            MiniWindow(theme: theme, dark: true, scale: scale)
         }
     }
 }
 
 private struct MiniWindow: View {
+    let theme: SealTheme
     let dark: Bool
+    let scale: CGFloat
 
-    private var sidebar: Color { paper(dark ? 0x201E1B : 0xEFEBE4) }
-    private var list: Color { paper(dark ? 0x1D1C19 : 0xF5F2EC) }
-    private var editor: Color { paper(dark ? 0x1A1917 : 0xFAF8F4) }
-    private var ink: Color { paper(dark ? 0xECE8E1 : 0x1D1B18) }
+    private var sidebar: Color { paper(theme.sidebar) }
+    private var list: Color { paper(theme.list) }
+    private var editor: Color { paper(theme.editor) }
+    private var ink: Color { paper(theme.text ?? ThemeColor(0x1D1D1F, 0xECECEE)) }
+    // The system accent stands in when the theme has none, as it does in the window.
+    private var accent: Color { theme.accent.map(paper) ?? Color(nsColor: .controlAccentColor) }
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 5) {
-                bar(18, height: 3, opacity: 0.55)
-                bar(22, height: 2)
-                bar(16, height: 2)
+                bar(18 * scale, height: 3, opacity: 0.55)
+                bar(22 * scale, height: 2)
+                bar(16 * scale, height: 2)
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 7 * scale)
             .padding(.top, 12)
-            .frame(width: 42, alignment: .topLeading)
+            .frame(width: 42 * scale, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .top)
             .background(sidebar)
 
             VStack(alignment: .leading, spacing: 6) {
-                bar(26, height: 3, opacity: 0.55)
-                bar(34, height: 2)
-                bar(28, height: 2)
-                bar(31, height: 2)
+                bar(26 * scale, height: 3, opacity: 0.55)
+                bar(34 * scale, height: 2)
+                bar(28 * scale, height: 2)
+                bar(31 * scale, height: 2)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 8 * scale)
             .padding(.top, 12)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .top)
             .background(list)
 
             VStack(alignment: .leading, spacing: 6) {
-                bar(38, height: 5, opacity: 0.75)
-                bar(52, height: 2)
-                bar(44, height: 2)
-                bar(30, height: 2)
+                bar(38 * scale, height: 5, opacity: 0.75)
+                bar(52 * scale, height: 2)
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous).fill(accent).frame(width: 14 * scale, height: 3)
+                bar(30 * scale, height: 2)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 8 * scale)
             .padding(.top, 14)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -116,8 +166,9 @@ private struct MiniWindow: View {
             .frame(width: width, height: height)
     }
 
-    private func paper(_ hex: UInt32) -> Color {
-        Color(
+    private func paper(_ color: ThemeColor) -> Color {
+        let hex = dark ? color.dark : color.light
+        return Color(
             .sRGB,
             red: Double((hex >> 16) & 0xff) / 255,
             green: Double((hex >> 8) & 0xff) / 255,
@@ -130,9 +181,12 @@ private struct MiniWindow: View {
 /// The real editor, made read-only: the preview cannot drift from what typing looks like.
 struct SettingsTypeSpecimen: NSViewRepresentable {
     let settings: EditorSettings
+    let theme: SealTheme
+    let accent: ThemeColor?
 
     final class Coordinator {
         var controller: EditorController?
+        var applied: (theme: String, accent: ThemeColor?)?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -154,6 +208,10 @@ struct SettingsTypeSpecimen: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let controller = context.coordinator.controller else { return }
         controller.apply(settings: settings)
+        if context.coordinator.applied?.theme != theme.id || context.coordinator.applied?.accent != accent {
+            context.coordinator.applied = (theme.id, accent)
+            controller.apply(theme: theme, accent: accent)
+        }
     }
 
     private static let sample = """
@@ -167,6 +225,7 @@ struct SettingsTypeSpecimen: NSViewRepresentable {
 
 /// A miniature of the three-column window in the current theme; no controls, just the look.
 struct SettingsWindowPreview: View {
+    @Environment(\.sealColors) private var palette
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
@@ -183,9 +242,9 @@ struct SettingsWindowPreview: View {
             .padding(.top, 12)
             .frame(width: 104, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Color.sidebarBackground)
+            .background(palette.sidebar)
 
-            Rectangle().fill(Color(nsColor: .sealDivider)).frame(width: 1)
+            Rectangle().fill(palette.divider).frame(width: 1)
 
             VStack(alignment: .leading, spacing: 10) {
                 Text("All Notes")
@@ -206,9 +265,9 @@ struct SettingsWindowPreview: View {
             .padding(.top, 12)
             .frame(width: 152, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Color.listBackground)
+            .background(palette.list)
 
-            Rectangle().fill(Color(nsColor: .sealDivider)).frame(width: 1)
+            Rectangle().fill(palette.divider).frame(width: 1)
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("A quiet place for notes")
@@ -217,17 +276,17 @@ struct SettingsWindowPreview: View {
                 RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.22)).frame(width: 150, height: 2)
                 Text("#writing")
                     .font(.system(size: 8, weight: .medium))
-                    .foregroundStyle(SettingsPalette.accent)
+                    .foregroundStyle(palette.accent)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
-                    .background(SettingsPalette.accent.opacity(0.1), in: Capsule())
+                    .background(palette.accent.opacity(0.1), in: Capsule())
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
             .padding(.top, 13)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Color.editorBackground)
+            .background(palette.editor)
         }
         .frame(height: 180)
         .accessibilityHidden(true)

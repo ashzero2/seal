@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Custom rows, not a system `List`: the selection must be a neutral fill, not accent blue.
 struct NoteListView: View {
+    @Environment(\.sealColors) private var palette
     @Environment(AppModel.self) private var model
     @FocusState private var listFocused: Bool
 
@@ -13,7 +14,7 @@ struct NoteListView: View {
             list
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBanner() }
-        .background(Color.listBackground)
+        .background(palette.list)
         .confirmationDialog(
             model.dangerAction == .emptyTrash ? "Empty Trash?" : "Delete this note permanently?",
             isPresented: Binding(

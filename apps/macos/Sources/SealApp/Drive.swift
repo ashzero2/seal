@@ -1,4 +1,5 @@
 import AppKit
+import SealCore
 import SealEditor
 
 // Keys go through NSWindow.sendEvent, so they take the real keyboard path (keyDown, interpretKeyEvents).
@@ -27,6 +28,7 @@ enum Drive {
         if scenario == "all" || scenario == "wrap" { await wrappedItems(model) }
         if scenario == "all" || scenario == "tags" { await tagPills(model) }
         if scenario == "all" || scenario == "tagicons" { await tagIcons(model) }
+        if scenario == "all" || scenario == "themes" { await themes(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -181,6 +183,39 @@ enum Drive {
         guard let e = await freshNote(model) else { return }
         await type("Tags\n#alpha\nx #beta\n#gamma delta#\nx #epsilon zeta#\n\n", e)
         await snap("tags", e)
+    }
+
+    /// The window in every theme and appearance, on a note with tags, a list and a link; then Settings.
+    static func themes(_ model: AppModel) async {
+        guard let e = await freshNote(model) else { return }
+        await type("Theme check\n#work/meetings and #ideas\n- a bullet\n1. a number\n[a link](https://x.io)\n", e)
+        window.makeFirstResponder(nil)
+        let saved = (model.appearance, model.themeID)
+        for theme in Themes.all {
+            model.themeID = theme.id
+            for appearance in [Appearance.light, .dark] {
+                model.appearance = appearance
+                await pause(0.5)
+                shot += 1
+                AppRuntime.captureWindow(
+                    window, to: "\(dir)/\(String(format: "%02d", shot))-theme-\(theme.id)-\(appearance.rawValue).png")
+            }
+        }
+        model.themeID = "paper"
+        model.appearance = .light
+        if let menu = NSApp.mainMenu?.items.first?.submenu,
+            let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," })
+        {
+            menu.performActionForItem(at: index)
+        }
+        UserDefaults.standard.set("appearance", forKey: "settingsTab")
+        await pause(0.8)
+        if let w = NSApp.windows.first(where: { $0.isVisible && $0 !== window && $0.frame.width > 200 }) {
+            shot += 1
+            AppRuntime.captureWindow(w, to: "\(dir)/\(String(format: "%02d", shot))-theme-settings.png")
+            w.close()
+        }
+        (model.appearance, model.themeID) = saved
     }
 
     /// Tag icons in the sidebar and the editor, the setting that hides the inline ones, and the Edit Tag sheet.

@@ -34,11 +34,9 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
 
         textView.isRichText = false
         textView.font = Theme.font()
-        textView.textColor = .labelColor
         textView.drawsBackground = true
         textView.backgroundColor = .textBackgroundColor
-        textView.insertionPointColor = Theme.accent
-        textView.selectedTextAttributes = [.backgroundColor: NSColor.selectedTextBackgroundColor]
+        applyColors()
         textView.allowsUndo = true
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
@@ -46,10 +44,6 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
-        textView.linkTextAttributes = [
-            .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue,
-            .cursor: NSCursor.pointingHand,
-        ]
         // Auto-correction, completion, smart insert/delete and inline predictions would rewrite markdown
         // behind the styler's back (e.g. inside "- [ ]"); spelling stays underlined but is never changed.
         textView.isAutomaticSpellingCorrectionEnabled = false
@@ -217,6 +211,25 @@ public final class EditorController: NSObject, NSTextContentStorageDelegate, NST
         textView.typingAttributes = Theme.baseAttributes()
         textView.setFrameSize(textView.frame.size)
         restyleAll()
+    }
+
+    /// Colours for every editor in the process (ADR-008); `accent` overrides the theme's.
+    public func apply(theme: SealTheme, accent: ThemeColor?) {
+        Theme.palette = EditorPalette(theme: theme, accent: accent)
+        styleCache.removeAll()
+        applyColors()
+        textView.typingAttributes = Theme.baseAttributes()
+        restyleAll()
+    }
+
+    private func applyColors() {
+        textView.textColor = Theme.text
+        textView.insertionPointColor = Theme.accent
+        textView.selectedTextAttributes = [.backgroundColor: Theme.palette.selection]
+        textView.linkTextAttributes = [
+            .foregroundColor: Theme.palette.link, .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .cursor: NSCursor.pointingHand,
+        ]
     }
 
     /// The SF Symbol drawn in a tag's capsule instead of `#`, by tag path; nil keeps the `#`.

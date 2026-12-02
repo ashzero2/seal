@@ -69,7 +69,18 @@ final class MainWindowController: NSWindowController {
         window.center()
         window.setFrameAutosaveName("SealMainWindow")
         super.init(window: window)
+        themeObserver = NotificationCenter.default.addObserver(
+            forName: .sealThemeChanged, object: nil, queue: .main
+        ) { [weak window, weak columns] _ in
+            MainActor.assumeIsolated {
+                window?.backgroundColor = .sealEditor
+                columns?.splitView.needsDisplay = true
+            }
+        }
     }
+
+    private var themeObserver: NSObjectProtocol?
+    deinit { if let themeObserver { NotificationCenter.default.removeObserver(themeObserver) } }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -95,9 +106,9 @@ final class ColumnsController: NSSplitViewController {
 
     init(model: AppModel) {
         self.model = model
-        sidebarItem = NSSplitViewItem(viewController: Self.host(SidebarView().environment(model)))
-        listItem = NSSplitViewItem(viewController: Self.host(NoteListView().environment(model)))
-        editorItem = NSSplitViewItem(viewController: Self.host(EditorPane().environment(model)))
+        sidebarItem = NSSplitViewItem(viewController: Self.host(Themed { SidebarView() }.environment(model)))
+        listItem = NSSplitViewItem(viewController: Self.host(Themed { NoteListView() }.environment(model)))
+        editorItem = NSSplitViewItem(viewController: Self.host(Themed { EditorPane() }.environment(model)))
         super.init(nibName: nil, bundle: nil)
         let split = ColumnSplitView()
         split.isVertical = true  // side by side; a bare NSSplitView stacks its panes

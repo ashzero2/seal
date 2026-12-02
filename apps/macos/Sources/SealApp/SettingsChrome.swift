@@ -19,14 +19,16 @@ enum SettingsPalette {
 }
 
 struct SettingsDivider: View {
+    @Environment(\.sealColors) private var palette
     var body: some View {
         Rectangle()
-            .fill(Color(nsColor: .sealDivider))
+            .fill(palette.divider)
             .frame(height: 1)
     }
 }
 
 struct SettingsPane<Content: View>: View {
+    @Environment(\.sealColors) private var palette
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -39,7 +41,7 @@ struct SettingsPane<Content: View>: View {
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color.listBackground)
+        .background(palette.list)
         .background(SettingsFocusClearing().frame(width: 0, height: 0))
     }
 }
@@ -155,6 +157,7 @@ struct SettingsChoice<Value: Hashable>: Identifiable {
 }
 
 struct SettingsSegmented<Value: Hashable>: View {
+    @Environment(\.sealColors) private var palette
     let options: [SettingsChoice<Value>]
     @Binding var selection: Value
 
@@ -170,7 +173,7 @@ struct SettingsSegmented<Value: Hashable>: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 22)
                         .background(
-                            option.value == selection ? Color.editorBackground : Color.clear,
+                            option.value == selection ? palette.editor : Color.clear,
                             in: RoundedRectangle(cornerRadius: 5, style: .continuous)
                         )
                         .contentShape(Rectangle())
@@ -237,16 +240,17 @@ struct SettingsStepperButton: View {
 }
 
 struct SettingsWell<Content: View>: View {
+    @Environment(\.sealColors) private var palette
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .frame(maxWidth: .infinity)
-            .background(Color.editorBackground)
+            .background(palette.editor)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(nsColor: .sealDivider), lineWidth: 1)
+                    .strokeBorder(palette.divider, lineWidth: 1)
             }
     }
 }

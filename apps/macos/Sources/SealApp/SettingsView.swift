@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Seal → Settings (Cmd-,). Changes apply as they are made, per the macOS convention.
 struct SettingsView: View {
+    @Environment(\.sealColors) private var palette
     @AppStorage("settingsTab") private var tab = SettingsTab.appearance
 
     var body: some View {
@@ -18,7 +19,7 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: SettingsMetrics.width, height: SettingsMetrics.height)
-        .background(Color.listBackground)
+        .background(palette.list)
         .background(SettingsWindowStyler().frame(width: 0, height: 0))
         .navigationTitle(tab.title)
     }
@@ -47,6 +48,7 @@ enum SettingsTab: String, CaseIterable {
 }
 
 private struct SettingsTabBar: View {
+    @Environment(\.sealColors) private var palette
     @Binding var selection: SettingsTab
 
     var body: some View {
@@ -58,7 +60,7 @@ private struct SettingsTabBar: View {
         }
         .padding(.horizontal, 18)
         .frame(height: 50)
-        .background(Color.sidebarBackground)
+        .background(palette.sidebar)
         .overlay(alignment: .bottom) { SettingsDivider() }
     }
 }

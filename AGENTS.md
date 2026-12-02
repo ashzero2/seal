@@ -35,6 +35,8 @@ Seal: self-hostable, tag-first markdown notes. Bear-class macOS app, native Andr
   Material Symbols as vector drawables, all user-facing text in `strings.xml`.
 - Android look (ADR-006): paper neutrals, Source Sans 3 only, seal red solely for tags, caret, the
   new-note button and destructive actions; hierarchy by type, not cards; empty states are words.
+- Themes (ADR-008): presets live in `SealCore.Themes` for both apps, plus a custom accent, per device;
+  a nil colour is the platform's own. The Mac defaults to Default (system colours), Android to Paper.
 - Settings (ADR-007): one short set on both apps (appearance, editor, sync, data); Source Sans 3 is the
   editor default everywhere; export names and Trash purging live in the shared core. Mac needs macOS 15.
 - Server (`server/`): `cmd/seald` entry point, `internal/{api,auth,config,store}`. Handlers stay
