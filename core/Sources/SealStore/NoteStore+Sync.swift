@@ -265,7 +265,9 @@ extension NoteStore {
             return
         }
 
-        let base = local.baseBody ?? ""
+        // No base survives a rebind. Treat the arriving body as the base so the local text stands:
+        // the user chose to upload this library, and an empty base turned every difference into a copy.
+        let base = local.baseBody ?? r.body
         if let merged = TextMerge.merge(base: base, local: local.body, remote: r.body) {
             let d = derive(merged)
             local.body = merged

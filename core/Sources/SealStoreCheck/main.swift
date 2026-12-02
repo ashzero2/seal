@@ -446,6 +446,13 @@ func syncRules() throws {
         try s.resetSyncState()
         expect(try s.syncCursor() == nil && (try s.syncValue("server")) == nil, "resetSyncState forgets the server")
         expect(try s.pendingPushes().count == 1, "everything is queued for upload after a reset")
+
+        // A rebind wipes the base; the library being uploaded must still win over the target account's copy.
+        try s.updateBody(id: id, "shared body plus a local tail")
+        let afterRebind = try s.applyRemote([remote(id, "shared body", rev: 1)], cursor: nil)
+        expect(afterRebind.conflictedCopies.isEmpty, "a rebind does not conflict-copy a note with no base")
+        expectEqual(try s.note(id: id)?.body, "shared body plus a local tail", "the uploaded library wins")
+        expect(try s.note(id: id)?.dirty == true, "and stays queued for the new server")
     }
 }
 
