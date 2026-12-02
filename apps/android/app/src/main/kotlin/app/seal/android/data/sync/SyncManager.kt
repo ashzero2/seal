@@ -4,6 +4,8 @@ import app.seal.android.data.account.CredentialStore
 import app.seal.android.data.account.Credentials
 import app.seal.core.SyncException
 import app.seal.core.SyncSummary
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -121,7 +123,15 @@ class SyncManager(
         polling?.cancel()
         polling = null
         scope.launch {
-            if (current != null && runCatching { service.pendingChangeCount() }.getOrDefault(0) > 0) background.schedule()
+            if (current == null) return@launch
+            val pending = try {
+                service.pendingChangeCount()
+            } catch (e: Exception) {
+                // Without the count the edits wait for the next foreground; do not schedule blind.
+                Log.e("Seal", "could not count pending edits", e)
+                return@launch
+            }
+            if (pending > 0) background.schedule()
         }
     }
 
@@ -152,6 +162,13 @@ class SyncManager(
             true
         } catch (e: SyncException) {
             failed(e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A decode or store failure must not take the process down; show it as a server problem.
+            Log.e("Seal", "sync failed", e)
+            mutable.update { it.copy(syncing = false, problem = SyncProblem.Server(e.message ?: "Sync failed.")) }
+            false
         }
     }
 

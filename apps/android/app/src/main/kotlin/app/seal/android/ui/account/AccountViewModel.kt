@@ -11,6 +11,7 @@ import app.seal.android.data.sync.SyncController
 import app.seal.android.data.sync.SyncService
 import app.seal.android.data.sync.SyncState
 import app.seal.core.SyncException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -111,6 +112,10 @@ class AccountViewModel(private val service: SyncService, private val sync: SyncC
                 }
             } catch (e: SyncException) {
                 form.update { it.copy(submitting = false, error = e.toSignInError()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                form.update { it.copy(submitting = false, error = SignInError.Server(e.message ?: "Something went wrong.")) }
             }
         }
     }
@@ -120,8 +125,16 @@ class AccountViewModel(private val service: SyncService, private val sync: SyncC
         val choice = form.value.choice ?: return
         viewModelScope.launch {
             val c = choice.credentials
-            service.switchAccount(c.server, c.userId, c.username, keepNotes)
-            finish(c)
+            try {
+                service.switchAccount(c.server, c.userId, c.username, keepNotes)
+                finish(c)
+            } catch (e: SyncException) {
+                form.update { it.copy(error = e.toSignInError()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                form.update { it.copy(error = SignInError.Server(e.message ?: "Could not switch account.")) }
+            }
         }
     }
 
