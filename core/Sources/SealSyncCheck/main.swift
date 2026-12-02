@@ -348,6 +348,16 @@ func runAll() async throws {
         expectEqual(try phone.library(), before, "identical to what A had")
     }
 
+    await scenario("two syncs started together share one cycle") {
+        _ = try b.create("# Raced\n\nonly once")
+        async let first = b.sync()
+        async let second = b.sync()
+        let (s1, s2) = try await (first, second)
+        expect(s1 == s2, "both callers see the same cycle")
+        expectEqual(s1.pushed, 1, "the note is pushed once")
+        expectEqual(try b.store.pendingPushes().count, 0, "nothing stays queued")
+    }
+
     let shared = ServerProcess(
         binary: serverBinary, dbPath: workDir.appendingPathComponent("three.db").path,
         env: ["SEAL_REGISTRATION": "open"])

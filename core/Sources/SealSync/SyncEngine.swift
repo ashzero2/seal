@@ -6,6 +6,8 @@ public struct SyncSummary: Equatable, Sendable {
     public var pushed = 0
     public var conflictsResolved = 0
     public var rejected: [Rejection] = []
+    /// Push rounds ran out with notes still queued; the next cycle carries on.
+    public var incomplete = false
 
     public struct Rejection: Equatable, Sendable {
         public let noteID: String
@@ -15,7 +17,7 @@ public struct SyncSummary: Equatable, Sendable {
 
     public init() {}
 
-    public var needsAttention: Bool { !pull.conflictedCopies.isEmpty || !rejected.isEmpty }
+    public var needsAttention: Bool { incomplete || !pull.conflictedCopies.isEmpty || !rejected.isEmpty }
 }
 
 /// Pulls before pushing so most pushes fast-forward. Moves data only; NoteStore decides merges.
@@ -28,6 +30,9 @@ public actor SyncEngine {
 
     private let maxPushRounds = 5
 
+    // One cycle at a time: callers during a cycle await its result instead of interleaving awaits.
+    private var current: Task<SyncSummary, Error>?
+
     public init(store: NoteStore, api: SealAPI, token: String, account: String?) {
         self.store = store
         self.api = api
@@ -38,6 +43,14 @@ public actor SyncEngine {
     /// Throws leave unsynced edits queued; the next cycle retries from the same state.
     @discardableResult
     public func sync() async throws -> SyncSummary {
+        if let current { return try await current.value }
+        let task = Task { try await self.runSync() }
+        current = task
+        defer { current = nil }
+        return try await task.value
+    }
+
+    private func runSync() async throws -> SyncSummary {
         var summary = SyncSummary()
         try bindToServer()
         try await pull(into: &summary)
@@ -68,13 +81,18 @@ public actor SyncEngine {
 
     private func pull(into summary: inout SyncSummary) async throws {
         var cursor = try store.syncCursor()
+        var pages = 0
         while true {
             let page = try await api.changes(token: token, since: cursor, limit: 200)
+            let progressed = page.cursor != cursor
             // Page and cursor commit together, so a crash re-pulls the page rather than skipping it.
             let report = try store.applyRemote(page.notes, cursor: page.cursor)
             summary.pull.add(report)
             cursor = page.cursor
+            pages += 1
             if !page.hasMore { return }
+            guard progressed else { throw SyncError.invalidResponse("changes cursor did not advance") }
+            guard pages < 10_000 else { throw SyncError.invalidResponse("too many changes pages") }
         }
     }
 
@@ -114,6 +132,10 @@ public actor SyncEngine {
                 }
             }
             if !needsAnotherRound { return }
+        }
+        // Five rounds of conflicts still left notes queued: say so instead of reporting success.
+        if try store.pendingPushes().contains(where: { !rejected.contains($0.id) }) {
+            summary.incomplete = true
         }
     }
 }

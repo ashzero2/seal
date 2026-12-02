@@ -110,7 +110,8 @@ public struct SealAPI: Sendable {
         switch status {
         case 200: return .accepted(try decode(NoteDTO.self, data).remote)
         case 409: return .conflict(try decode(Reply409.self, data).server_note.remote)
-        default: return .unknownNote
+        case 404: return .unknownNote
+        default: throw SyncError.invalidResponse("unexpected status \(status)")
         }
     }
 
@@ -121,9 +122,11 @@ public struct SealAPI: Sendable {
     private func send<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String?, body: B?, expect: Set<Int>
     ) async throws -> (status: Int, data: Data) {
-        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        if !query.isEmpty { components.queryItems = query }
-        var request = URLRequest(url: components.url!)
+        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)
+        guard components != nil else { throw SyncError.invalidResponse("invalid server address") }
+        if !query.isEmpty { components?.queryItems = query }
+        guard let url = components?.url else { throw SyncError.invalidResponse("invalid server address") }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 30
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
