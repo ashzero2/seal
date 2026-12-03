@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"seal/server/internal/auth"
-	"seal/server/internal/config"
-	"seal/server/internal/store"
+	"shuin/server/internal/auth"
+	"shuin/server/internal/config"
+	"shuin/server/internal/store"
 )
 
 const ProtocolVersion = 1
@@ -24,6 +24,8 @@ type Server struct {
 	store   *store.Store
 	log     *slog.Logger
 	limiter *limiter
+	// Registration hashes before it can know whether an account is allowed, so it gets its own budget.
+	registerLimiter *limiter
 
 	registerMu sync.Mutex // serialises the "is registration open?" check with user creation
 }
@@ -34,7 +36,8 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
 	}
 	return &Server{
 		cfg: cfg, store: st, log: log,
-		limiter: newLimiter(10, 15*time.Minute),
+		limiter:         newLimiter(10, 15*time.Minute),
+		registerLimiter: newLimiter(10, 15*time.Minute),
 	}
 }
 
@@ -103,13 +106,13 @@ func (s *Server) authed(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="seal"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="shuin"`)
 			writeError(w, http.StatusUnauthorized, "unauthorized", "missing bearer token")
 			return
 		}
 		dev, err := s.store.DeviceByTokenHash(r.Context(), auth.HashToken(token))
 		if errors.Is(err, store.ErrNotFound) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="seal"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="shuin"`)
 			writeError(w, http.StatusUnauthorized, "unauthorized", "invalid or revoked token")
 			return
 		}

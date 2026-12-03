@@ -1,7 +1,7 @@
 # Quickstart:  docker compose up -d --build
-# Then point the Seal apps at http://<this-host>:8080 and register the first account.
+# Then point the Shuin apps at http://<this-host>:8080 and register the first account.
 services:
-  seal:
+  shuin:
     build: ./server
     restart: unless-stopped
     ports:
@@ -10,10 +10,10 @@ services:
       # first  = only the very first account can register (default)
       # open   = anyone can register
       # closed = nobody can register (create accounts first, then switch to this)
-      SEAL_REGISTRATION: ${SEAL_REGISTRATION:-first}
-      # SEAL_MAX_BODY_BYTES: 5242880
+      SHUIN_REGISTRATION: ${SHUIN_REGISTRATION:-first}
+      # SHUIN_MAX_BODY_BYTES: 5242880
     volumes:
-      - seal-data:/data
+      - shuin-data:/data
 
 volumes:
-  seal-data:
+  shuin-data:

@@ -1,4 +1,4 @@
-# Seal
+# Shuin
 
 Open-source, self-hostable, tag-first markdown notes. A Bear-class experience on macOS and Android, with your own sync server.
 
@@ -26,47 +26,60 @@ You need a Debian or Ubuntu server and a domain (or subdomain) whose DNS **A rec
 Then, on the server:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/ashzero2/shuin/main/deploy/get.sh | sudo bash
 ```
 
 It asks for the domain and whether to back up nightly, then installs Docker, gets an HTTPS
-certificate (Caddy), and starts Seal. Sign in from the apps with `https://your-domain` and choose
+certificate (Caddy), and starts Shuin. Sign in from the apps with `https://your-domain` and choose
 **Create Account** the first time; only that first account can sign up. Afterwards:
 
 | Command | |
 |---|---|
-| `seal status` | is it up, latest backup |
-| `seal update` | back up, pull the latest Seal, restart |
-| `seal backup` | copy the database now (safe while running; the last 14 are kept in `/opt/seal/deploy/backups`) |
-| `seal restore <file>` | put a backup back (backs up the current state first) |
-| `seal accounts open\|first\|closed` | who may create accounts |
-| `seal logs` | follow the logs |
+| `shuin status` | is it up, latest backup |
+| `shuin update` | back up, pull the latest Shuin, restart |
+| `shuin backup` | copy the database now (safe while running; the last 14 are kept in `/opt/shuin/deploy/backups`) |
+| `shuin restore <file>` | put a backup back (backs up the current state first) |
+| `shuin accounts open\|first\|closed` | who may create accounts |
+| `shuin logs` | follow the logs |
+
+### Coming from Seal
+
+Shuin was called Seal until v0.2 ([ADR-009](docs/adr/ADR-009-rename-to-shuin.md)). Existing installs move across:
+
+- **Server:** run `sudo /opt/seal/deploy/shuin update` (or the `get.sh` line above). It copies the
+  notes, accounts and certificates into Shuin's volumes and renames the settings and backups. The old
+  `seal_*` volumes stay until you remove them.
+- **Mac:** install Shuin (the `mac.sh` line in the release notes removes Seal.app). On first launch it
+  moves your notes, settings and sync login across; macOS may ask once to let it read the old login.
+- **Android:** Shuin is a new app ID, so install it, sign in, and your notes sync down. Then uninstall Seal.
+- **Docker quickstart:** the volume is now `shuin-data`; copy the old one across before the first start.
 
 ### Locally
 
 ```sh
-docker compose up -d --build        # http://localhost:8080, data in the `seal-data` volume
+docker compose up -d --build        # http://localhost:8080, data in the `shuin-data` volume
 cd server && go test -race ./...    # includes validating every response against spec/openapi.yaml
-cd server && go run ./cmd/seald     # run without Docker (SEAL_DB defaults to ./data/seal.db)
+cd server && go run ./cmd/shuind     # run without Docker (SHUIN_DB defaults to ./data/shuin.db)
 ```
 
 | Variable | Default | |
 |---|---|---|
-| `SEAL_ADDR` | `:8080` | listen address |
-| `SEAL_DB` | `./data/seal.db` | SQLite file (created `0600`) |
-| `SEAL_REGISTRATION` | `first` | `first` = only the first account, `open`, or `closed` |
-| `SEAL_MAX_BODY_BYTES` | `5242880` | per-note body limit |
+| `SHUIN_ADDR` | `:8080` | listen address |
+| `SHUIN_DB` | `./data/shuin.db` | SQLite file (created `0600`) |
+| `SHUIN_REGISTRATION` | `first` | `first` = only the first account, `open`, or `closed` |
+| `SHUIN_MAX_BODY_BYTES` | `5242880` | per-note body limit |
+| `SHUIN_TRUST_PROXY` | unset | `1` behind a reverse proxy that appends `X-Forwarded-For` (the deploy kit sets it) |
 
 Put it behind a TLS-terminating reverse proxy for anything beyond localhost: the server speaks plain
-HTTP and bearer tokens must not cross the network unencrypted. Login rate limiting keys on the
-socket address, so behind a proxy all clients currently share one limit.
+HTTP and bearer tokens must not cross the network unencrypted. Only set `SHUIN_TRUST_PROXY` when
+something in front of the server appends the client address, or clients could spoof it.
 
 ## macOS app (Phase 2, in progress)
 
 Needs macOS 15 or later. Install or update it from the latest release with:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/mac.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ashzero2/shuin/main/deploy/mac.sh | bash
 ```
 
 Downloaded this way the app isn't quarantined, so macOS opens it without the Privacy & Security
@@ -75,30 +88,30 @@ font and spacing, sync, and exporting every note as a zip of Markdown files.
 
 ```sh
 cd apps/macos
-swift run -c release SealApp --demo               # 3-column shell on in-memory demo notes
-swift run -c release SealApp                      # your notes (~/Library/Application Support/Seal/seal.db)
-swift run SealApp --demo --selftest               # drive the model through the main flows
-SEAL_SERVER_BIN=/path/to/seald swift run SealApp --demo --selftest   # ...including sign-in and sync
-swift run SealApp --demo --snapshot out.png       # render the window to a PNG
+swift run -c release ShuinApp --demo               # 3-column shell on in-memory demo notes
+swift run -c release ShuinApp                      # your notes (~/Library/Application Support/Shuin/shuin.db)
+swift run ShuinApp --demo --selftest               # drive the model through the main flows
+SHUIN_SERVER_BIN=/path/to/shuind swift run ShuinApp --demo --selftest   # ...including sign-in and sync
+swift run ShuinApp --demo --snapshot out.png       # render the window to a PNG
 ```
 
 ## macOS editor spike (Phase 1)
 
 ```sh
 cd apps/macos
-swift run -c release SealSpike                     # open the editor on a generated ~5k-word note
-swift run -c release SealSpike --file note.md      # or your own markdown
-swift run -c release SealSpike --snapshot out.png  # render to PNG and exit (--light / --dark)
-swift run -c release SealSpike --bench             # time keystrokes on the 5k-word note
+swift run -c release ShuinSpike                     # open the editor on a generated ~5k-word note
+swift run -c release ShuinSpike --file note.md      # or your own markdown
+swift run -c release ShuinSpike --snapshot out.png  # render to PNG and exit (--light / --dark)
+swift run -c release ShuinSpike --bench             # time keystrokes on the 5k-word note
 ```
 
 ## Shared core (`core/`, used by macOS and Android)
 
 ```sh
 cd core
-swift run SealFixtureCheck                         # shared fixtures against SealCore
-swift run -c release SealStoreCheck                # SealStore behaviour, sync rules + 10k-note perf budgets
-swift run SealSyncCheck                            # two simulated devices syncing via the real Go server (needs Go)
+swift run ShuinFixtureCheck                         # shared fixtures against ShuinCore
+swift run -c release ShuinStoreCheck                # ShuinStore behaviour, sync rules + 10k-note perf budgets
+swift run ShuinSyncCheck                            # two simulated devices syncing via the real Go server (needs Go)
 ```
 
 For Android, `apps/android/swift/build.sh` cross-compiles the core with the swift.org toolchain and
@@ -116,8 +129,8 @@ Sync is pull-then-push against the server in `server/`. The client never loses a
 | Server unreachable / signed out | edits stay queued; nothing is touched |
 | Server lost a note | the client recreates it |
 
-The engine is `Sources/SealSync` (HTTP + orchestration); every decision lives in
-`SealStore/NoteStore+Sync.swift`, applied atomically per page of changes.
+The engine is `Sources/ShuinSync` (HTTP + orchestration); every decision lives in
+`ShuinStore/NoteStore+Sync.swift`, applied atomically per page of changes.
 
 In the app, click the cloud icon in the toolbar to sign in (or create the first account on your
 server). Your token is kept in the macOS Keychain. It syncs at launch, when you switch back to the
@@ -128,7 +141,7 @@ never overwritten.
 ## Releases
 
 Push a tag and [`release.yml`](.github/workflows/release.yml) does the rest. It runs every CI check,
-builds a universal `Seal-<version>.dmg` and a signed `Seal-<version>.apk`, and publishes them to
+builds a universal `Shuin-<version>.dmg` and a signed `Shuin-<version>.apk`, and publishes them to
 GitHub Releases with `SHA256SUMS.txt` and notes built from the commit subjects.
 
 ```sh
@@ -147,7 +160,7 @@ git push origin v0.2.0               # or v0.2.0-beta.1 for a pre-release
 - **macOS** builds are ad-hoc signed. Add `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`,
   `MACOS_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` to sign with a
   Developer ID and notarize. The notes then drop the first-launch step.
-- **Local packaging**: `apps/macos/scripts/package.sh 0.2.0 dist` builds `Seal.app` and the DMG for
+- **Local packaging**: `apps/macos/scripts/package.sh 0.2.0 dist` builds `Shuin.app` and the DMG for
   this Mac's architecture (`ARCHS="arm64 x86_64"` needs full Xcode).
 
 ## Contributing to the spec

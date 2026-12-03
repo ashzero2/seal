@@ -61,7 +61,7 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           echo "MACOS_SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
 
-      - name: Build Seal.app and the DMG (universal)
+      - name: Build Shuin.app and the DMG (universal)
         env:
           ARCHS: arm64 x86_64
           BUILD_NUMBER: ${{ needs.version.outputs.code }}
@@ -77,21 +77,21 @@ jobs:
             echo "Not notarizing: no Developer ID signing or notary credentials."
             exit 0
           fi
-          xcrun notarytool submit "dist/Seal-$VERSION.dmg" --wait \
+          xcrun notarytool submit "dist/Shuin-$VERSION.dmg" --wait \
             --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
-          xcrun stapler staple "dist/Seal-$VERSION.dmg"
+          xcrun stapler staple "dist/Shuin-$VERSION.dmg"
           echo "notarized" > dist/.notarized
 
       - name: Check the app runs
         run: |
-          lipo -archs dist/Seal.app/Contents/MacOS/Seal
-          codesign --verify --strict --verbose=2 dist/Seal.app
+          lipo -archs dist/Shuin.app/Contents/MacOS/Shuin
+          codesign --verify --strict --verbose=2 dist/Shuin.app
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos
           path: |
-            dist/Seal-*.dmg
+            dist/Shuin-*.dmg
             dist/.notarized
           include-hidden-files: true
           if-no-files-found: error
@@ -124,13 +124,13 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           {
-            echo "SEAL_KEYSTORE=$RUNNER_TEMP/release.keystore"
-            echo "SEAL_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "SEAL_KEY_ALIAS=$KEY_ALIAS"
-            echo "SEAL_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "SHUIN_KEYSTORE=$RUNNER_TEMP/release.keystore"
+            echo "SHUIN_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "SHUIN_KEY_ALIAS=$KEY_ALIAS"
+            echo "SHUIN_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Build the shared core for Android (libSealJNI.so)
+      - name: Build the shared core for Android (libShuinJNI.so)
         run: apps/android/swift/jni.sh
 
       - uses: gradle/actions/setup-gradle@v4
@@ -138,8 +138,8 @@ jobs:
         working-directory: apps/android
         run: >
           ./gradlew :app:assembleRelease
-          -PsealVersionName="$VERSION"
-          -PsealVersionCode="${{ needs.version.outputs.code }}"
+          -PshuinVersionName="$VERSION"
+          -PshuinVersionCode="${{ needs.version.outputs.code }}"
 
       - name: Verify the signature and version
         run: |
@@ -148,12 +148,12 @@ jobs:
           "$tools/apksigner" verify --print-certs "$apk" | grep -E "certificate (DN|SHA-256)"
           "$tools/aapt2" dump badging "$apk" | head -1
           mkdir -p dist
-          cp "$apk" "dist/Seal-$VERSION.apk"
+          cp "$apk" "dist/Shuin-$VERSION.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: dist/Seal-*.apk
+          path: dist/Shuin-*.apk
           if-no-files-found: error
 
   publish:
@@ -181,8 +181,8 @@ jobs:
       - name: Checksums and notes
         run: |
           mkdir -p release
-          cp artifacts/Seal-* release/
-          (cd release && sha256sum Seal-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp artifacts/Shuin-* release/
+          (cd release && sha256sum Shuin-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
           MACOS_NOTARIZED="$([ -f artifacts/.notarized ] && echo true || echo false)" \
             scripts/release-notes.sh "$TAG" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
@@ -193,8 +193,8 @@ jobs:
           flags=()
           [ "${{ needs.version.outputs.prerelease }}" = true ] && flags+=(--prerelease)
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --title "Seal $VERSION" --notes-file notes.md "${flags[@]}"
+            gh release edit "$TAG" --title "Shuin $VERSION" --notes-file notes.md "${flags[@]}"
             gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$TAG" release/* --title "Seal $VERSION" --notes-file notes.md --verify-tag "${flags[@]}"
+            gh release create "$TAG" release/* --title "Shuin $VERSION" --notes-file notes.md --verify-tag "${flags[@]}"
           fi

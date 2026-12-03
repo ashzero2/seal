@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "seal-android"
+rootProject.name = "shuin-android"
 include(":bridge", ":editor", ":app", ":spike")

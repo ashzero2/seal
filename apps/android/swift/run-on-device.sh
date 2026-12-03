@@ -3,7 +3,7 @@
 #   apps/android/swift/run-on-device.sh <binary> [--push <local path>]... [-- args...]
 set -euo pipefail
 
-DIR=/data/local/tmp/seal
+DIR=/data/local/tmp/shuin
 NDK="${ANDROID_NDK_HOME:-$(ls -d "$HOME"/Library/Android/sdk/ndk/30.* | sort -V | tail -1)}"
 BIN="$1"
 shift

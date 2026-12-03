@@ -12,10 +12,10 @@ the Swift core.
 
 ## Decision
 
-- **Modules** (`apps/android`): `:bridge` (`app.seal.core`, the typed JNI facade and the packaged
-  `libSealJNI.so`), `:editor` (`app.seal.editor`, the markdown `EditText`), `:app` (`app.seal.android`,
+- **Modules** (`apps/android`): `:bridge` (`app.shuin.core`, the typed JNI facade and the packaged
+  `libShuinJNI.so`), `:editor` (`app.shuin.editor`, the markdown `EditText`), `:app` (`app.shuin.android`,
   the application). `:spike` stays as the device benchmark and check harness, never shipped.
-- **Layers in `:app`:** `data` (repositories over `SealStore`/`SealSync`, preferences, credentials,
+- **Layers in `:app`:** `data` (repositories over `ShuinStore`/`ShuinSync`, preferences, credentials,
   sync scheduling) and `ui` (one package per screen: a stateless screen composable plus a `ViewModel`
   exposing one `StateFlow<…UiState>` and taking events as method calls). Data flows down, events flow up.
 - **Change propagation:** the store has no observation across JNI; repositories emit on a
@@ -24,7 +24,7 @@ the Swift core.
   graph is a handful of singletons and annotation processing would cost more than it saves.
 - **Navigation 3** (`NavDisplay` over a back stack the app owns) with typed keys; the tag drawer is a
   modal drawer around the note list.
-- **Design system:** Material 3 components themed entirely with Seal tokens (the Mac palette, type
+- **Design system:** Material 3 components themed entirely with Shuin tokens (the Mac palette, type
   scale and spacing); no dynamic colour. Icons are Material Symbols vector drawables in the repo, not
   the icon libraries.
 - **Credentials:** the server token is encrypted with an Android Keystore AES-GCM key and stored in

@@ -60,11 +60,11 @@ func VerifyPassword(password, encoded string) bool {
 }
 
 // Verified against for unknown usernames so login timing does not reveal whether an account exists.
-var dummyHash, _ = HashPassword("seal-dummy-password")
+var dummyHash, _ = HashPassword("shuin-dummy-password")
 
 func BurnPasswordCheck(password string) { VerifyPassword(password, dummyHash) }
 
-const tokenPrefix = "seal_"
+const tokenPrefix = "shuin_"
 
 // NewToken returns a bearer token and its hash; the server stores only the hash.
 func NewToken() (token, hash string, err error) {

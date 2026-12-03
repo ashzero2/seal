@@ -5,7 +5,7 @@
 
 ## Context
 
-Seal needs Bear-level editing quality on macOS, a first-class Android app, and a self-hostable sync
+Shuin needs Bear-level editing quality on macOS, a first-class Android app, and a self-hostable sync
 server. The editor is the product, so native text-editing quality outweighs code sharing.
 
 ## Decision

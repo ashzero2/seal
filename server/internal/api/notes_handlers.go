@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"seal/server/internal/store"
+	"shuin/server/internal/store"
 )
 
 type noteJSON struct {

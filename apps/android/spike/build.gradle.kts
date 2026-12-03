@@ -5,14 +5,14 @@ plugins {
 
 // Benchmarks and device checks for the editor and the shared core. Never shipped.
 android {
-    namespace = "app.seal.spike"
+    namespace = "app.shuin.spike"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
         }
     }
     defaultConfig {
-        applicationId = "app.seal.spike"
+        applicationId = "app.shuin.spike"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1

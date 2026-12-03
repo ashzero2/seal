@@ -17,9 +17,9 @@ toggles belong in the view they affect, not in Settings.
   text size, line spacing, spelling, plus smart punctuation and line width on the Mac only); Sync
   (account, pause on this device, sync now); Data (empty Trash after 30 days or never, export all).
 - **Source Sans 3 is the editor's default font on both platforms.** The Mac bundles the same TTFs as
-  Android (`SealEditor/Fonts`), and `package.sh` copies the SwiftPM resource bundles into the app.
-- **Export** writes a zip with a `Seal Notes` folder of `.md` files, one per note outside Trash. File
-  names follow `spec/RULES.md` section 7, implemented once in `SealCore.ExportNames` and reached by
+  Android (`ShuinEditor/Fonts`), and `package.sh` copies the SwiftPM resource bundles into the app.
+- **Export** writes a zip with a `Shuin Notes` folder of `.md` files, one per note outside Trash. File
+  names follow `spec/RULES.md` section 7, implemented once in `ShuinCore.ExportNames` and reached by
   both apps through `NoteStore.exportNotes()`.
 - **Empty Trash after 30 days** uses `NoteStore.purgeTrash(trashedBefore:)`, which deletes as Empty
   Trash does (synced notes become tombstones). It runs at launch and on each return to the app, and

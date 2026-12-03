@@ -1,9 +1,9 @@
-# Seal text rules (v0)
+# Shuin text rules (v0)
 
 Normative definitions for tag parsing, title extraction and preview generation. Swift and TypeScript
 implementations must agree with these rules and pass every case in `spec/fixtures/`.
 
-> These rules are *Seal's* definition, inspired by Bear's syntax. Where Bear's exact behaviour is
+> These rules are *Shuin's* definition, inspired by Bear's syntax. Where Bear's exact behaviour is
 > unverified it is listed under [Open questions](#open-questions) rather than assumed.
 
 ## 1. Tags
@@ -175,6 +175,53 @@ Given the notes' titles (section 2) in export order (oldest created first):
 6. Append `.md`.
 
 `spec/fixtures/export.json` pins the list.
+
+## 8. Renaming and deleting tags
+
+Both are plain edits of note bodies; the tag list stays derived (section 1). `spec/fixtures/retag.json`
+pins them.
+
+**Tag names.** A name typed for a tag is normalised: split on `/`, collapse each segment's
+whitespace runs to one space and trim it, rejoin with `/`. A name is **written** `#name` when it has
+no space and `#name#` when it does. It is rejected if it contains `#` or a line break, a segment is
+empty, or its written form does not scan (section 1) as exactly one tag with that path, which
+rules out all-digit names and names ending in trailing punctuation such as `a.`.
+
+**Which occurrences.** Renaming or deleting tag `p` acts on every tag occurrence found by section 1
+scanning (so code is never touched) whose path, compared segment by segment and case-insensitively,
+equals `p` or starts with `p`'s segments: a tag takes its subtags with it. Occurrences on a line are
+handled right to left.
+
+**Rename `p` to `q`.** The occurrence's new path is `q` plus the segments that followed `p` in it,
+spelled as they were (`#P/x` renamed to `q` becomes `#q/x`). It is written as above, then:
+
+- a plain occurrence keeps the slashes it consumed after its path (`#a/` becomes `#q/`), unless the
+  result is multi-word;
+- a multi-word occurrence that becomes plain keeps its closing `#` only when punctuation follows it
+  (`#big idea#.` becomes `#q#.`, `#big idea# x` becomes `#q x`);
+- a multi-word result followed by anything other than whitespace, end of line or punctuation gets
+  a space after its closing `#` (`#a#b` with `a` renamed to `x y` becomes `#x y# #b`).
+
+An invalid `q` changes nothing.
+
+**Delete `p`.** Each occurrence is removed. If anything other than spaces or tabs precedes it on the
+line, the spaces and tabs directly before it go too (`text #p more` becomes `text more`); otherwise
+the spaces and tabs directly after it go (`#p #q` becomes `#q`). A line left blank is removed with its
+line break, or with the line break before it when it is the last line.
+
+## 9. Tag icons
+
+Each icon in `ShuinCore`'s catalogue (`TagIcons`) has a stable id, a macOS SF Symbol, an Android
+Material Symbol and lower-case English keywords; a keyword belongs to one icon only. A tag's default
+icon comes from its last path segment, lower-cased:
+
+1. Candidates are the whole segment, then its words (split on spaces, `-` and `_`) left to right.
+2. The first candidate equal to a keyword, or equal to one after dropping a trailing `s`, picks the
+   icon. No match: no icon, and the tag shows a plain `#`.
+
+The user can choose another icon per tag. Choices are kept per device (not synced) keyed by the
+lower-cased path; renaming a tag moves its choice and its subtags' with it, deleting drops them.
+`spec/fixtures/tagicon.json` pins the defaults.
 
 ## Open questions
 

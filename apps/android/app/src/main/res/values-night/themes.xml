@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Seal" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/seal_list</item>
-        <item name="android:colorAccent">@color/seal_accent</item>
-        <item name="android:colorControlActivated">@color/seal_accent</item>
+    <style name="Theme.Shuin" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/shuin_list</item>
+        <item name="android:colorAccent">@color/shuin_accent</item>
+        <item name="android:colorControlActivated">@color/shuin_accent</item>
     </style>
 </resources>

@@ -43,7 +43,7 @@ jobs:
         working-directory: server
         run: go test -race ./...
       - name: Docker image builds
-        run: docker build -t seal-server:ci server
+        run: docker build -t shuin-server:ci server
 
   macos-core:
     name: Shared core and macOS app
@@ -52,28 +52,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run shared fixtures
         working-directory: core
-        run: swift run SealFixtureCheck
-      - name: Check SealStore (schema, smart views, tags, FTS5)
+        run: swift run ShuinFixtureCheck
+      - name: Check ShuinStore (schema, smart views, tags, FTS5)
         working-directory: core
-        run: swift run SealStoreCheck --no-perf  # perf budgets are checked locally, not on shared runners
+        run: swift run ShuinStoreCheck --no-perf  # perf budgets are checked locally, not on shared runners
       - name: Build editor spike and app
         working-directory: apps/macos
         run: |
-          swift build --product SealSpike
-          swift build --product SealApp
+          swift build --product ShuinSpike
+          swift build --product ShuinApp
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
       - name: Sync check (two devices against the real Go server)
         working-directory: core
-        run: swift run SealSyncCheck
+        run: swift run ShuinSyncCheck
       - name: Build server binary for the app self-test
-        run: go build -C server -o "$RUNNER_TEMP/seald" ./cmd/seald
+        run: go build -C server -o "$RUNNER_TEMP/shuind" ./cmd/shuind
       - name: App self-test (model flows, sign-in and sync against the real server)
         working-directory: apps/macos
         env:
-          SEAL_SERVER_BIN: ${{ runner.temp }}/seald
-        run: swift run SealApp --demo --selftest
+          SHUIN_SERVER_BIN: ${{ runner.temp }}/shuind
+        run: swift run ShuinApp --demo --selftest
 
   # The shared core's fixtures also run on an Android device (apps/android/swift/run-on-device.sh);
   # runners have no device, so this job checks the Kotlin side and that everything builds.
@@ -87,7 +87,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: ./.github/actions/swift-android
-      - name: Build the shared core for Android (libSealJNI.so)
+      - name: Build the shared core for Android (libShuinJNI.so)
         run: apps/android/swift/jni.sh
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, lint and release build

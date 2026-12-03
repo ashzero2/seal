@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "app.seal.editor"
+    namespace = "app.shuin.editor"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()

@@ -5,31 +5,31 @@ plugins {
 }
 
 android {
-    namespace = "app.seal.android"
+    namespace = "app.shuin.android"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
         }
     }
     defaultConfig {
-        applicationId = "dev.seal.app"
+        applicationId = "dev.shuin.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         // Releases pass the tag (scripts/version.sh); local builds stay at 0.0.0.
-        versionName = providers.gradleProperty("sealVersionName").getOrElse("0.0.0")
-        versionCode = providers.gradleProperty("sealVersionCode").getOrElse("1").toInt()
+        versionName = providers.gradleProperty("shuinVersionName").getOrElse("0.0.0")
+        versionCode = providers.gradleProperty("shuinVersionCode").getOrElse("1").toInt()
         // The Swift core is built for arm64 only.
         ndk { abiFilters += "arm64-v8a" }
     }
     // Updates only install over an APK signed with the same key, so releases must use the one release key.
-    val releaseKeystore = providers.environmentVariable("SEAL_KEYSTORE").orNull
+    val releaseKeystore = providers.environmentVariable("SHUIN_KEYSTORE").orNull
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = providers.environmentVariable("SEAL_KEYSTORE_PASSWORD").get()
-                keyAlias = providers.environmentVariable("SEAL_KEY_ALIAS").get()
-                keyPassword = providers.environmentVariable("SEAL_KEY_PASSWORD").get()
+                storePassword = providers.environmentVariable("SHUIN_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SHUIN_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("SHUIN_KEY_PASSWORD").get()
             }
         }
     }
@@ -47,7 +47,7 @@ android {
     }
     buildFeatures { compose = true }
     ndkVersion = libs.versions.ndk.get()
-    // ICU's data table inside libSealJNI.so compresses ~3:1, so ship native libraries compressed.
+    // ICU's data table inside libShuinJNI.so compresses ~3:1, so ship native libraries compressed.
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 
