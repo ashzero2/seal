@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"seal/server/internal/config"
+	"shuin/server/internal/config"
 )
 
 func TestHealth(t *testing.T) {
@@ -149,7 +149,7 @@ func TestAuthRequiredAndLogout(t *testing.T) {
 		if s, _ := e.call(path.method, path.path, "", nil); s != 401 {
 			t.Errorf("%s %s without a token: want 401, got %d", path.method, path.path, s)
 		}
-		if s, _ := e.call(path.method, path.path, "seal_bogus", nil); s != 401 {
+		if s, _ := e.call(path.method, path.path, "shuin_bogus", nil); s != 401 {
 			t.Errorf("%s %s with a bad token: want 401, got %d", path.method, path.path, s)
 		}
 	}

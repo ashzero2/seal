@@ -1,4 +1,4 @@
-module seal/server
+module shuin/server
 
 go 1.26.1
 

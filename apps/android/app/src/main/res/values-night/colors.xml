@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="seal_list">#FF1A1917</color>
-    <color name="seal_accent">#FFE0705A</color>
+    <color name="shuin_list">#FF1A1917</color>
+    <color name="shuin_accent">#FFE0705A</color>
 </resources>

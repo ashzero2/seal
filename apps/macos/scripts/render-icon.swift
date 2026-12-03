@@ -1,11 +1,11 @@
-// Renders Seal's app icon (ADR-006: a seal-red disc with a ring pressed into it, on paper) as a macOS
+// Renders Shuin's app icon (ADR-006: a shuin-red disc with a ring pressed into it, on paper) as a macOS
 // iconset. Drawn in code so the icon has one source and no binary in the repo.
 //   swift apps/macos/scripts/render-icon.swift <out.iconset>
 import AppKit
 
 let paper = NSColor(srgbRed: 0xFA / 255, green: 0xF8 / 255, blue: 0xF4 / 255, alpha: 1)
-let seal = NSColor(srgbRed: 0xB4 / 255, green: 0x41 / 255, blue: 0x2C / 255, alpha: 1)
-let sealDeep = NSColor(srgbRed: 0x8E / 255, green: 0x30 / 255, blue: 0x1F / 255, alpha: 1)
+let shuin = NSColor(srgbRed: 0xB4 / 255, green: 0x41 / 255, blue: 0x2C / 255, alpha: 1)
+let shuinDeep = NSColor(srgbRed: 0x8E / 255, green: 0x30 / 255, blue: 0x1F / 255, alpha: 1)
 
 func render(_ px: Int) -> Data {
     let rep = NSBitmapImageRep(
@@ -29,7 +29,7 @@ func render(_ px: Int) -> Data {
     let center = NSPoint(x: s / 2, y: s / 2)
     let r = s * 0.25
     let disc = NSBezierPath(ovalIn: NSRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
-    NSGradient(starting: seal, ending: sealDeep)!.draw(in: disc, angle: -90)
+    NSGradient(starting: shuin, ending: shuinDeep)!.draw(in: disc, angle: -90)
     let ring = NSBezierPath(
         ovalIn: NSRect(x: center.x - r * 0.52, y: center.y - r * 0.52, width: r * 1.04, height: r * 1.04))
     ring.lineWidth = r * 0.14

@@ -27,7 +27,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return openWith(ctx, path, true)
 }
 
-// OpenExisting opens a database without migrating it. `seald backup` uses it so a newer binary
+// OpenExisting opens a database without migrating it. `shuind backup` uses it so a newer binary
 // cannot change the schema under an older server that is still running.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
 	return openWith(ctx, path, false)

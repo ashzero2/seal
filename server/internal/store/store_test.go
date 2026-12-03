@@ -20,7 +20,7 @@ func open(t *testing.T, path string) *Store {
 
 func TestMigrationsAreIdempotentAndDataSurvivesReopen(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "seal.db")
+	path := filepath.Join(t.TempDir(), "shuin.db")
 
 	s := open(t, path)
 	u, err := s.CreateUser(ctx, "alice", "hash")
@@ -47,7 +47,7 @@ func TestMigrationsAreIdempotentAndDataSurvivesReopen(t *testing.T) {
 func TestBackupIsACompleteCopyWhileTheStoreStaysOpen(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	live := open(t, filepath.Join(dir, "seal.db"))
+	live := open(t, filepath.Join(dir, "shuin.db"))
 	u, err := live.CreateUser(ctx, "alice", "hash")
 	if err != nil {
 		t.Fatal(err)
@@ -57,8 +57,8 @@ func TestBackupIsACompleteCopyWhileTheStoreStaysOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A second handle, as `seald backup` is a second process beside the server.
-	other := open(t, filepath.Join(dir, "seal.db"))
+	// A second handle, as `shuind backup` is a second process beside the server.
+	other := open(t, filepath.Join(dir, "shuin.db"))
 	dest := filepath.Join(dir, "backup.db")
 	if err := other.Backup(ctx, dest); err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func TestBackupIsACompleteCopyWhileTheStoreStaysOpen(t *testing.T) {
 
 func TestRefusesNewerSchema(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "seal.db")
+	path := filepath.Join(t.TempDir(), "shuin.db")
 	s := open(t, path)
 	if _, err := s.db.ExecContext(ctx, `PRAGMA user_version = 999`); err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestRefusesNewerSchema(t *testing.T) {
 
 func TestChangesNextCursorNeverSkips(t *testing.T) {
 	ctx := context.Background()
-	s := open(t, filepath.Join(t.TempDir(), "seal.db"))
+	s := open(t, filepath.Join(t.TempDir(), "shuin.db"))
 	u, _ := s.CreateUser(ctx, "alice", "hash")
 	now := time.Now().UTC()
 	put := func(id string, base int64) {
@@ -129,7 +129,7 @@ func TestChangesNextCursorNeverSkips(t *testing.T) {
 
 func TestPutNoteErrors(t *testing.T) {
 	ctx := context.Background()
-	s := open(t, filepath.Join(t.TempDir(), "seal.db"))
+	s := open(t, filepath.Join(t.TempDir(), "shuin.db"))
 	u, _ := s.CreateUser(ctx, "alice", "hash")
 	now := time.Now().UTC()
 	w := NoteWrite{ID: "n", Body: "b", BodyFormat: "markdown", CreatedAt: now, UpdatedAt: now}

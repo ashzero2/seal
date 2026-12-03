@@ -8,28 +8,28 @@ import PackageDescription
 let networking: [LinkerSetting] = ["ssl", "crypto", "z"].map { .linkedLibrary($0, .when(platforms: [.android])) }
 
 let package = Package(
-    name: "SealAndroid",
+    name: "ShuinAndroid",
     products: [
-        .library(name: "SealJNI", type: .dynamic, targets: ["SealJNI"])
+        .library(name: "ShuinJNI", type: .dynamic, targets: ["ShuinJNI"])
     ],
     dependencies: [.package(path: "../../../core")],
     targets: [
         .target(name: "CJNI"),
         .target(
-            name: "SealJNI",
+            name: "ShuinJNI",
             dependencies: [
                 "CJNI",
-                .product(name: "SealCore", package: "core"),
-                .product(name: "SealStore", package: "core"),
-                .product(name: "SealSync", package: "core"),
+                .product(name: "ShuinCore", package: "core"),
+                .product(name: "ShuinStore", package: "core"),
+                .product(name: "ShuinSync", package: "core"),
             ],
             linkerSettings: networking
         ),
         .executableTarget(
-            name: "SealDeviceSyncCheck",
+            name: "ShuinDeviceSyncCheck",
             dependencies: [
-                .product(name: "SealSync", package: "core"),
-                .product(name: "SealStore", package: "core"),
+                .product(name: "ShuinSync", package: "core"),
+                .product(name: "ShuinStore", package: "core"),
             ],
             linkerSettings: networking
         ),

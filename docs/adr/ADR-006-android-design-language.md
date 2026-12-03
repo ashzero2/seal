@@ -14,7 +14,7 @@ capture in one tap, silent sync, and states written in plain words.
 
 ## Decision
 
-- **Colour:** warm paper neutrals (light `#FAF8F4`, dark `#1A1917`) with three text tones. The seal
+- **Colour:** warm paper neutrals (light `#FAF8F4`, dark `#1A1917`) with three text tones. The shuin
   red accent (`#B4412C`, dark `#E0705A`) marks only tags, the caret and selection, the new-note button
   and destructive actions. Checkboxes, bullets and list markers stay neutral. Tokens live in
   `ui/theme/Color.kt` and the editor's `EditorTheme`.

@@ -14,15 +14,15 @@ JNI bindings.
 
 ## Decision
 
-- **Android app in Kotlin + Jetpack Compose** (`apps/android/`), in Seal's own look, with drawer,
+- **Android app in Kotlin + Jetpack Compose** (`apps/android/`), in Shuin's own look, with drawer,
   note list and editor screens.
 - **Editor: platform `EditText` hosted in Compose**, styled only by spans. Style spans live in a mirror
   shown through a `TransformationMethod`, never in the Editable (see the Spike 2 notes). Compose's text
   field lacks custom drawing and struggles with long text.
-- **Shared core in Swift:** `SealCore`, `SealStore` (GRDB, bundled SQLite with FTS5) and the sync
+- **Shared core in Swift:** `ShuinCore`, `ShuinStore` (GRDB, bundled SQLite with FTS5) and the sync
   engine compile for Android and are called from Kotlin. Kotlin owns UI only. The shared targets live
   in the top-level `core/` package, which both apps depend on.
-- **JNI: a narrow, hand-written facade** (`apps/android/swift/Sources/SealJNI`): a few coarse calls,
+- **JNI: a narrow, hand-written facade** (`apps/android/swift/Sources/ShuinJNI`): a few coarse calls,
   stores held as opaque handles, records as JSON, the per-keystroke line syntax as an int array.
 - **Sync on mobile:** long-poll the changes feed while open (spec change), sync on launch, return and
   after edits, and push pending edits from a WorkManager job when backgrounded.
@@ -42,8 +42,8 @@ JNI bindings.
 
 ## Consequences
 
-- APK grows by the Swift runtime and Foundation/ICU (~30 MB per ABI until `SealCore` moves to
+- APK grows by the Swift runtime and Foundation/ICU (~30 MB per ABI until `ShuinCore` moves to
   `FoundationEssentials`). F-Droid builds with a Swift toolchain are unproven.
-- Platform-neutral line styling moves from `SealEditor` into `SealCore` so both editors render the
+- Platform-neutral line styling moves from `ShuinEditor` into `ShuinCore` so both editors render the
   same ranges.
 - A native iOS app later reuses the whole Swift core and needs only a UIKit editor port.

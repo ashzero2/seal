@@ -1,9 +1,9 @@
-# Seal text rules (v0)
+# Shuin text rules (v0)
 
 Normative definitions for tag parsing, title extraction and preview generation. Swift and TypeScript
 implementations must agree with these rules and pass every case in `spec/fixtures/`.
 
-> These rules are *Seal's* definition, inspired by Bear's syntax. Where Bear's exact behaviour is
+> These rules are *Shuin's* definition, inspired by Bear's syntax. Where Bear's exact behaviour is
 > unverified it is listed under [Open questions](#open-questions) rather than assumed.
 
 ## 1. Tags
@@ -211,7 +211,7 @@ line break, or with the line break before it when it is the last line.
 
 ## 9. Tag icons
 
-Each icon in `SealCore`'s catalogue (`TagIcons`) has a stable id, a macOS SF Symbol, an Android
+Each icon in `ShuinCore`'s catalogue (`TagIcons`) has a stable id, a macOS SF Symbol, an Android
 Material Symbol and lower-case English keywords; a keyword belongs to one icon only. A tag's default
 icon comes from its last path segment, lower-cased:
 

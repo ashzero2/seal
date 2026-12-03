@@ -18,9 +18,9 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 
-	"seal/server/internal/api"
-	"seal/server/internal/config"
-	"seal/server/internal/store"
+	"shuin/server/internal/api"
+	"shuin/server/internal/config"
+	"shuin/server/internal/store"
 )
 
 // env runs the server and validates every response against spec/openapi.yaml.
@@ -38,7 +38,7 @@ func newEnv(t *testing.T, tweak ...func(*config.Config)) *env {
 	for _, f := range tweak {
 		f(&cfg)
 	}
-	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "seal.db"))
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "shuin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

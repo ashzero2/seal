@@ -43,7 +43,7 @@ func TestTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _, _ := NewToken()
-	if a == b || !strings.HasPrefix(a, "seal_") || len(a) < 40 {
+	if a == b || !strings.HasPrefix(a, "shuin_") || len(a) < 40 {
 		t.Fatalf("tokens must be unique and long: %q %q", a, b)
 	}
 	if HashToken(a) != ah || HashToken(b) == ah {

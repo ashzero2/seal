@@ -5,5 +5,5 @@ rules:
   no-server-example.com: off
   operation-4xx-response: off    # /healthz has no 4xx
 apis:
-  seal:
+  shuin:
     root: spec/openapi.yaml

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Installs or updates Seal for Mac from the latest GitHub release:
-#   curl -fsSL https://raw.githubusercontent.com/ashzero2/seal/main/deploy/mac.sh | bash
+# Installs or updates Shuin for Mac from the latest GitHub release:
+#   curl -fsSL https://raw.githubusercontent.com/ashzero2/shuin/main/deploy/mac.sh | bash
 # Downloaded with curl rather than a browser, the app isn't quarantined, so macOS opens it without the
 # Privacy & Security step an un-notarized download needs. Your notes live elsewhere and stay as they are.
 set -euo pipefail
 
-REPO=ashzero2/seal
+REPO=ashzero2/shuin
 die() { printf '\033[31mx %s\033[0m\n' "$*" >&2; exit 1; }
 say() { printf '%s\n' "$*"; }
 
 [ "$(uname -s)" = Darwin ] || die "This installs the Mac app; run it on a Mac."
 major="$(sw_vers -productVersion | cut -d. -f1)"
-[ "$major" -ge 15 ] || die "Seal needs macOS 15 or later (this Mac has $(sw_vers -productVersion))."
+[ "$major" -ge 15 ] || die "Shuin needs macOS 15 or later (this Mac has $(sw_vers -productVersion))."
 
-say "Finding the latest Seal release…"
+say "Finding the latest Shuin release…"
 release="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")"
 asset() { printf '%s' "$release" | grep -o "\"browser_download_url\": *\"[^\"]*$1\"" | head -1 | sed 's/.*"\(https[^"]*\)"/\1/'; }
 dmg_url="$(asset '\.dmg')"
@@ -38,22 +38,27 @@ if [ -n "$sums_url" ]; then
 fi
 
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$work/$(basename "$dmg_url")"
-[ -d "$mnt/Seal.app" ] || die "Seal.app isn't in the download."
+[ -d "$mnt/Shuin.app" ] || die "Shuin.app isn't in the download."
 
 target=/Applications
 [ -w "$target" ] || target="$HOME/Applications"
 mkdir -p "$target"
 
-if pgrep -xq Seal; then
-    say "Quitting Seal…"
-    osascript -e 'quit app "Seal"' >/dev/null 2>&1 || true
-    for _ in $(seq 1 20); do pgrep -xq Seal || break; sleep 0.5; done
-    pgrep -xq Seal && die "Seal is still running; quit it and run this again."
-fi
+# Seal is Shuin's old name (ADR-009): it must be closed before Shuin moves its notes across.
+for app in Shuin Seal; do
+    pgrep -xq "$app" || continue
+    say "Quitting $app…"
+    osascript -e "quit app \"$app\"" >/dev/null 2>&1 || true
+    for _ in $(seq 1 20); do pgrep -xq "$app" || break; sleep 0.5; done
+    pgrep -xq "$app" && die "$app is still running; quit it and run this again."
+done
 
-rm -rf "$target/Seal.app"
-ditto "$mnt/Seal.app" "$target/Seal.app"
-xattr -dr com.apple.quarantine "$target/Seal.app" 2>/dev/null || true
+rm -rf "$target/Shuin.app"
+ditto "$mnt/Shuin.app" "$target/Shuin.app"
+xattr -dr com.apple.quarantine "$target/Shuin.app" 2>/dev/null || true
+for old in /Applications/Seal.app "$HOME/Applications/Seal.app"; do
+    [ ! -d "$old" ] || { rm -rf "$old" && say "Removed the old Seal app; Shuin opens your notes."; }
+done
 
 say "Installed $version in $target. Opening it…"
-open "$target/Seal.app"
+open "$target/Shuin.app"

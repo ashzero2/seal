@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Seal sync protocol
+  title: Shuin sync protocol
   version: 0.0.1
   description: |
-    Draft v0 of the Seal sync protocol. This file is the contract for the server and all clients.
+    Draft v0 of the Shuin sync protocol. This file is the contract for the server and all clients.
 
     **Model.** Revision-based and server-authoritative. Every note has a server-assigned integer
     `rev` that increases by one on each accepted write. Clients pull changes with a cursor and push

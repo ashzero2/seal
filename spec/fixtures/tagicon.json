@@ -13,7 +13,7 @@
     { "name": "words split on underscores", "path": "daily_notes", "icon": "daily" },
     { "name": "whole segment before words", "path": "inbox zero", "icon": "mail" },
     { "name": "plural of a plural-less keyword", "path": "cats", "icon": "pets" },
-    { "name": "no match", "path": "sidekicks/seal", "icon": null },
+    { "name": "no match", "path": "sidekicks/shuin", "icon": null },
     { "name": "digits are no keyword", "path": "q1", "icon": null },
     { "name": "unicode stays unmatched", "path": "café", "icon": null }
   ]

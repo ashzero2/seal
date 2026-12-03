@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"seal/server/internal/auth"
-	"seal/server/internal/config"
-	"seal/server/internal/store"
+	"shuin/server/internal/auth"
+	"shuin/server/internal/config"
+	"shuin/server/internal/store"
 )
 
 const ProtocolVersion = 1
@@ -106,13 +106,13 @@ func (s *Server) authed(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="seal"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="shuin"`)
 			writeError(w, http.StatusUnauthorized, "unauthorized", "missing bearer token")
 			return
 		}
 		dev, err := s.store.DeviceByTokenHash(r.Context(), auth.HashToken(token))
 		if errors.Is(err, store.ErrNotFound) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="seal"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="shuin"`)
 			writeError(w, http.StatusUnauthorized, "unauthorized", "invalid or revoked token")
 			return
 		}

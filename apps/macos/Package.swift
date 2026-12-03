@@ -4,7 +4,7 @@ import PackageDescription
 // The macOS app. Rules, storage and sync live in the shared core (../../core).
 // No XCTest targets: everything must run with only the Command Line Tools installed.
 let package = Package(
-    name: "Seal",
+    name: "Shuin",
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "../../core"),
@@ -12,24 +12,24 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "SealEditor",
-            dependencies: [.product(name: "SealCore", package: "core")],
+            name: "ShuinEditor",
+            dependencies: [.product(name: "ShuinCore", package: "core")],
             resources: [.copy("Fonts")],
             // AppKit delegate protocols are not main-actor annotated; keep UI targets on Swift 5 mode.
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
-            name: "SealSpike",
-            dependencies: [.product(name: "SealCore", package: "core"), "SealEditor"],
+            name: "ShuinSpike",
+            dependencies: [.product(name: "ShuinCore", package: "core"), "ShuinEditor"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
-            name: "SealApp",
+            name: "ShuinApp",
             dependencies: [
-                .product(name: "SealCore", package: "core"),
-                .product(name: "SealStore", package: "core"),
-                .product(name: "SealSync", package: "core"),
-                "SealEditor",
+                .product(name: "ShuinCore", package: "core"),
+                .product(name: "ShuinStore", package: "core"),
+                .product(name: "ShuinSync", package: "core"),
+                "ShuinEditor",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]

@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "app.seal.core"
+    namespace = "app.shuin.core"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
@@ -22,7 +22,7 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        // libSealJNI.so, the shared Swift core, is built and staged by ../swift/jni.sh.
+        // libShuinJNI.so, the shared Swift core, is built and staged by ../swift/jni.sh.
         variant.sources.jniLibs?.addStaticSourceDirectory("$rootDir/swift/.build-android/jniLibs")
     }
 }
@@ -33,25 +33,25 @@ val swiftSources = fileTree("$rootDir/swift") {
     include("Package.swift", "Sources/**/*.swift")
 }
 val coreSources = fileTree(rootDir.resolve("../../core")) {
-    include("Package.swift", "Sources/SealCore/**/*.swift", "Sources/SealStore/**/*.swift", "Sources/SealSync/**/*.swift")
+    include("Package.swift", "Sources/ShuinCore/**/*.swift", "Sources/ShuinStore/**/*.swift", "Sources/ShuinSync/**/*.swift")
 }
-val jniLibrary = file("$rootDir/swift/.build-android/jniLibs/arm64-v8a/libSealJNI.so")
+val jniLibrary = file("$rootDir/swift/.build-android/jniLibs/arm64-v8a/libShuinJNI.so")
 
-val verifySealJni = tasks.register("verifySealJni") {
+val verifyShuinJni = tasks.register("verifyShuinJni") {
     inputs.files(swiftSources)
     inputs.files(coreSources)
     inputs.files(jniLibrary)
     doLast {
         if (!jniLibrary.exists()) {
-            throw GradleException("libSealJNI.so is missing. Run apps/android/swift/jni.sh before building.")
+            throw GradleException("libShuinJNI.so is missing. Run apps/android/swift/jni.sh before building.")
         }
         val newestSource = (swiftSources.files + coreSources.files).maxOfOrNull { it.lastModified() } ?: 0L
         if (newestSource > jniLibrary.lastModified()) {
             throw GradleException(
-                "libSealJNI.so is older than the Swift sources. Run apps/android/swift/jni.sh again."
+                "libShuinJNI.so is older than the Swift sources. Run apps/android/swift/jni.sh again."
             )
         }
     }
 }
 
-tasks.named("preBuild") { dependsOn(verifySealJni) }
+tasks.named("preBuild") { dependsOn(verifyShuinJni) }

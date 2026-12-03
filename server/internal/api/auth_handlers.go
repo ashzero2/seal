@@ -8,9 +8,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"seal/server/internal/auth"
-	"seal/server/internal/config"
-	"seal/server/internal/store"
+	"shuin/server/internal/auth"
+	"shuin/server/internal/config"
+	"shuin/server/internal/store"
 )
 
 type credentials struct {

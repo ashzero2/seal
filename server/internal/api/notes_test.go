@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"seal/server/internal/config"
+	"shuin/server/internal/config"
 )
 
 func TestCreateReadUpdate(t *testing.T) {

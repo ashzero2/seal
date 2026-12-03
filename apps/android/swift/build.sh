@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compiles Seal's Swift core for Android (arm64) with the swift.org toolchain and Swift SDK.
+# Cross-compiles Shuin's Swift core for Android (arm64) with the swift.org toolchain and Swift SDK.
 #   apps/android/swift/build.sh <package-dir> <product> [extra swift build args...]
 # Needs: swift.org toolchain $SWIFT_VERSION in ~/Library/Developer/Toolchains (Apple's Swift can't
 # cross-compile), `swift sdk install` of the matching Android SDK, and NDK r30.

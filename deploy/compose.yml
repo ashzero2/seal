@@ -1,36 +1,36 @@
-# Seal on a server: the sync server behind Caddy, which serves HTTPS with free automatic certificates.
-# Run it through deploy/seal (install, update, backup, restore); settings live in deploy/.env.
-name: seal
+# Shuin on a server: the sync server behind Caddy, which serves HTTPS with free automatic certificates.
+# Run it through deploy/shuin (install, update, backup, restore); settings live in deploy/.env.
+name: shuin
 
 services:
-  seal:
+  shuin:
     build: ../server
     restart: unless-stopped
     environment:
-      SEAL_REGISTRATION: ${SEAL_REGISTRATION:-first}
+      SHUIN_REGISTRATION: ${SHUIN_REGISTRATION:-first}
       # Caddy appends the real client address; without this every client shares one rate-limit key.
-      SEAL_TRUST_PROXY: "1"
+      SHUIN_TRUST_PROXY: "1"
     volumes:
-      - seal-data:/data
+      - shuin-data:/data
       - ./backups:/backups
     # No published port: only Caddy reaches it, so the plain-HTTP API never faces the internet.
 
   caddy:
     image: caddy:2
     restart: unless-stopped
-    depends_on: [seal]
+    depends_on: [shuin]
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     environment:
-      SEAL_DOMAIN: ${SEAL_DOMAIN:?run deploy/seal install first}
+      SHUIN_DOMAIN: ${SHUIN_DOMAIN:?run deploy/shuin install first}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
 
 volumes:
-  seal-data:
+  shuin-data:
   caddy-data:
   caddy-config:
