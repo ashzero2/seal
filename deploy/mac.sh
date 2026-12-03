@@ -14,12 +14,13 @@ major="$(sw_vers -productVersion | cut -d. -f1)"
 [ "$major" -ge 15 ] || die "Shuin needs macOS 15 or later (this Mac has $(sw_vers -productVersion))."
 
 say "Finding the latest Shuin release…"
-release="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")"
-asset() { printf '%s' "$release" | grep -o "\"browser_download_url\": *\"[^\"]*$1\"" | head -1 | sed 's/.*"\(https[^"]*\)"/\1/'; }
-dmg_url="$(asset '\.dmg')"
-sums_url="$(asset 'SHA256SUMS.txt')"
-[ -n "$dmg_url" ] || die "No Mac download in the latest release."
-version="$(basename "$dmg_url" .dmg)"
+# github.com's redirect to the latest tag, not the REST API, which allows only 60 calls an hour per address.
+tag="$(curl -fsSI -o /dev/null -w '%{redirect_url}' "https://github.com/$REPO/releases/latest")"
+tag="${tag##*/tag/}"
+[[ "$tag" =~ ^v[0-9] ]] || die "Couldn't find the latest Shuin release."
+version="Shuin-${tag#v}"
+dmg_url="https://github.com/$REPO/releases/download/$tag/$version.dmg"
+sums_url="https://github.com/$REPO/releases/download/$tag/SHA256SUMS.txt"
 
 work="$(mktemp -d)"
 mnt="$work/mnt"
@@ -47,7 +48,7 @@ mkdir -p "$target"
 # Seal is Shuin's old name (ADR-009): it must be closed before Shuin moves its notes across.
 for app in Shuin Seal; do
     pgrep -xq "$app" || continue
-    say "Quitting $app…"
+    say "Quitting ${app}…"
     osascript -e "quit app \"$app\"" >/dev/null 2>&1 || true
     for _ in $(seq 1 20); do pgrep -xq "$app" || break; sleep 0.5; done
     pgrep -xq "$app" && die "$app is still running; quit it and run this again."
